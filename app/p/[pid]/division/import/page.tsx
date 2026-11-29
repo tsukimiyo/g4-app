@@ -2,36 +2,92 @@
 
 // owner：A（W1）
 // STEP 14：初始分工、TXT 匯入與本機解析預覽。
+// STEP 16：發言者對應資料交接及續接。
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+
+import { Banner, Button, Card, buttonClass } from "@/components/ui";
 
 import {
   inspectTranscriptFile,
   uploadTranscriptFile,
 } from "@/components/division/import-transcript";
 
+import { loadManualProject } from "@/components/division/manual-draft";
+
+import {
+  clearSpeakerSession,
+  createDemoImport,
+  createSpeakerSession,
+  readSpeakerSession,
+  writeSpeakerSession,
+  type SpeakerSession,
+} from "@/components/division/speaker-mapping";
+
 type TranscriptPreview = Awaited<ReturnType<typeof inspectTranscriptFile>>;
 
 export default function Page({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = use(params);
+
+  return <ImportPage key={pid} pid={pid} />;
+}
+
+function ImportPage({ pid }: { pid: string }) {
   const router = useRouter();
 
   const basePath = `/p/${encodeURIComponent(pid)}/division`;
+
   const isDemo = pid === "demo";
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const operationLock = useRef(false);
+
   const [view, setView] = useState<"source" | "upload">("source");
+
   const [file, setFile] = useState<File | null>(null);
+
   const [preview, setPreview] = useState<TranscriptPreview | null>(null);
 
+  const [resume, setResume] = useState<SpeakerSession | null>(null);
+
   const [isReading, setIsReading] = useState(false);
+
   const [isUploading, setIsUploading] = useState(false);
+
   const [error, setError] = useState("");
 
   const busy = isReading || isUploading;
+
+  // ====================================================
+  // 載入上次匯入及發言者對應資料
+  // ====================================================
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void Promise.resolve().then(() => {
+      if (cancelled) {
+        return;
+      }
+
+      try {
+        setResume(readSpeakerSession(pid));
+      } catch {
+        setResume(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pid]);
+
+  // ====================================================
+  // 移除目前選擇的檔案
+  // ====================================================
 
   function clearFile() {
     setFile(null);
@@ -44,14 +100,24 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
   }
 
   function handleBack() {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
 
     clearFile();
     setView("source");
   }
 
+  // ====================================================
+  // 選擇及解析逐字稿
+  // ====================================================
+
   async function handleFileChange(selectedFile: File | undefined) {
-    if (!selectedFile || busy) return;
+    if (!selectedFile || busy || operationLock.current) {
+      return;
+    }
+
+    operationLock.current = true;
 
     setFile(null);
     setPreview(null);
@@ -70,41 +136,119 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
         fileInputRef.current.value = "";
       }
     } finally {
+      operationLock.current = false;
       setIsReading(false);
     }
   }
 
-  async function handleContinue() {
-    if (!file || !preview || busy) return;
+  // ====================================================
+  // 繼續上次發言者對應
+  // ====================================================
 
-    setError("");
-
-    // demo 路徑僅測試畫面導覽，不寫入資料庫。
-    // STEP 16 才會實作發言者資料的正式交接。
-    if (isDemo) {
-      router.push(`${basePath}/speakers`);
+  function handleResume() {
+    if (!resume || busy || operationLock.current) {
       return;
     }
 
+    router.push(
+      `${basePath}/speakers?importId=${encodeURIComponent(resume.importResult.importId)}`,
+    );
+  }
+
+  // ====================================================
+  // 移除本機續接紀錄
+  // 不會刪除正式資料庫中的草稿
+  // ====================================================
+
+  function handleDiscardResume() {
+    if (busy || operationLock.current) {
+      return;
+    }
+
+    const confirmed = window.confirm("確定移除目前瀏覽器的匯入續接紀錄？");
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      clearSpeakerSession(pid);
+      setResume(null);
+      setError("");
+    } catch {
+      setError("無法移除本機續接紀錄。");
+    }
+  }
+
+  // ====================================================
+  // 確認匯入並前往發言者對應
+  // ====================================================
+
+  async function handleContinue() {
+    if (!file || !preview || busy || operationLock.current) {
+      return;
+    }
+
+    if (resume) {
+      const confirmed = window.confirm("重新匯入將取代上次的發言者對應續接紀錄，確定繼續？");
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    operationLock.current = true;
+
+    setError("");
     setIsUploading(true);
 
     try {
-      const result = await uploadTranscriptFile(pid, file);
+      // Mock：使用 D 的匹配函數，
+      // 不上傳檔案至伺服器。
+      //
+      // 正式：呼叫 D 負責的匯入 API。
+
+      const result = isDemo
+        ? createDemoImport(preview.transcript, (await loadManualProject(pid)).members)
+        : await uploadTranscriptFile(pid, file);
+
+      const session = createSpeakerSession(
+        pid,
+        {
+          fileName: file.name,
+          format: preview.format,
+          dropped: preview.dropped,
+        },
+        result,
+      );
+
+      // 只保存匯入摘要及發言者資料，
+      // 不保存原始 TXT 或完整聊天內容。
+
+      writeSpeakerSession(session);
+
+      setResume(session);
 
       router.push(`${basePath}/speakers?importId=${encodeURIComponent(result.importId)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "匯入失敗，請稍後再試。");
-
+    } finally {
+      operationLock.current = false;
       setIsUploading(false);
     }
   }
 
+  // ====================================================
+  // 頁面
+  // ====================================================
+
   return (
     <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
       {/* 頁首 */}
+
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">
+          <h1 className="min-w-0 text-2xl font-semibold">
             {view === "source" ? "初始分工" : "匯入聊天紀錄或逐字稿"}
           </h1>
 
@@ -123,11 +267,67 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
       <div className="border-t border-line" />
 
       {/* 初始來源選擇 */}
+
       {view === "source" && (
-        <section aria-label="分工來源" className="space-y-2">
+        <section aria-label="分工來源" className="space-y-3">
+          {/* 上次匯入資料 */}
+
+          {resume && (
+            <Card title="上次匯入資料" className="space-y-3">
+              <div className="space-y-1">
+                <p className="break-all text-sm font-medium">{resume.fileName}</p>
+
+                <p className="text-xs text-ink-muted">
+                  {resume.format === "line" ? "LINE 聊天紀錄" : "標準格式"}
+                  {" · "}
+                  {resume.importResult.messageCount} 句{" · "}
+                  {resume.importResult.speakers.length} 位發言者
+                </p>
+
+                <p className="text-xs text-ink-muted">
+                  討論日期：
+                  {resume.meetingDate || "尚未填寫"}
+                </p>
+
+                {resume.dropped > 0 && (
+                  <p className="text-xs text-warn">已略過 {resume.dropped} 句訊息</p>
+                )}
+              </div>
+
+              {resume.draftId && (
+                <Banner tone="ok" title="分工草稿已產生">
+                  可繼續前往分工調整。
+                </Banner>
+              )}
+
+              <Button block onClick={handleResume}>
+                {resume.draftId ? "查看已完成的發言者對應" : "繼續上次發言者對應"}
+              </Button>
+
+              <Button block variant="ghost" onClick={handleDiscardResume}>
+                移除本機續接紀錄
+              </Button>
+
+              <p className="text-xs text-ink-muted">
+                續接功能只保留匯入摘要及對應資料， 不保存原始 TXT。
+              </p>
+            </Card>
+          )}
+
+          {error && (
+            <Banner tone="danger" title="操作失敗">
+              {error}
+            </Banner>
+          )}
+
+          {/* 匯入逐字稿 */}
+
           <button
             type="button"
-            onClick={() => setView("upload")}
+            onClick={() => {
+              setError("");
+              setView("upload");
+            }}
             className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-muted"
           >
             <div className="min-w-0 space-y-1">
@@ -142,6 +342,8 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
               ›
             </span>
           </button>
+
+          {/* 手動輸入 */}
 
           <Link
             href={`${basePath}/manual`}
@@ -167,6 +369,7 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
       )}
 
       {/* TXT 匯入 */}
+
       {view === "upload" && (
         <>
           <button
@@ -179,11 +382,12 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
           </button>
 
           {/* 檔案選擇 */}
-          <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+
+          <Card className="space-y-3">
             <h2 className="font-semibold">選擇 TXT 檔案</h2>
 
             <p className="text-xs leading-relaxed text-ink-muted">
-              支援 .txt 格式、UTF-8 編碼，檔案最大 2 MB。
+              支援 .txt 格式、UTF-8 編碼， 檔案最大 2 MB。
             </p>
 
             <input
@@ -206,7 +410,9 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
             <button
               type="button"
               disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                fileInputRef.current?.click();
+              }}
               className="w-full rounded-lg border border-dashed border-line bg-surface-muted px-4 py-5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isReading ? "正在讀取檔案…" : file ? "重新選擇檔案" : "＋ 選擇檔案"}
@@ -222,31 +428,31 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="ghost"
                   disabled={busy}
                   onClick={clearFile}
-                  className="shrink-0 rounded-md border border-line px-3 py-1.5 text-xs disabled:opacity-40"
+                  className="shrink-0"
                 >
                   移除
-                </button>
+                </Button>
               </div>
             )}
-          </section>
+          </Card>
 
           {/* 錯誤提示 */}
-          {error && (
-            <section
-              role="alert"
-              className="space-y-1 rounded-xl border border-danger bg-danger-soft p-3"
-            >
-              <p className="text-sm font-semibold text-danger">無法繼續匯入</p>
 
-              <p className="text-sm leading-relaxed text-ink">{error}</p>
-            </section>
+          {error && (
+            <div role="alert">
+              <Banner tone="danger" title="無法繼續匯入">
+                {error}
+              </Banner>
+            </div>
           )}
 
           {/* 本機解析結果 */}
+
           {preview && (
             <section
               aria-live="polite"
@@ -295,23 +501,22 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
               </dl>
 
               {preview.dropped > 0 && (
-                <div className="rounded-lg border border-warn bg-warn-soft p-3">
-                  <p className="text-xs leading-relaxed">
-                    逐字稿超過 300 句，已略過前面 {preview.dropped} 句， 僅保留最後 300 句。
-                  </p>
-                </div>
+                <Banner tone="warn" title="部分訊息已略過">
+                  逐字稿超過 300 句， 已略過前面 {preview.dropped} 句， 僅保留最後 300 句。
+                </Banner>
               )}
 
               {!preview.transcript.meetingDate && (
                 <p className="text-xs leading-relaxed text-ink-muted">
-                  未找到討論日期，請在發言者對應頁補填。
+                  未找到討論日期， 請在發言者對應頁補填。
                 </p>
               )}
             </section>
           )}
 
           {/* 格式說明 */}
-          <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+
+          <Card className="space-y-3">
             <h2 className="text-sm font-semibold">支援的逐字稿格式</h2>
 
             <div className="space-y-1">
@@ -327,10 +532,10 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
               <p className="text-sm font-medium">2. 標準格式逐字稿</p>
 
               <p className="text-xs leading-relaxed text-ink-muted">
-                其他來源的逐字稿，請先整理為以下格式。
+                其他來源的逐字稿， 請先整理為以下格式。
               </p>
 
-              <pre className="overflow-x-auto rounded-lg bg-surface-muted p-3 text-xs leading-relaxed">
+              <pre className="whitespace-pre-wrap break-all rounded-lg bg-surface-muted p-3 text-xs leading-relaxed">
                 {"# 2026-11-29 小組討論\n"}
                 {"13:05 品妤：我負責整理資料\n"}
                 {"13:06 柏翰：我負責更新流程圖"}
@@ -345,18 +550,21 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
             <a
               href="/samples/transcript-example.txt"
               download="transcript-example.txt"
-              className="inline-flex rounded-lg border border-line px-3 py-2 text-sm font-medium"
+              className={buttonClass({
+                variant: "ghost",
+              })}
             >
               ↓ 下載標準格式範例
             </a>
-          </section>
+          </Card>
 
           {/* 隱私及使用提醒 */}
+
           <section className="space-y-1 rounded-xl bg-surface-muted p-3">
             <p className="text-sm font-medium">上傳前請注意</p>
 
             <p className="text-xs leading-relaxed text-ink-muted">
-              正式匯入後，逐字稿內容將交由 AI 協助整理分工。請先取得組員同意，
+              正式匯入後， 逐字稿內容將交由 AI 協助整理分工。 請先取得組員同意，
               並避免上傳與專題分工無關的私人聊天紀錄。
             </p>
 
@@ -366,19 +574,22 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
           </section>
 
           {/* 下一步 */}
-          <section className="space-y-2 border-t border-line pt-4">
-            <button
-              type="button"
+
+          <section className="space-y-3 border-t border-line pt-4">
+            <Button
+              block
+              loading={isUploading}
               disabled={!preview || !file || busy}
-              onClick={() => void handleContinue()}
-              className="w-full rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => {
+                void handleContinue();
+              }}
             >
               {isUploading ? "正在匯入逐字稿…" : "下一步：發言者對應"}
-            </button>
+            </Button>
 
             <p className="text-center text-xs text-ink-muted">
               {isDemo
-                ? "Mock 模式：下一步僅測試頁面導覽，不會寫入資料庫。"
+                ? "Mock 模式：使用本機資料進行發言者對應，不會寫入資料庫。"
                 : "確認檔案後，將匯入專題並進行發言者對應。"}
             </p>
 
@@ -386,11 +597,14 @@ export default function Page({ params }: { params: Promise<{ pid: string }> }) {
               href={`${basePath}/manual`}
               aria-disabled={busy}
               onClick={(event) => {
-                if (busy) event.preventDefault();
+                if (busy) {
+                  event.preventDefault();
+                }
               }}
-              className={`block py-2 text-center text-sm text-ink-muted ${
-                busy ? "opacity-40" : "underline"
-              }`}
+              className={`${buttonClass({
+                variant: "ghost",
+                block: true,
+              })} ${busy ? "opacity-40" : ""}`}
             >
               改用手動輸入分工
             </Link>
