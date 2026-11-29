@@ -3,9 +3,10 @@
 // owner：A（W1）
 // STEP 15：手動草稿與原本 Mock 分工。
 // STEP 16：逐字稿分工草稿交接。
-// STEP 17：正式自動儲存及送出確認。
+// STEP 17：草稿自動儲存及正式送出確認。
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 
 import { Button, Banner } from "@/components/ui";
@@ -26,7 +27,11 @@ import {
   writeDemoTranscriptTasks,
 } from "@/components/division/speaker-mapping";
 
-import { DraftWithWarnings, type DraftTask } from "@/lib/schemas/division";
+import { useDraftAutosave, type AutosaveStatus } from "@/components/division/useDraftAutosave";
+
+import { DraftSubmitError, submitDivisionDraft } from "@/components/division/submit-draft";
+
+import { DraftWithWarnings, type DivisionWarning, type DraftTask } from "@/lib/schemas/division";
 
 import { validateDivision } from "@/lib/rules/validate-division";
 
@@ -59,8 +64,6 @@ async function loadDivision(
   source: string | undefined,
   draftId: string | undefined,
 ): Promise<LoadedDivision> {
-  // Mock 模式
-
   if (pid === "demo") {
     const project = await loadManualProject(pid);
 
@@ -71,29 +74,21 @@ async function loadDivision(
     let tasks: DraftTask[];
 
     if (isManual) {
-      // STEP 15：手動分工草稿。
-
       tasks = readDemoManualTasks();
     } else if (isTranscriptDemo) {
-      // STEP 16：逐字稿 Mock 草稿。
-
       if (!draftId) {
         throw new Error("未指定逐字稿分工草稿，請重新匯入。");
       }
 
       tasks = readDemoTranscriptTasks(draftId);
     } else {
-      // 原本的 Mock JSON 測試資料。
-
       tasks = initialData.draft.tasks;
     }
 
     return {
       project,
       tasks,
-
       draftId: isTranscriptDemo ? (draftId ?? null) : null,
-
       isDemo: true,
       isManual,
       isTranscriptDemo,
@@ -117,11 +112,8 @@ async function loadDivision(
     tasks: draft.tasks,
     draftId: draft.id,
     isDemo: false,
-
     isManual: draft.source === "manual",
-
     isTranscriptDemo: false,
-
     locked: draft.status !== "draft",
   };
 }
@@ -169,9 +161,7 @@ function DivisionLoader({
   draftId,
 }: {
   pid: string;
-
   source: string | undefined;
-
   draftId: string | undefined;
 }) {
   const [data, setData] = useState<LoadedDivision | null>(null);
@@ -258,7 +248,47 @@ function DivisionLoader({
     );
   }
 
-  return <DivisionPage data={data} pid={pid} />;
+  return <DivisionPage key={loadVersion} data={data} pid={pid} />;
+}
+
+// ======================================================
+// 自動儲存狀態文字
+// ======================================================
+
+function autosaveLabel(status: AutosaveStatus): string {
+  switch (status) {
+    case "pending":
+      return "等待自動儲存…";
+
+    case "saving":
+      return "正在儲存草稿…";
+
+    case "saved":
+      return "所有修改已自動儲存";
+
+    case "error":
+      return "草稿儲存失敗";
+
+    default:
+      return "目前沒有未儲存的修改";
+  }
+}
+
+// ======================================================
+// 需要重新載入的送出錯誤
+// ======================================================
+
+function requiresReload(code: string): boolean {
+  return [
+    "NETWORK_ERROR",
+    "INVALID_RESPONSE",
+    "INVALID_CONFIRM_STATUS",
+    "DRAFT_LOCKED",
+    "DRAFT_CHANGED",
+    "DRAFT_OUTDATED",
+    "DRAFT_NOT_FOUND",
+    "SUBMIT_FAILED",
+  ].includes(code);
 }
 
 // ======================================================
@@ -266,6 +296,8 @@ function DivisionLoader({
 // ======================================================
 
 function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
+  const router = useRouter();
+
   const { project, isDemo, isManual, isTranscriptDemo, draftId, locked } = data;
 
   const members = project.members;
@@ -274,31 +306,79 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
   const basePath = `/p/${encodeURIComponent(pid)}/division`;
 
-  // 任務資料
+  // 目前任務
 
   const [tasks, setTasks] = useState<DraftTask[]>(data.tasks);
 
-  const [savedTasks, setSavedTasks] = useState<DraftTask[]>(data.tasks);
-
-  // Mock 送出確認
+  // 送出狀態
 
   const [submitted, setSubmitted] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const [submitError, setSubmitError] = useState("");
+
+  const [submitWarnings, setSubmitWarnings] = useState<DivisionWarning[]>([]);
+
+  const [reloadRequired, setReloadRequired] = useState(false);
+
+  const submittingRef = useRef(false);
 
   // 重設 DivisionEditor
 
   const [resetVersion, setResetVersion] = useState(0);
 
-  // 手動儲存
+  // 正式草稿與有本機暫存的 Mock 草稿
+  // 才啟用自動儲存。
 
-  const [saving, setSaving] = useState(false);
+  const supportsAutosave = !isDemo || isManual || isTranscriptDemo;
 
-  const [saveError, setSaveError] = useState("");
+  const autosaveEnabled =
+    supportsAutosave && !locked && !submitted && !submitting && !reloadRequired;
 
-  const [saveMessage, setSaveMessage] = useState("");
+  // ====================================================
+  // 儲存草稿
+  // ====================================================
 
-  const savingRef = useRef(false);
+  async function persistTasks(snapshot: DraftTask[]): Promise<DraftTask[]> {
+    if (locked || submitted || submittingRef.current || reloadRequired) {
+      throw new Error("目前草稿無法儲存，請確認草稿狀態。");
+    }
 
-  const dirty = JSON.stringify(tasks) !== JSON.stringify(savedTasks);
+    if (isDemo && isManual) {
+      writeDemoManualTasks(snapshot);
+
+      return snapshot;
+    }
+
+    if (isDemo && isTranscriptDemo && draftId) {
+      writeDemoTranscriptTasks(draftId, snapshot);
+
+      return snapshot;
+    }
+
+    if (!isDemo && draftId) {
+      const result = await saveManualDraft(draftId, snapshot);
+
+      return result.draft.tasks;
+    }
+
+    throw new Error("目前沒有可儲存的草稿。");
+  }
+
+  // ====================================================
+  // 自動儲存 Hook
+  // ====================================================
+
+  const autosave = useDraftAutosave({
+    tasks,
+
+    initialTasks: data.tasks,
+
+    enabled: autosaveEnabled,
+
+    save: persistTasks,
+  });
 
   const today = todayInTaipei();
 
@@ -311,34 +391,60 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
     today,
   });
 
+  // 顯示後端額外回傳的警告。
+  // 避免同一項警告重複出現。
+
+  const displayedWarnings = [
+    ...warnings,
+
+    ...submitWarnings.filter(
+      (warning) =>
+        !warnings.some((existing) => JSON.stringify(existing) === JSON.stringify(warning)),
+    ),
+  ];
+
+  // ====================================================
+  // 送出條件
+  // ====================================================
+
   const canSubmit =
-    tasks.length > 0 && members.length > 0 && warnings.length === 0 && !locked && !saving;
+    tasks.length > 0 &&
+    members.length > 0 &&
+    displayedWarnings.length === 0 &&
+    !locked &&
+    !submitted &&
+    !submitting &&
+    !reloadRequired &&
+    (isDemo || Boolean(draftId)) &&
+    (!supportsAutosave || !autosave.hasUnsavedChanges);
 
   // ====================================================
   // 修改任務
   // ====================================================
 
   function handleTasksChange(nextTasks: DraftTask[]) {
-    if (locked || savingRef.current) {
+    if (locked || submitted || submittingRef.current || reloadRequired) {
       return;
     }
 
     setTasks(nextTasks);
 
-    setSubmitted(false);
-    setSaveMessage("");
-    setSaveError("");
+    // 任務已變更，後端舊警告需重新計算。
+
+    setSubmitWarnings([]);
+    setSubmitError("");
   }
 
   // ====================================================
-  // Mock 送出確認
-  // 正式 API 留至 STEP 17
+  // 送出全組確認
   // ====================================================
 
-  function handleSubmit() {
-    if (!isDemo || !canSubmit || submitted) {
+  async function handleSubmit() {
+    if (!canSubmit || submittingRef.current) {
       return;
     }
+
+    // 重新檢查最新分工及日期。
 
     const latestWarnings = validateDivision({
       tasks,
@@ -349,61 +455,148 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
     if (latestWarnings.length > 0) {
       setTasks([...tasks]);
+
       return;
     }
 
-    setSubmitted(true);
+    // 尚未儲存完成，不允許送出。
+
+    if (supportsAutosave && autosave.hasUnsavedChanges) {
+      setSubmitError("請先等待草稿儲存完成。");
+
+      return;
+    }
+
+    const confirmed = window.confirm(
+      isDemo ? "確定模擬送出全組確認？" : "確定送出全組確認？送出後這份分工草稿將無法直接修改。",
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    // Mock 不呼叫正式 API。
+
+    if (isDemo) {
+      setSubmitError("");
+      setSubmitWarnings([]);
+      setSubmitted(true);
+
+      return;
+    }
+
+    // 正式模式必須有草稿 ID。
+
+    if (!draftId) {
+      setSubmitError("找不到草稿編號，請重新載入。");
+
+      return;
+    }
+
+    submittingRef.current = true;
+
+    setSubmitting(true);
+
+    setSubmitError("");
+    setSubmitWarnings([]);
+
+    try {
+      // C 負責的正式送出 API。
+
+      await submitDivisionDraft(draftId);
+
+      // 已送出成功，停止編輯及自動儲存。
+
+      setSubmitted(true);
+
+      // STEP 18 將接手正式確認頁。
+
+      router.push(`${basePath}/confirm?draftId=${encodeURIComponent(draftId)}`);
+    } catch (error) {
+      if (error instanceof DraftSubmitError) {
+        setSubmitError(error.message);
+
+        setSubmitWarnings(error.warnings);
+
+        if (requiresReload(error.code)) {
+          setReloadRequired(true);
+        }
+      } else {
+        setSubmitError("無法確認草稿是否已成功送出，請重新載入草稿。");
+
+        setReloadRequired(true);
+      }
+    } finally {
+      submittingRef.current = false;
+
+      setSubmitting(false);
+    }
   }
 
   // ====================================================
-  // 儲存草稿
+  // 手動立即儲存
   // ====================================================
 
   async function handleSave() {
-    if (locked || savingRef.current || !dirty) {
+    if (!autosaveEnabled || autosave.saving || submittingRef.current) {
       return;
     }
 
-    savingRef.current = true;
+    if (autosave.error) {
+      await autosave.retry();
 
-    setSaving(true);
-    setSaveError("");
-    setSaveMessage("");
-
-    try {
-      if (isDemo && isManual) {
-        // STEP 15 手動草稿
-
-        writeDemoManualTasks(tasks);
-
-        setSavedTasks(tasks);
-
-        setSaveMessage("Mock 手動分工已暫存。");
-      } else if (isDemo && isTranscriptDemo && draftId) {
-        // STEP 16 逐字稿草稿
-
-        writeDemoTranscriptTasks(draftId, tasks);
-
-        setSavedTasks(tasks);
-
-        setSaveMessage("Mock 逐字稿分工已暫存。");
-      } else if (!isDemo && draftId) {
-        // 正式草稿
-
-        const result = await saveManualDraft(draftId, tasks);
-
-        setTasks(result.draft.tasks);
-
-        setSavedTasks(result.draft.tasks);
-
-        setSaveMessage("草稿已儲存，尚未送出全組確認。");
-      }
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "草稿儲存失敗。");
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
+      return;
     }
+
+    await autosave.saveNow();
+  }
+
+  // ====================================================
+  // 返回頁面前確認
+  // ====================================================
+
+  function canLeavePage(): boolean {
+    if (submittingRef.current) {
+      window.alert("目前正在送出確認，請稍後再返回。");
+
+      return false;
+    }
+
+    if (!supportsAutosave) {
+      return true;
+    }
+
+    if (autosave.saving) {
+      window.alert("草稿正在儲存，請稍後再返回。");
+
+      return false;
+    }
+
+    if (autosave.hasUnsavedChanges) {
+      return window.confirm("尚有未儲存或儲存失敗的修改，確定返回？");
+    }
+
+    return true;
+  }
+
+  // ====================================================
+  // 重新載入草稿
+  // ====================================================
+
+  function handleReload() {
+    if (submittingRef.current || autosave.saving) {
+      return;
+    }
+
+    if (autosave.hasUnsavedChanges) {
+      const confirmed = window.confirm("重新載入將放棄尚未成功儲存的修改，確定繼續？");
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    window.location.reload();
   }
 
   // ====================================================
@@ -411,17 +604,47 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
   // ====================================================
 
   function handleReset() {
-    if (!isDemo || saving) {
+    if (!isDemo || autosave.saving || submittingRef.current) {
       return;
     }
 
-    setTasks(data.tasks);
+    if (autosave.hasUnsavedChanges) {
+      const confirmed = window.confirm("確定放棄目前尚未儲存的修改？");
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    setTasks(supportsAutosave ? autosave.savedTasks : data.tasks);
+
     setSubmitted(false);
-    setSaveError("");
-    setSaveMessage("");
+
+    setSubmitError("");
+    setSubmitWarnings([]);
+    setReloadRequired(false);
 
     setResetVersion((previous) => previous + 1);
   }
+
+  // ====================================================
+  // 儲存狀態樣式
+  // ====================================================
+
+  const saveStatusClass =
+    autosave.status === "error"
+      ? "text-danger"
+      : autosave.status === "saved"
+        ? "text-ok"
+        : autosave.status === "pending"
+          ? "text-warn"
+          : "text-ink-muted";
+
+  const readOnly = submitted || locked || submitting || reloadRequired;
+
+  const confirmPath = draftId
+    ? `${basePath}/confirm?draftId=${encodeURIComponent(draftId)}`
+    : `${basePath}/confirm`;
 
   // ====================================================
   // 頁面
@@ -441,7 +664,17 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         </div>
 
         <p className="text-sm text-ink-muted">
-          {submitted ? "已模擬送出確認" : locked ? "草稿已鎖定" : "初步分工｜尚未確認"}
+          {submitting
+            ? "正在送出全組確認"
+            : submitted
+              ? isDemo
+                ? "已模擬送出確認"
+                : "已送出全組確認"
+              : locked
+                ? "草稿已鎖定"
+                : reloadRequired
+                  ? "請重新載入草稿"
+                  : "初步分工｜尚未確認"}
         </p>
 
         {isManual && <p className="text-xs text-ink-muted">來源：手動輸入分工</p>}
@@ -449,17 +682,25 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         {isTranscriptDemo && <p className="text-xs text-ink-muted">來源：逐字稿 Mock 模擬分工</p>}
 
         {!isDemo && !isManual && <p className="text-xs text-ink-muted">來源：逐字稿</p>}
+
+        {autosaveEnabled && (
+          <p role="status" aria-live="polite" className={`text-xs ${saveStatusClass}`}>
+            {autosave.status === "saved" ? "✓ " : ""}
+
+            {autosaveLabel(autosave.status)}
+          </p>
+        )}
       </header>
 
       <div className="border-t border-line" />
 
-      {/* 返回手動分工 */}
+      {/* 返回手動輸入 */}
 
       {isManual && isDemo && (
         <Link
           href={`${basePath}/manual`}
           onClick={(event) => {
-            if (saving || (dirty && !window.confirm("尚有未暫存的修改，確定返回？"))) {
+            if (!canLeavePage()) {
               event.preventDefault();
             }
           }}
@@ -475,7 +716,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         <Link
           href={`${basePath}/speakers?importId=${encodeURIComponent(draftId)}`}
           onClick={(event) => {
-            if (saving || (dirty && !window.confirm("尚有未暫存的修改，確定返回？"))) {
+            if (!canLeavePage()) {
               event.preventDefault();
             }
           }}
@@ -489,7 +730,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
       {isTranscriptDemo && (
         <Banner tone="warn" title="逐字稿 Mock 測試">
-          目前任務為模擬資料，並非 AI 真實抽取結果。
+          目前任務為模擬資料， 並非 AI 真實抽取結果。
         </Banner>
       )}
 
@@ -507,17 +748,21 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
           <p className="text-sm font-medium">Agent</p>
 
           <div className="rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed">
-            {submitted ? (
-              <p>分工已完成模擬送出。 正式的全組確認流程將在 API 串接完成後啟用。</p>
+            {submitting ? (
+              <p>正在送出全組確認， 請勿重複操作。</p>
+            ) : submitted ? (
+              <p>{isDemo ? "分工已完成模擬送出。" : "分工已成功送出，請前往全組確認頁。"}</p>
             ) : locked ? (
-              <p>這份草稿已無法編輯。</p>
+              <p>這份草稿已鎖定， 無法直接修改。</p>
+            ) : reloadRequired ? (
+              <p>目前草稿狀態需要重新確認， 請重新載入頁面。</p>
             ) : (
               <p>
                 {isTranscriptDemo
                   ? `已產生 ${tasks.length} 項模擬任務。`
                   : `已整理出 ${tasks.length} 項任務。`}
 
-                {warnings.length > 0
+                {displayedWarnings.length > 0
                   ? "請確認負責人與截止日期，處理所有分工警告後即可送出全組確認。"
                   : "目前分工沒有警告。"}
               </p>
@@ -526,121 +771,221 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         </div>
       </section>
 
-      {/* 沿用既有 DivisionEditor */}
+      {/* 既有 DivisionEditor */}
 
       <DivisionEditor
         key={resetVersion}
         tasks={tasks}
         members={members}
-        warnings={warnings}
+        warnings={displayedWarnings}
         onChange={handleTasksChange}
-        readOnly={submitted || locked || saving}
+        readOnly={readOnly}
       />
 
-      {/* Mock 送出確認結果 */}
+      {/* 送出成功 */}
 
       {submitted && (
-        <section role="status" className="space-y-2 rounded-xl border border-ok bg-ok/10 p-4">
-          <p className="text-sm font-semibold text-ok">✓ Mock 測試：分工已送出確認</p>
-
-          <p className="text-xs leading-relaxed text-ink-muted">
-            目前僅模擬前端送出成功， 沒有呼叫 API， 也沒有將資料寫入 Supabase。
+        <section role="status" className="space-y-3 rounded-xl border border-ok bg-ok/10 p-4">
+          <p className="text-sm font-semibold text-ok">
+            {isDemo ? "✓ Mock 測試：分工已送出確認" : "✓ 分工已成功送出全組確認"}
           </p>
 
+          {isDemo ? (
+            <>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                目前僅模擬前端送出成功， 沒有呼叫正式送出 API。
+              </p>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSubmitted(false);
+                }}
+              >
+                返回修改分工
+              </Button>
+            </>
+          ) : (
+            <Button
+              block
+              onClick={() => {
+                router.push(confirmPath);
+              }}
+            >
+              前往全組確認
+            </Button>
+          )}
+        </section>
+      )}
+
+      {/* 已鎖定的正式草稿 */}
+
+      {locked && !isDemo && (
+        <section className="space-y-3 border-t border-line pt-4">
+          <Banner tone="warn" title="草稿已鎖定">
+            此草稿目前無法直接編輯， 請前往全組確認頁查看狀態。
+          </Banner>
+
           <Button
-            variant="ghost"
-            size="sm"
+            block
             onClick={() => {
-              setSubmitted(false);
+              router.push(confirmPath);
             }}
           >
-            返回修改分工
+            查看全組確認
           </Button>
         </section>
       )}
 
-      {/* 儲存與送出操作 */}
+      {/* 儲存及送出操作 */}
 
       {!submitted && !locked && (
         <section className="space-y-3 border-t border-line pt-4">
-          {!canSubmit && (
-            <p aria-live="polite" className="text-center text-xs text-ink-muted">
-              {warnings.length > 0
-                ? `尚有 ${warnings.length} 則警告，請先完成分工調整。`
-                : saving
-                  ? "正在儲存草稿。"
-                  : "請至少建立一項任務並確認組員資料。"}
-            </p>
-          )}
+          {/* 自動儲存區域 */}
 
-          {saveError && (
-            <div role="alert">
-              <Banner tone="danger" title="儲存失敗">
-                {saveError}
-              </Banner>
-            </div>
-          )}
+          {supportsAutosave && !reloadRequired && (
+            <section
+              aria-label="草稿儲存狀態"
+              className="space-y-3 rounded-xl border border-line bg-surface p-3"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium">自動儲存</p>
 
-          {saveMessage && <Banner tone="ok" title={saveMessage} />}
+                  <span className="rounded-md bg-surface-muted px-2 py-1 text-xs text-ok">
+                    {submitting ? "已暫停" : "已啟用"}
+                  </span>
+                </div>
 
-          {/* 正式及本機草稿儲存 */}
+                <p role="status" aria-live="polite" className={`text-sm ${saveStatusClass}`}>
+                  {submitting ? "草稿已儲存，正在送出確認。" : autosaveLabel(autosave.status)}
+                </p>
 
-          {(!isDemo || isManual || isTranscriptDemo) && (
-            <>
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  修改任務後將自動儲存， 不需要每次手動按下儲存。
+                </p>
+
+                {autosave.lastSavedAt !== null && (
+                  <p className="text-xs text-ink-muted">
+                    最後儲存：
+                    {new Intl.DateTimeFormat("zh-TW", {
+                      timeZone: "Asia/Taipei",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      second: "2-digit",
+                      hourCycle: "h23",
+                    }).format(autosave.lastSavedAt)}
+                  </p>
+                )}
+              </div>
+
+              {/* 儲存失敗 */}
+
+              {autosave.error && (
+                <div role="alert">
+                  <Banner tone="danger" title="儲存失敗">
+                    <p>{autosave.error}</p>
+
+                    <p className="mt-1 text-xs">目前修改仍保留在頁面中， 請重新嘗試儲存。</p>
+                  </Banner>
+                </div>
+              )}
+
+              {/* 手動立即儲存／重試 */}
+
               <Button
                 block
                 variant="ghost"
-                loading={saving}
-                disabled={!dirty}
+                loading={autosave.saving}
+                disabled={submitting || autosave.saving || !autosave.hasUnsavedChanges}
                 onClick={() => {
                   void handleSave();
                 }}
               >
-                {saving
-                  ? "正在儲存…"
-                  : isTranscriptDemo
-                    ? "暫存逐字稿分工"
-                    : isDemo
-                      ? "暫存手動分工"
-                      : "儲存草稿"}
+                {autosave.saving ? "正在儲存…" : autosave.error ? "重新儲存" : "立即儲存草稿"}
               </Button>
-
-              <p className="text-center text-xs text-ink-muted">
-                {dirty ? "有尚未儲存的修改" : "目前沒有未儲存的修改"}
-              </p>
-            </>
+            </section>
           )}
 
-          <Button block onClick={handleSubmit} disabled={!canSubmit || !isDemo}>
-            送出全組確認
-          </Button>
+          {/* 正式送出錯誤 */}
 
-          {!isDemo && (
-            <p className="text-center text-xs text-ink-muted">
-              正式送出與自動儲存功能 將於 STEP 17 啟用。
+          {submitError && (
+            <div role="alert">
+              <Banner tone="danger" title="無法完成送出確認">
+                {submitError}
+              </Banner>
+            </div>
+          )}
+
+          {/* 草稿狀態不確定時禁止再次送出 */}
+
+          {reloadRequired && (
+            <Button block variant="ghost" disabled={submitting} onClick={handleReload}>
+              重新載入草稿
+            </Button>
+          )}
+
+          {/* 送出前檢查 */}
+
+          {!canSubmit && !submitting && (
+            <p aria-live="polite" className="text-center text-xs text-ink-muted">
+              {reloadRequired
+                ? "請先重新載入確認草稿狀態。"
+                : displayedWarnings.length > 0
+                  ? `尚有 ${displayedWarnings.length} 則警告，請先完成分工調整。`
+                  : autosave.error
+                    ? "請先完成草稿儲存。"
+                    : supportsAutosave && autosave.hasUnsavedChanges
+                      ? "請等待草稿儲存完成。"
+                      : "請至少建立一項任務並確認組員資料。"}
             </p>
           )}
+
+          {/* 正式送出確認 */}
+
+          <Button
+            block
+            loading={submitting}
+            disabled={!canSubmit}
+            onClick={() => {
+              void handleSubmit();
+            }}
+          >
+            {submitting ? "正在送出全組確認…" : "送出全組確認"}
+          </Button>
+
+          <p className="text-center text-xs leading-relaxed text-ink-muted">
+            {isDemo
+              ? "目前為 Mock 測試，不會呼叫正式送出 API。"
+              : "送出後草稿將鎖定，並進入全組確認流程。"}
+          </p>
         </section>
       )}
 
-      {/* 保留 Mock 開發工具 */}
+      {/* Mock 開發工具 */}
 
       {isDemo && (
         <section className="space-y-2 rounded-xl border border-dashed border-line bg-surface-muted p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-ink-muted">開發測試工具</p>
 
-            <Button size="sm" variant="ghost" disabled={saving} onClick={handleReset}>
-              {isManual ? "重設手動草稿" : isTranscriptDemo ? "重設逐字稿草稿" : "重設假資料"}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={autosave.saving || submitting}
+              onClick={handleReset}
+            >
+              {supportsAutosave ? "恢復上次儲存" : "重設假資料"}
             </Button>
           </div>
 
           <p className="text-xs leading-relaxed text-ink-muted">
             {isManual
-              ? "目前使用本機手動分工資料，未寫入 Supabase。"
+              ? "目前使用本機手動分工資料，修改後自動暫存，未寫入 Supabase。"
               : isTranscriptDemo
-                ? "目前使用逐字稿模擬任務，未實際呼叫 AI 或寫入 Supabase。"
-                : "目前使用本機 Mock JSON，不需要 API Key。重新整理頁面會恢復初始資料。"}
+                ? "目前使用逐字稿模擬任務，修改後自動暫存，未實際呼叫 AI 或寫入 Supabase。"
+                : "目前使用固定 Mock JSON，未啟用自動儲存，重新整理頁面會恢復初始資料。"}
           </p>
 
           <p className="text-xs text-ink-muted">驗證方式：正式共用 validateDivision()</p>
@@ -648,7 +993,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
           <p className="text-xs text-ink-muted">
             任務：{tasks.length} 項{" · "}
             組員：{members.length} 位{" · "}
-            警告：{warnings.length} 則
+            警告：{displayedWarnings.length} 則
           </p>
 
           <p className="text-xs text-ink-muted">
