@@ -2,6 +2,7 @@
 
 // 建立專題：課程、組名、專題名稱、人數、最終截止日、助教信箱 → POST /api/projects。owner：B（W1）
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -13,6 +14,17 @@ import { todayInTaipei } from "@/lib/time";
 
 type FormInput = z.input<typeof CreateProjectInput>;
 type FormOutput = z.output<typeof CreateProjectInput>;
+
+/** 台北時間的明天：最終截止日最早只能選這天（必須晚於建立專題的當下） */
+function tomorrowInTaipei(): string {
+  return todayInTaipei(new Date(Date.now() + 86_400_000));
+}
+
+// 在共用 schema 上多加一條前端檢查，不另外定義型別
+const FormSchema = CreateProjectInput.refine((v) => v.finalDeadline > todayInTaipei(), {
+  path: ["finalDeadline"],
+  message: "DEADLINE_NOT_FUTURE",
+});
 
 /** 用逗號、分號、空白或換行分隔的 Email → 陣列 */
 function parseEmails(value: unknown): string[] {
@@ -40,11 +52,18 @@ export function NewProjectForm() {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
-    resolver: zodResolver(CreateProjectInput),
+    resolver: zodResolver(FormSchema),
     defaultValues: { taEmails: [] },
   });
 
-  const errorOf = (name: keyof FormInput) => (errors[name] ? messages[name] : undefined);
+  const errorOf = (name: keyof FormInput) => {
+    const e = errors[name];
+    if (!e) return undefined;
+    if (name === "finalDeadline" && e.message === "DEADLINE_NOT_FUTURE") {
+      return "最終截止日要晚於今天";
+    }
+    return messages[name];
+  };
 
   async function onSubmit(values: FormOutput) {
     setSubmitError(null);
@@ -62,7 +81,13 @@ export function NewProjectForm() {
 
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
-      <h1 className="mb-1 text-xl font-bold">建立專題</h1>
+      <Link
+        href="/"
+        className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+      >
+        ‹ 我的專題
+      </Link>
+      <h1 className="mt-1 mb-1 text-xl font-bold">建立專題</h1>
       <p className="mb-4 text-sm text-ink-muted">建立後會產生邀請連結，傳給組員就能加入。</p>
 
       {submitError && <Banner tone="danger" title={submitError} className="mb-3" />}
@@ -102,7 +127,7 @@ export function NewProjectForm() {
           <Input
             id="finalDeadline"
             type="date"
-            min={todayInTaipei()}
+            min={tomorrowInTaipei()}
             aria-invalid={!!errors.finalDeadline}
             {...register("finalDeadline")}
           />

@@ -118,7 +118,13 @@ export function InvitePanel({ pid }: { pid: string }) {
 
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
-      <h1 className="mb-1 text-xl font-bold">邀請組員</h1>
+      <Link
+        href={`/p/${pid}`}
+        className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+      >
+        ‹ 回專題首頁
+      </Link>
+      <h1 className="mt-1 mb-1 text-xl font-bold">邀請組員</h1>
       <p className="mb-4 text-sm text-ink-muted">把連結傳到組員的群組，點開就能加入。</p>
 
       {error && <Banner tone="danger" title={error} className="mb-3" />}

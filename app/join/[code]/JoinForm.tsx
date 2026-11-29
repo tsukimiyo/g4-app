@@ -48,7 +48,13 @@ export function JoinForm({ code }: { code: string }) {
 
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
-      <h1 className="mb-1 text-xl font-bold">加入專題</h1>
+      <Link
+        href="/"
+        className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+      >
+        ‹ 我的專題
+      </Link>
+      <h1 className="mt-1 mb-1 text-xl font-bold">加入專題</h1>
       <p className="mb-4 text-sm text-ink-muted">邀請碼：{code}</p>
 
       {error && (

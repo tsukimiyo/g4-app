@@ -38,7 +38,8 @@ export function LoginForm({ next, authFailed }: { next: string; authFailed: bool
     try {
       const { error } = await createClient().auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: redirectTo() },
+        // select_account：每次都讓使用者選帳號，否則 Google 會自動沿用上次登入的帳號
+        options: { redirectTo: redirectTo(), queryParams: { prompt: "select_account" } },
       });
       if (error) throw error;
     } catch (e) {

@@ -51,7 +51,10 @@ export function HomeView({ pid, project, members, active, open, tasks, notice }:
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
       {notice}
-      <Link href="/" className="text-xs text-ink-muted">
+      <Link
+        href="/"
+        className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+      >
         ‹ 我的專題
       </Link>
       <h1 className="mt-1 text-xl font-bold">{project.title}</h1>
