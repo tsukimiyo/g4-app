@@ -11,7 +11,7 @@ import { use, useEffect, useRef, useState } from "react";
 
 import { Button, Banner } from "@/components/ui";
 
-import { DivisionEditor } from "@/components/division/DivisionEditor";
+import { DivisionEditor, type DivisionEditorProps } from "@/components/division/DivisionEditor";
 
 import {
   loadManualProject,
@@ -36,6 +36,8 @@ import { DraftWithWarnings, type DivisionWarning, type DraftTask } from "@/lib/s
 import { validateDivision } from "@/lib/rules/validate-division";
 
 import { todayInTaipei } from "@/lib/time";
+import { createClient } from "@/lib/supabase/client";
+import type { DivisionDraft } from "@/lib/schemas/division";
 
 import mockDraftJson from "@/mocks/division-draft.json";
 
@@ -53,7 +55,60 @@ type LoadedDivision = {
   isManual: boolean;
   isTranscriptDemo: boolean;
   locked: boolean;
+  messagesByIdx?: DivisionEditorProps["messagesByIdx"];
+  evidenceError?: string;
 };
+
+// 只讀取目前草稿引用的訊息；資料庫的 idx 不重新編號。
+async function loadDraftEvidence(draft: DivisionDraft): Promise<{
+  messagesByIdx: NonNullable<DivisionEditorProps["messagesByIdx"]>;
+  evidenceError?: string;
+}> {
+  const messagesByIdx: NonNullable<DivisionEditorProps["messagesByIdx"]> = new Map();
+  const indices = [...new Set(draft.tasks.flatMap((task) => task.evidence))];
+
+  if (indices.length === 0) return { messagesByIdx };
+  if (!draft.importId) {
+    return { messagesByIdx, evidenceError: "這份草稿缺少逐字稿匯入編號，無法顯示依據。" };
+  }
+
+  try {
+    const db = createClient();
+    const { data: imported, error: importError } = await db
+      .from("transcript_imports")
+      .select("id")
+      .eq("id", draft.importId)
+      .eq("project_id", draft.projectId)
+      .maybeSingle();
+
+    if (importError || !imported) throw new Error("無法讀取逐字稿匯入紀錄。");
+
+    for (let start = 0; start < indices.length; start += 100) {
+      const { data, error } = await db
+        .from("transcript_messages")
+        .select("idx,speaker_raw,time,text")
+        .eq("import_id", draft.importId)
+        .in("idx", indices.slice(start, start + 100));
+
+      if (error) throw error;
+      for (const message of data ?? []) {
+        messagesByIdx.set(message.idx, {
+          speakerRaw: message.speaker_raw,
+          time: message.time,
+          text: message.text,
+        });
+      }
+    }
+
+    const missing = indices.filter((idx) => !messagesByIdx.has(idx)).length;
+    return {
+      messagesByIdx,
+      ...(missing > 0 ? { evidenceError: `有 ${missing} 則依據訊息目前無法取得。` } : {}),
+    };
+  } catch {
+    return { messagesByIdx, evidenceError: "部分或全部逐字稿依據讀取失敗，請重新整理後再試。" };
+  }
+}
 
 // ======================================================
 // 載入分工草稿
@@ -107,7 +162,10 @@ async function loadDivision(
     loadSavedDraft(pid, draftId),
   ]);
 
+  const evidence = await loadDraftEvidence(draft);
+
   return {
+    ...evidence,
     project,
     tasks: draft.tasks,
     draftId: draft.id,
@@ -771,6 +829,12 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         </div>
       </section>
 
+      {data.evidenceError && (
+        <Banner tone="warn" title="逐字稿依據未完整載入">
+          {data.evidenceError} 不影響分工調整與儲存。
+        </Banner>
+      )}
+
       {/* 既有 DivisionEditor */}
 
       <DivisionEditor
@@ -778,6 +842,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
         tasks={tasks}
         members={members}
         warnings={displayedWarnings}
+        messagesByIdx={data.messagesByIdx}
         onChange={handleTasksChange}
         readOnly={readOnly}
       />
