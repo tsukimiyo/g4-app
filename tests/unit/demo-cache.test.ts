@@ -1,6 +1,14 @@
 // owner：E
 import { describe, expect, it } from "vitest";
-import { demoCacheKey, describeMembers, remapCachedOutput } from "@/lib/agent/demo-cache";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import {
+  buildCacheIndexSource,
+  demoCacheKey,
+  describeMembers,
+  readDemoCache,
+  remapCachedOutput,
+} from "@/lib/agent/demo-cache";
 import type { LlmDivisionOutput } from "@/lib/agent/schemas/extract-division";
 import type { TranscriptMessage } from "@/lib/schemas/transcript";
 
@@ -79,5 +87,58 @@ describe("remapCachedOutput", () => {
       [],
     );
     expect(now.tasks[0]!.owners.map((o) => o.memberId)).toEqual([OLD_A, OLD_B]);
+  });
+});
+
+describe("readDemoCache", () => {
+  const file = {
+    key: "k1",
+    promptVersion: "v3",
+    model: "m",
+    createdAt: "2026-11-29T00:00:00.000Z",
+    members: [],
+    output,
+  };
+
+  it("有這個 key → 回傳快取；沒有 → null", async () => {
+    expect((await readDemoCache("k1", { k1: file }))?.output).toEqual(output);
+    expect(await readDemoCache("k2", { k1: file })).toBeNull();
+  });
+
+  it("不會把 Object 內建屬性當成快取", async () => {
+    expect(await readDemoCache("toString", {})).toBeNull();
+  });
+
+  it("內容不符合 schema → 丟錯", async () => {
+    await expect(
+      readDemoCache("k1", { k1: { ...file, output: { tasks: "x" } } }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("buildCacheIndexSource", () => {
+  it("每份快取一行 import，排序固定、去重", () => {
+    const src = buildCacheIndexSource(["bbb", "aaa", "bbb"]);
+    expect(src).toContain('import c0 from "./aaa.json";\nimport c1 from "./bbb.json";');
+    expect(src).toContain("  aaa: c0,\n  bbb: c1,\n");
+  });
+
+  it("數字開頭的 key 加引號", () => {
+    expect(buildCacheIndexSource(["0abc"])).toContain('  "0abc": c0,');
+  });
+
+  it("沒有快取時輸出空物件", () => {
+    expect(buildCacheIndexSource([])).toContain(
+      "export const DEMO_CACHE: Record<string, unknown> = {};",
+    );
+  });
+
+  it("repo 裡的 eval/cache-demo/index.ts 和 .json 檔一致（有人手改或忘了重新產生會失敗）", () => {
+    const dir = path.join(process.cwd(), "eval", "cache-demo");
+    const keys = readdirSync(dir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => f.slice(0, -".json".length));
+    const actual = readFileSync(path.join(dir, "index.ts"), "utf8").replace(/\r\n/g, "\n");
+    expect(actual).toBe(buildCacheIndexSource(keys));
   });
 });
