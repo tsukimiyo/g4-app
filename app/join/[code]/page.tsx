@@ -1,15 +1,7 @@
-import { PagePlaceholder } from "@/components/ui/PagePlaceholder";
+import { JoinForm } from "./JoinForm";
 
-// owner：B（W1）
+// owner：B（W1）。沒登入時由 proxy 導到 /login?next=/join/<code>。
 export default async function Page({ params }: { params: Promise<{ code: string }> }) {
-  const p = await params;
-  return (
-    <PagePlaceholder
-      title="加入專題"
-      owner="B"
-      week="W1"
-      description="點邀請連結進來：未登入先登入 → 填顯示名稱 → POST /api/join/[code] → 導到 /p/[pid]。"
-      params={p}
-    />
-  );
+  const { code } = await params;
+  return <JoinForm code={decodeURIComponent(code)} />;
 }

@@ -1,13 +1,13 @@
-import { PagePlaceholder } from "@/components/ui/PagePlaceholder";
+import { LoginForm } from "./LoginForm";
+import { safeNext } from "./safe-next";
 
 // owner：B（W1）
-export default function Page() {
-  return (
-    <PagePlaceholder
-      title="登入"
-      owner="B"
-      week="W1"
-      description="Google 登入、Email magic link（Supabase Auth）。登入後導回 ?next= 的網址。"
-    />
-  );
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
+}) {
+  const sp = await searchParams;
+  const error = Array.isArray(sp.error) ? sp.error[0] : sp.error;
+  return <LoginForm next={safeNext(sp.next)} authFailed={error === "auth"} />;
 }
