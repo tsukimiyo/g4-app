@@ -29,6 +29,7 @@
 | 21 | 11/28 | 逐字稿除了標準格式，也接受 **LINE 聊天記錄匯出檔**，依第一行（`[LINE] …`）自動判斷。貼圖、照片、檔案、影片、語音、通話紀錄、系統訊息（收回、加入退出群組）略過；多行訊息合併；`下午1:05` 轉成 `13:05`；名字超過 20 字只取前 20 字；討論日期取最後一則訊息的日期。`parseTxt()` 的回傳值多一個 `format`（`"line"`／`"standard"`） | 原規格要使用者把逐字稿手動整理成標準格式，太不方便；LINE 是組員實際討論的地方 | `lib/transcript/parse-txt.ts`、`parse-line.ts`（已附測試）；上傳頁說明文字 | A、D、E |
 | 22 | 11/28 | 句數上限：超過 300 句（`MAX_MESSAGES`）只保留最後面的 300 句，`parseTxt()` 回傳略過的句數 `dropped`，上傳 API 要讓使用者看到 | LINE 匯出的是群組完整歷史（實測 6 個月、近千則），長逐字稿切塊（E）Week 2 才完成；最新的結論在後面 | `lib/transcript/parse-txt.ts`；`ImportResult` 要加欄位（D 寫 imports API 時與 A 確認） | A、D、E |
 | 23 | 11/28 | 標準格式的細節：內容裡的時間（`明天 10:00 集合`）不算發言者；不合法的時間（`25:00`）、不存在的日期當作沒寫；第一句前出現名字超過 20 字的行回 `NAME_TOO_LONG`；有亂碼（U+FFFD）回 `NOT_UTF8`。發言者配對：「包含」與「編輯距離」要求名字至少 2 字、同一步有多位組員符合就不猜；alias 是人確認過的，不參與衝突判斷 | 原規格沒定義；原本的 regex 會把「明天 10」當成發言者 | `lib/transcript/parse-txt.ts`、`match-speakers.ts`（已附測試） | D |
+| 24 | 11/29 | LLM 供應商可選 **OpenAI**：`LLM_PROVIDER=openai` 時 `generateStructured()` 改走 OpenAI Responses API（structured outputs，`zodTextFormat`），`MODELS.sonnet` → `OPENAI_MODEL`、`MODELS.haiku` → `OPENAI_MODEL_FAST`（留空用 `OPENAI_MODEL`）；預設仍是 Claude。新增套件 `openai`。`generateStructured()` 回傳多了 `provider`、`model`，`raw` 改為 `unknown`；`division_drafts.llm_raw` 多記 `provider`、`model`。LLM 輸出 schema 之後只能用 `.nullable()`，不要用 `.optional()`（OpenAI strict schema 要求所有欄位 required） | 全組同意加入 OpenAI 作為選項 | `lib/agent/llm.ts`、`lib/env.ts`、`.env.example`、`package.json`、`eval/run-eval.ts` | C、E（其他人呼叫端不變） |
 
 ## 已知限制（不修，但要知道）
 

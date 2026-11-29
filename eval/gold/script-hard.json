@@ -1,0 +1,44 @@
+{
+  "transcript": "script-hard.txt",
+  "members": ["李宗翰", "許雅婷", "鄭博文", "周品妤"],
+  "finalDeadline": "2027-01-08",
+  "notes": "LINE 匯出、跨兩天（11/18 選公司、11/20 分工）；分工的通話內容沒有文字紀錄，只有事後打字補充。測：一項任務多人負責（財報數據，各抓一間）、一人多項任務（宗翰：產業分析＋書面報告）、全程沒提截止日、上台報告沒人認領（應寫成「準備簡報」這類可回報進度的工作，只寫「上台報告」不算抓到）。finalDeadline 逐字稿沒寫，為假設值。",
+  "tasks": [
+    {
+      "title": "蒐集兩間公司近五年財報數據",
+      "keywords": ["數據", "資料", "蒐集", "收集", "抓"],
+      "owners": ["許雅婷", "周品妤"],
+      "deadline": null,
+      "evidence": [16, 17]
+    },
+    {
+      "title": "比率分析",
+      "keywords": ["比率"],
+      "owners": ["鄭博文"],
+      "deadline": null,
+      "evidence": [18]
+    },
+    {
+      "title": "產業分析",
+      "keywords": ["產業"],
+      "owners": ["李宗翰"],
+      "deadline": null,
+      "evidence": [20, 21]
+    },
+    {
+      "title": "書面報告統整",
+      "keywords": ["書面", "統整", "整合", "彙整"],
+      "owners": ["李宗翰"],
+      "deadline": null,
+      "evidence": [22, 23, 24, 25, 26]
+    },
+    {
+      "title": "準備上台報告（簡報、20 分鐘）",
+      "keywords": ["準備", "簡報", "投影片", "ppt"],
+      "owners": [],
+      "deadline": null,
+      "evidence": [2]
+    }
+  ],
+  "unassignedMembers": []
+}

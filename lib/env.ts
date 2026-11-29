@@ -21,4 +21,16 @@ export const serverEnv = {
   supabaseSecretKey: () => required("SUPABASE_SECRET_KEY", process.env.SUPABASE_SECRET_KEY),
   cronSecret: () => required("CRON_SECRET", process.env.CRON_SECRET),
   llmUseCache: () => process.env.LLM_USE_CACHE === "1",
+  /** LLM 供應商：anthropic（預設）或 openai */
+  llmProvider: (): "anthropic" | "openai" => {
+    const value = process.env.LLM_PROVIDER || "anthropic";
+    if (value !== "anthropic" && value !== "openai") {
+      throw new Error(`LLM_PROVIDER 只能是 anthropic 或 openai（目前是 ${value}）`);
+    }
+    return value;
+  },
+  /** LLM_PROVIDER=openai 時，取代 MODELS.sonnet 的模型 */
+  openaiModel: () => required("OPENAI_MODEL", process.env.OPENAI_MODEL),
+  /** LLM_PROVIDER=openai 時，取代 MODELS.haiku 的模型；沒填就用 OPENAI_MODEL */
+  openaiModelFast: () => process.env.OPENAI_MODEL_FAST || serverEnv.openaiModel(),
 };

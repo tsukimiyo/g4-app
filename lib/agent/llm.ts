@@ -1,17 +1,25 @@
-// Claude API 封裝。owner：E
-// 所有 LLM 呼叫都經過這裡，不要在其他地方 new Anthropic()。
+// LLM 呼叫封裝（Claude 或 OpenAI）。owner：E
+// 所有 LLM 呼叫都經過這裡，不要在其他地方 new Anthropic() / new OpenAI()。
+//
+// 供應商由環境變數 LLM_PROVIDER 決定（預設 anthropic，見 .env.example）：
+// - anthropic：MODELS.sonnet / MODELS.haiku 直接當模型名稱
+// - openai：MODELS.sonnet → OPENAI_MODEL、MODELS.haiku → OPENAI_MODEL_FAST（沒填就用 OPENAI_MODEL）
 //
 // 重點：
-// - 用 structured outputs（output_config.format）強制 JSON，不用 tool_choice 強制呼叫工具
-//   （Sonnet 5.5 / Haiku 5.5 不支援 tool_choice: "any" / "tool"，會回 400）
-// - fallbacks: "default"：模型因安全政策拒答時，由伺服器自動改用預設的備援模型重試；
-//   不支援 fallback 的模型會忽略它，照常回應
+// - 兩邊都用 structured outputs 強制 JSON（Claude：output_config.format；OpenAI：Responses API 的 text.format）
+//   Claude 不用 tool_choice 強制呼叫工具（Sonnet 5.5 / Haiku 5.5 不支援 tool_choice: "any" / "tool"，會回 400）
+// - OpenAI 的 strict schema 要求每個欄位都是 required，可省略的欄位要寫成 .nullable()（不要用 .optional()）
+// - Claude 開啟 fallbacks: "default"：模型因安全政策拒答時，由伺服器自動改用預設的備援模型重試
 // - 解析失敗重試一次；再失敗由呼叫端退回手動分配（見 implementation-plan「安全與可控」）
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { z } from "zod";
+import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
+import { serverEnv } from "@/lib/env";
 
+/** 模型「角色」。程式裡一律用 MODELS.sonnet / MODELS.haiku，實際模型由 resolveModel() 決定 */
 export const MODELS = {
   /** 逐字稿抽取分工、協調方案、期末摘要 */
   sonnet: "claude-sonnet-5-5",
@@ -20,6 +28,18 @@ export const MODELS = {
 } as const;
 export type ModelId = (typeof MODELS)[keyof typeof MODELS];
 
+export type LlmProvider = "anthropic" | "openai";
+
+/** 這次實際會用的供應商與模型名稱（eval 與 llm_raw 記錄用） */
+export function resolveModel(model: ModelId): { provider: LlmProvider; model: string } {
+  const provider = serverEnv.llmProvider();
+  if (provider === "anthropic") return { provider, model };
+  return {
+    provider,
+    model: model === MODELS.haiku ? serverEnv.openaiModelFast() : serverEnv.openaiModel(),
+  };
+}
+
 export class LlmError extends Error {
   constructor(
     public readonly reason: "REFUSAL" | "MAX_TOKENS" | "PARSE_FAILED",
@@ -27,13 +47,6 @@ export class LlmError extends Error {
   ) {
     super(message);
   }
-}
-
-let client: Anthropic | null = null;
-function getClient(): Anthropic {
-  // 讀環境變數 ANTHROPIC_API_KEY
-  client ??= new Anthropic();
-  return client;
 }
 
 export type StructuredCall<S extends z.ZodType> = {
@@ -45,12 +58,44 @@ export type StructuredCall<S extends z.ZodType> = {
   effort?: "low" | "medium" | "high";
 };
 
+export type StructuredResult<S extends z.ZodType> = {
+  data: z.infer<S>;
+  provider: LlmProvider;
+  /** 實際呼叫的模型名稱 */
+  model: string;
+  /** 供應商的原始回應，存進 llm_raw 方便除錯；格式依供應商而不同 */
+  raw: unknown;
+};
+
+const DEFAULT_MAX_TOKENS = 16000;
+
 export async function generateStructured<S extends z.ZodType>(
   call: StructuredCall<S>,
-): Promise<{ data: z.infer<S>; raw: Anthropic.Beta.BetaMessage }> {
-  const response = await getClient().beta.messages.parse({
-    model: call.model,
-    max_tokens: call.maxTokens ?? 16000,
+): Promise<StructuredResult<S>> {
+  const { provider, model } = resolveModel(call.model);
+  const { data, raw } =
+    provider === "openai"
+      ? await generateWithOpenAI(call, model)
+      : await generateWithAnthropic(call, model);
+  return { data, provider, model, raw };
+}
+
+// --- Claude ---
+
+let anthropicClient: Anthropic | null = null;
+function getAnthropic(): Anthropic {
+  // 讀環境變數 ANTHROPIC_API_KEY
+  anthropicClient ??= new Anthropic();
+  return anthropicClient;
+}
+
+async function generateWithAnthropic<S extends z.ZodType>(
+  call: StructuredCall<S>,
+  model: string,
+): Promise<{ data: z.infer<S>; raw: unknown }> {
+  const response = await getAnthropic().beta.messages.parse({
+    model,
+    max_tokens: call.maxTokens ?? DEFAULT_MAX_TOKENS,
     system: call.system,
     messages: [{ role: "user", content: call.user }],
     output_config: {
@@ -71,4 +116,51 @@ export async function generateStructured<S extends z.ZodType>(
     throw new LlmError("PARSE_FAILED", "模型輸出不符合 schema");
   }
   return { data: response.parsed_output as z.infer<S>, raw: response };
+}
+
+// --- OpenAI ---
+
+let openaiClient: OpenAI | null = null;
+function getOpenAI(): OpenAI {
+  // 讀環境變數 OPENAI_API_KEY
+  openaiClient ??= new OpenAI();
+  return openaiClient;
+}
+
+async function generateWithOpenAI<S extends z.ZodType>(
+  call: StructuredCall<S>,
+  model: string,
+): Promise<{ data: z.infer<S>; raw: unknown }> {
+  let response;
+  try {
+    response = await getOpenAI().responses.parse({
+      model,
+      instructions: call.system,
+      input: call.user,
+      max_output_tokens: call.maxTokens ?? DEFAULT_MAX_TOKENS,
+      text: { format: zodTextFormat(call.schema, "output") },
+      ...(call.effort ? { reasoning: { effort: call.effort } } : {}),
+      store: false,
+    });
+  } catch (err) {
+    // SDK 在 JSON 壞掉或不符合 schema 時直接丟錯；網路／API 錯誤照常往上丟
+    if (err instanceof SyntaxError || err instanceof z.ZodError) {
+      throw new LlmError("PARSE_FAILED", "模型輸出不符合 schema");
+    }
+    throw err;
+  }
+
+  const refused = response.output.some(
+    (item) => item.type === "message" && item.content.some((c) => c.type === "refusal"),
+  );
+  if (refused) {
+    throw new LlmError("REFUSAL", "模型拒絕回應這份內容");
+  }
+  if (response.incomplete_details?.reason === "max_output_tokens") {
+    throw new LlmError("MAX_TOKENS", "輸出超過 max_tokens，內容可能被截斷");
+  }
+  if (response.output_parsed == null) {
+    throw new LlmError("PARSE_FAILED", "模型輸出不符合 schema");
+  }
+  return { data: response.output_parsed as z.infer<S>, raw: response };
 }
