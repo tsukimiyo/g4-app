@@ -1,0 +1,123 @@
+{
+  "key": "b3b681fd68d5a91b",
+  "promptVersion": "v3",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-11-29T09:44:29.868Z",
+  "members": [
+    {
+      "id": "3920ee4c-b525-49c8-9130-237f92f03e04",
+      "name": "品妤",
+      "speakerRaws": [
+        "品妤"
+      ]
+    },
+    {
+      "id": "3264f86b-8557-4988-932f-a1970d60465e",
+      "name": "柏翰",
+      "speakerRaws": [
+        "柏翰"
+      ]
+    },
+    {
+      "id": "50517922-7f9e-4fb4-82c9-f3ca4c2fb1ba",
+      "name": "詩涵",
+      "speakerRaws": [
+        "詩涵"
+      ]
+    },
+    {
+      "id": "936f69f2-e066-4d6e-9325-27de4265eff9",
+      "name": "育誠",
+      "speakerRaws": [
+        "育誠"
+      ]
+    },
+    {
+      "id": "4bbffcd2-cd9a-489b-81c5-d214f9a62965",
+      "name": "冠廷",
+      "speakerRaws": []
+    }
+  ],
+  "output": {
+    "tasks": [
+      {
+        "title": "整理教授的 feedback",
+        "owners": [
+          {
+            "memberId": "3920ee4c-b525-49c8-9130-237f92f03e04",
+            "part": null
+          }
+        ],
+        "deadline": "2026-12-04",
+        "deadlineText": "這週五前",
+        "evidence": [
+          1
+        ],
+        "confidence": "high"
+      },
+      {
+        "title": "修改流程圖",
+        "owners": [
+          {
+            "memberId": "3264f86b-8557-4988-932f-a1970d60465e",
+            "part": null
+          }
+        ],
+        "deadline": "2026-12-07",
+        "deadlineText": "下週一前",
+        "evidence": [
+          2
+        ],
+        "confidence": "high"
+      },
+      {
+        "title": "製作 prototype 畫面",
+        "owners": [
+          {
+            "memberId": "50517922-7f9e-4fb4-82c9-f3ca4c2fb1ba",
+            "part": "先做開工和回報的頁面"
+          }
+        ],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前",
+        "evidence": [
+          3
+        ],
+        "confidence": "high"
+      },
+      {
+        "title": "撰寫說明文字",
+        "owners": [
+          {
+            "memberId": "936f69f2-e066-4d6e-9325-27de4265eff9",
+            "part": null
+          }
+        ],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前",
+        "evidence": [
+          4,
+          5
+        ],
+        "confidence": "high"
+      },
+      {
+        "title": "錄製影片",
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null,
+        "evidence": [
+          6,
+          8
+        ],
+        "confidence": "low"
+      }
+    ],
+    "unassignedMembers": [
+      "4bbffcd2-cd9a-489b-81c5-d214f9a62965"
+    ],
+    "openQuestions": [
+      "錄製影片還沒有人負責。"
+    ]
+  }
+}
