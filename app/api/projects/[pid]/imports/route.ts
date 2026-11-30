@@ -2,7 +2,7 @@
 // owner：D（W1）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」
 import { routeId } from "@/app/api/drafts/_shared";
 import { projectMembers } from "@/app/api/imports/_shared";
-import { requireMember } from "@/lib/api/auth";
+import { requireCreator } from "@/lib/api/auth";
 import { ApiError, handle, json, type Ctx } from "@/lib/api/http";
 import type { ImportResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ import { parseTxt } from "@/lib/transcript/parse-txt";
 import { readUpload } from "@/lib/transcript/read-upload";
 
 /**
- * 1. requireMember(pid)
+ * 1. requireCreator(pid)：只有建立專題的人能匯入逐字稿（spec-changes #26）
  * 2. 讀 multipart 的 file（readUpload）：沒有檔案 → 400 FILE_MISSING；不是 .txt → 415 NOT_TXT；
  *    > 2 MB → 413 FILE_TOO_LARGE；不是 UTF-8 → 400 NOT_UTF8
  * 3. parseTxt()；失敗 → 422 TRANSCRIPT_INVALID（details = TranscriptParseError，前端顯示第幾行有問題）
@@ -23,7 +23,7 @@ import { readUpload } from "@/lib/transcript/read-upload";
  */
 export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
   const pid = routeId((await ctx.params).pid);
-  const { member } = await requireMember(pid);
+  const { member } = await requireCreator(pid);
 
   let form: FormData;
   try {

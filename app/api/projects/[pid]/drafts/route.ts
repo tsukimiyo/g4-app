@@ -1,6 +1,6 @@
 // POST /api/projects/[pid]/drafts — 手動分配：建立空白草稿
 // owner：C（W1）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」
-import { requireMember } from "@/lib/api/auth";
+import { requireCreator } from "@/lib/api/auth";
 import { ApiError, handle, json, type Ctx } from "@/lib/api/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -8,7 +8,7 @@ import { draftResponse, failRpc, projectContext, routeId } from "@/app/api/draft
 
 export const POST = handle(async (_req: Request, ctx: Ctx<"pid">) => {
   const pid = routeId((await ctx.params).pid);
-  const { member } = await requireMember(pid);
+  const { member } = await requireCreator(pid);
   const db = createAdminClient();
   // A legacy AI writer may not yet take the project lock; retry a version collision.
   for (let attempt = 0; attempt < 3; attempt++) {

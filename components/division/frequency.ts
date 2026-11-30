@@ -190,10 +190,15 @@ export async function loadFrequencyData(
   }
 
   const tasks: FrequencyTask[] = taskRows.map((task) => {
-    const frequency = FrequencyInput.parse({
-      reportEveryDays: task.report_every_days,
-      reportTime: toHm(task.report_time),
-    });
+    // report_every_days 為 null = 負責人還沒儲存過；頁面會顯示 suggestFrequency() 的建議，
+    // 要按儲存才算完成（spec-changes #27）
+    const frequency =
+      task.report_every_days === null
+        ? { reportEveryDays: null, reportTime: toHm(task.report_time) }
+        : FrequencyInput.parse({
+            reportEveryDays: task.report_every_days,
+            reportTime: toHm(task.report_time),
+          });
 
     return {
       key: task.id,

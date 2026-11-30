@@ -5,6 +5,7 @@
 // STEP 16：逐字稿分工草稿交接。
 // STEP 17：草稿自動儲存及正式送出確認。
 
+import { BackToProject } from "@/components/division/BackToProject";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
@@ -734,6 +735,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
   return (
     <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+      <BackToProject pid={pid} canLeave={canLeavePage} />
       {/* 頁面標題 */}
 
       <header className="space-y-1">

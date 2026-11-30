@@ -79,7 +79,13 @@ try {
   ]) expect(await patch(path, owner, { tasks: bad }), 400, "VALIDATION_FAILED");
   assert.deepEqual((await snapshot(did)).tasks, incomplete.data.draft.tasks);
   pass("invalid cross-project references, duplicate keys and malformed values rejected");
-  const updated = await patch(path, a, { tasks: good });
+  // 只有建立專題的人能建立、編輯、送出草稿（spec-changes #26）；其他組員 403 NOT_CREATOR
+  expect(await post(createPath, a), 403, "NOT_CREATOR");
+  expect(await patch(path, a, { tasks: good }), 403, "NOT_CREATOR");
+  expect(await post(path + "/submit", a), 403, "NOT_CREATOR");
+  assert.deepEqual((await snapshot(did)).tasks, incomplete.data.draft.tasks);
+  pass("non-creator member cannot create, edit or submit drafts");
+  const updated = await patch(path, owner, { tasks: good });
   expect(updated, 200);
   assert.deepEqual(updated.data.warnings, []);
   assert.deepEqual(updated.data.draft.openQuestions, ["Need owner"]);
@@ -96,7 +102,7 @@ try {
   const racePath = `/api/drafts/${raceId}`;
   expect(await patch(racePath, owner, { tasks: good }), 200);
   const [editRace, submitRace] = await Promise.all([
-    patch(racePath, a, { tasks: [] }), post(racePath + "/submit", owner),
+    patch(racePath, owner, { tasks: [] }), post(racePath + "/submit", owner),
   ]);
   const raced = await snapshot(raceId);
   if (editRace.status === 200) {
@@ -115,9 +121,9 @@ try {
   pass("concurrent edit and submit cannot send an invalid draft");
 
   check(await admin.from("division_confirmations").insert({ draft_id: did, member_id: aid, result: "change_requested", comment: "Old comment" }));
-  const submissions = await Promise.all([post(path + "/submit", owner), post(path + "/submit", a)]);
+  const submissions = await Promise.all([post(path + "/submit", owner), post(path + "/submit", owner)]);
   assert.deepEqual(submissions.map(r=>r.status).sort(), [200,409], JSON.stringify(submissions));
-  const winner = submissions[0].status === 200 ? member.id : aid;
+  const winner = member.id;
   const success = submissions.find(r=>r.status === 200);
   assert.deepEqual(success.data, { status: "pending", confirmed: 1, total: 2 });
   const storedVotes = await votes(did);

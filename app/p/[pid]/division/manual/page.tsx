@@ -4,6 +4,7 @@
 // STEP 15：手動輸入分工及建立草稿。
 // STEP 15.11：增加重複任務名稱檢查。
 
+import { BackToProject } from "@/components/division/BackToProject";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
@@ -273,6 +274,14 @@ function ManualPage({ pid }: { pid: string }) {
 
   return (
     <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+      <BackToProject
+        pid={pid}
+        disabled={saving}
+        canLeave={() =>
+          !(tasks.length > 0 || hasPendingInput) ||
+          window.confirm("返回後，目前尚未儲存的輸入內容將會消失。確定返回？")
+        }
+      />
       {/* 頁首 */}
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-2">

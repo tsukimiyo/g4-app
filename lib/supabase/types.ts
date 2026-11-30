@@ -189,14 +189,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"progress": number,"project_id": string,"report_every_days": number,"report_time": string,"title": string
+                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"progress": number,"project_id": string,"report_every_days": number | null,"report_time": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id": string,"report_every_days"?: number,"report_time"?: string,"title": string
+                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id": string,"report_every_days"?: number | null,"report_time"?: string,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id"?: string,"report_every_days"?: number,"report_time"?: string,"title"?: string
+                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id"?: string,"report_every_days"?: number | null,"report_time"?: string,"title"?: string
                   }
                   Relationships: [
                     {

@@ -3,6 +3,7 @@
 // owner：A（W1）
 // STEP 16：發言者對應與討論日期。
 
+import { BackToProject } from "@/components/division/BackToProject";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
@@ -356,6 +357,7 @@ function SpeakerPage({ pid, importId }: { pid: string; importId: string | undefi
 
   return (
     <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+      <BackToProject pid={pid} disabled={busy} />
       {/* 標題 */}
 
       <header className="space-y-2">

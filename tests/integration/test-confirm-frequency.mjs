@@ -96,7 +96,7 @@ try {
   const t1 = first.find(t=>t.title==="t1");
   const t2 = first.find(t=>t.title==="t2");
   assert.ok(t1 && t2);
-  assert.equal(t1.report_every_days,7);
+  assert.equal(t1.report_every_days,null); // 還沒設定（spec-changes #27）
   assert.equal(t1.progress,0);
   assert.equal(active.tasks.find(t=>t.key==="t1").taskId,t1.id);
   assert.equal(active.tasks.find(t=>t.key==="t2").taskId,t2.id);

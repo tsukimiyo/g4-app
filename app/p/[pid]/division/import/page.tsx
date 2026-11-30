@@ -4,6 +4,7 @@
 // STEP 14：初始分工、TXT 匯入與本機解析預覽。
 // STEP 16：發言者對應資料交接及續接。
 
+import { BackToProject } from "@/components/division/BackToProject";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
@@ -244,6 +245,7 @@ function ImportPage({ pid }: { pid: string }) {
 
   return (
     <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+      <BackToProject pid={pid} disabled={busy} />
       {/* 頁首 */}
 
       <header className="space-y-1">

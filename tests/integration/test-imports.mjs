@@ -41,6 +41,7 @@ try {
   const sample = "# 2026-11-16 分工\n13:05 品妤：簡報我做\n13:06 柏翰：好，我寫報告\n第二行\n13:07 教授：加油";
   expect(await upload(pid, null, sample), 401, "UNAUTHENTICATED");
   expect(await upload(pid, outsider, sample), 403, "NOT_MEMBER");
+  expect(await upload(pid, a, sample), 403, "NOT_CREATOR"); // 只有建立者能分工（spec-changes #26）
   expect(await upload(pid, owner, undefined), 400, "FILE_MISSING");
   expect(await upload(pid, owner, sample, "x.txt", "other"), 400, "FILE_MISSING");
   expect(await upload(pid, owner, sample, "meeting.docx"), 415, "NOT_TXT");
@@ -97,7 +98,9 @@ try {
   expect(await put(sp, owner, { ...mapping, meetingDate: "2026-02-30" }), 400, "VALIDATION_FAILED");
   expect(await put(sp, owner, { ...mapping, mappings: [...mapping.mappings.slice(0, 2), { speakerRaw: "教授", memberId: crypto.randomUUID() }] }), 400, "VALIDATION_FAILED");
   assert.equal((await importRow(iid)).status, "parsed", "驗證失敗不應改狀態");
-  const mapped = await put(sp, a, mapping);
+  expect(await put(sp, a, mapping), 403, "NOT_CREATOR");
+  expect(await post(`/api/imports/${iid}/extract`, a), 403, "NOT_CREATOR");
+  const mapped = await put(sp, owner, mapping);
   expect(mapped, 200);
   assert.deepEqual(mapped.data, { ok: true });
   const afterMap = await importRow(iid);
@@ -110,7 +113,7 @@ try {
   pass("speaker mapping validation, member ids, aliases");
 
   // ---------- 下次上傳套用 alias ----------
-  const second = await upload(pid, a, "教授：大家好\n品妤：好");
+  const second = await upload(pid, owner, "教授：大家好\n品妤：好");
   expect(second, 201);
   assert.equal(second.data.meetingDate, null);
   assert.deepEqual(second.data.speakers, [
@@ -128,7 +131,7 @@ try {
     mappings: demo.data.speakers.map((s) => ({ speakerRaw: s.speakerRaw, memberId: s.suggestedMemberId })),
   }), 200);
   expect(await post(`/api/imports/${did}/extract`, outsider), 403, "NOT_MEMBER");
-  const runs = await Promise.all([post(`/api/imports/${did}/extract`, owner), post(`/api/imports/${did}/extract`, a)]);
+  const runs = await Promise.all([post(`/api/imports/${did}/extract`, owner), post(`/api/imports/${did}/extract`, owner)]);
   const ok = runs.filter((r) => r.status === 201);
   if (runs.some((r) => r.status === 502)) {
     assert.equal((await importRow(did)).status, "failed");
@@ -152,6 +155,23 @@ try {
     expect(await put(`/api/imports/${did}/speakers`, owner, { meetingDate: "2026-11-30", mappings: [] }), 409, "IMPORT_LOCKED");
     pass("extract creates one txt draft, concurrent extract rejected");
   }
+
+  // ---------- 刪除專題（DELETE /api/projects/[pid]，spec-changes #28）----------
+  const del = (actor) => request(`/api/projects/${pid}`, actor, undefined, "DELETE");
+  expect(await del(null), 401, "UNAUTHENTICATED");
+  expect(await del(outsider), 403, "NOT_MEMBER");
+  expect(await del(a), 403, "NOT_CREATOR");
+  expect(await request(`/api/projects/${crypto.randomUUID()}`, owner, undefined, "DELETE"), 403, "NOT_MEMBER");
+  assert.equal(check(await admin.from("projects").select("id").eq("id", pid)).length, 1, "被拒絕時不應刪除");
+  const deleted = await del(owner);
+  expect(deleted, 200);
+  assert.deepEqual(deleted.data, { ok: true });
+  for (const table of ["projects", "members", "transcript_imports", "division_drafts", "speaker_aliases"]) {
+    const column = table === "projects" ? "id" : "project_id";
+    assert.equal(check(await admin.from(table).select(column).eq(column, pid)).length, 0, table);
+  }
+  assert.equal(check(await admin.from("transcript_messages").select("idx").eq("import_id", iid)).length, 0);
+  pass("only the creator can delete a project; everything cascades");
 } finally {
   // transcript_messages.member_id 指向 members 但沒有 on delete（C 的 migration），
   // 直接刪專題會失敗，所以先刪這個 suite 建的草稿與 import
