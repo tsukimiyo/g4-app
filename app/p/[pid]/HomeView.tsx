@@ -32,25 +32,11 @@ export type HomeViewProps = {
     progress: number;
     assignees: { memberId: string; part: string | null }[];
   }[];
-  /** 現在的使用者是不是建立專題的人：只有建立者可以分工（避免多人同時編輯互相蓋掉） */
-  isOwner: boolean;
-  /** 建立者的顯示名稱，給其他組員看「等待 XX 分工」 */
-  ownerName: string | null;
   /** 頁面最上方的提示（例如 Mock 模式） */
   notice?: React.ReactNode;
 };
 
-export function HomeView({
-  pid,
-  project,
-  members,
-  active,
-  open,
-  tasks,
-  isOwner,
-  ownerName,
-  notice,
-}: HomeViewProps) {
+export function HomeView({ pid, project, members, active, open, tasks, notice }: HomeViewProps) {
   // A 的分工調整頁、確認頁要從網址的 draftId 讀草稿，沒帶會出現「未指定草稿」
   const draftQuery = open ? `?draftId=${encodeURIComponent(open.id)}` : "";
   const openHref = open
@@ -61,9 +47,6 @@ export function HomeView({
   const memberById = new Map(members.map((m) => [m.id, m]));
   const busyIds = new Set(tasks.flatMap((t) => t.assignees.map((a) => a.memberId)));
   const idle = members.filter((m) => !busyIds.has(m.id));
-  const owner = ownerName ?? "建立專題的人";
-  // 等待全組確認時，每個人都要能進確認頁；其他分工頁只有建立者能進
-  const pending = open?.status === "pending";
 
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
@@ -88,29 +71,20 @@ export function HomeView({
 
       {!active && (
         <div className="mt-4 space-y-3">
-          {pending ? (
-            <>
-              <Banner tone="warn" title="分工等待全組確認">
-                請確認你負責的工作；有問題可以在確認頁提出修改。
-              </Banner>
-              <Link href={openHref} className={buttonClass({ block: true })}>
+          {open?.status === "pending" ? (
+            <Banner tone="warn" title="分工等待全組確認">
+              <Link href={openHref} className="underline">
                 前往確認
               </Link>
-            </>
-          ) : isOwner ? (
-            <>
-              <Banner tone="warn" title="還沒有生效的分工">
-                {open ? "有一份分工草稿還在調整中。" : "從討論逐字稿或手動分配開始排出分工。"}
-              </Banner>
-              <Link href={openHref} className={buttonClass({ block: true })}>
-                {open ? "繼續分工" : "開始分工"}
-              </Link>
-            </>
+            </Banner>
           ) : (
-            <Banner tone="warn" title={open ? `${owner} 正在排分工` : `等待 ${owner} 開始分工`}>
-              分工由建立專題的人負責。排好並送出後，你會在這裡看到「前往確認」。
+            <Banner tone="warn" title="還沒有生效的分工">
+              {open ? "有一份分工草稿還在調整中。" : "從討論逐字稿或手動分配開始排出分工。"}
             </Banner>
           )}
+          <Link href={openHref} className={buttonClass({ block: true })}>
+            {open ? "繼續分工" : "開始分工"}
+          </Link>
         </div>
       )}
 
@@ -156,24 +130,12 @@ export function HomeView({
           )}
 
           {/* 已生效的分工不能直接改：要另外排一份新版本草稿，全組確認後才取代 */}
-          {pending ? (
-            <Link href={openHref} className={`${buttonClass({ block: true })} mt-4`}>
-              新版分工等待確認：前往確認
-            </Link>
-          ) : isOwner ? (
-            <Link
-              href={openHref}
-              className={`${buttonClass({ variant: "ghost", block: true })} mt-4`}
-            >
-              {open ? "繼續調整新版分工" : "重新分工（建立新版本）"}
-            </Link>
-          ) : (
-            <p className="mt-4 text-center text-xs text-ink-muted">
-              {open
-                ? `${owner} 正在調整新版分工，送出後會請大家確認。`
-                : `分工要調整的話，請找 ${owner}。`}
-            </p>
-          )}
+          <Link
+            href={openHref}
+            className={`${buttonClass({ variant: "ghost", block: true })} mt-4`}
+          >
+            {open ? "繼續調整新版分工" : "重新分工（建立新版本）"}
+          </Link>
         </>
       )}
     </main>
