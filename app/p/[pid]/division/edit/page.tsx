@@ -27,6 +27,11 @@ import {
   writeDemoTranscriptTasks,
 } from "@/components/division/speaker-mapping";
 
+import {
+  readDemoConfirmationTasks,
+  writeDemoConfirmationTasks,
+} from "@/components/division/demo-confirmation";
+
 import { useDraftAutosave, type AutosaveStatus } from "@/components/division/useDraftAutosave";
 
 import { DraftSubmitError, submitDivisionDraft } from "@/components/division/submit-draft";
@@ -136,6 +141,8 @@ async function loadDivision(
       }
 
       tasks = readDemoTranscriptTasks(draftId);
+    } else if (source === "mock") {
+      tasks = readDemoConfirmationTasks() ?? initialData.draft.tasks;
     } else {
       tasks = initialData.draft.tasks;
     }
@@ -536,10 +543,20 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
     // Mock 不呼叫正式 API。
 
     if (isDemo) {
-      setSubmitError("");
-      setSubmitWarnings([]);
-      setSubmitted(true);
-
+      try {
+        if (isManual) {
+          writeDemoManualTasks(tasks);
+        } else if (isTranscriptDemo && draftId) {
+          writeDemoTranscriptTasks(draftId, tasks);
+        } else {
+          writeDemoConfirmationTasks(tasks);
+        }
+        setSubmitError("");
+        setSubmitWarnings([]);
+        setSubmitted(true);
+      } catch {
+        setSubmitError("無法保存模擬確認資料，請重新嘗試。");
+      }
       return;
     }
 
@@ -700,8 +717,15 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
   const readOnly = submitted || locked || submitting || reloadRequired;
 
-  const confirmPath = draftId
-    ? `${basePath}/confirm?draftId=${encodeURIComponent(draftId)}`
+  const confirmQuery = new URLSearchParams();
+  if (isDemo) {
+    confirmQuery.set("source", isManual ? "manual" : isTranscriptDemo ? "txt" : "mock");
+  }
+  if (draftId) {
+    confirmQuery.set("draftId", draftId);
+  }
+  const confirmPath = confirmQuery.size
+    ? `${basePath}/confirm?${confirmQuery.toString()}`
     : `${basePath}/confirm`;
 
   // ====================================================
@@ -861,13 +885,10 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
                 目前僅模擬前端送出成功， 沒有呼叫正式送出 API。
               </p>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSubmitted(false);
-                }}
-              >
+              <Button block onClick={() => router.push(confirmPath)}>
+                前往全組確認
+              </Button>
+              <Button block variant="ghost" onClick={() => setSubmitted(false)}>
                 返回修改分工
               </Button>
             </>
