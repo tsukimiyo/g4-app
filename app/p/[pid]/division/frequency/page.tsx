@@ -320,14 +320,6 @@ function FrequencyTaskCard({
 
           <span className="text-sm font-medium">{task.reportTime}</span>
         </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-ink-muted">系統建議</span>
-
-          <span className="text-sm font-bold text-ok">
-            {formatFrequency(suggested.reportEveryDays)}
-          </span>
-        </div>
       </div>
 
       {/* 非任務負責人 */}

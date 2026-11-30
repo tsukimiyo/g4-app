@@ -37,6 +37,8 @@ export type HomeViewProps = {
   isOwner: boolean;
   /** 建立者的顯示名稱，給其他組員看「等待 XX 分工」 */
   ownerName: string | null;
+  /** 我負責、但還沒設定回報頻率的任務數；> 0 時顯示提醒 */
+  unsetFrequencyCount?: number;
   /** 頁面最上方的提示（例如 Mock 模式） */
   notice?: React.ReactNode;
 };
@@ -50,6 +52,7 @@ export function HomeView({
   tasks,
   isOwner,
   ownerName,
+  unsetFrequencyCount = 0,
   notice,
 }: HomeViewProps) {
   // A 的分工調整頁、確認頁要從網址的 draftId 讀草稿，沒帶會出現「未指定草稿」
@@ -155,6 +158,19 @@ export function HomeView({
               ))}
             </ul>
           )}
+
+          {/* 回報頻率：每個人改自己負責的任務，不用重新分工（頻率頁對非負責人只顯示查看） */}
+          {unsetFrequencyCount > 0 && (
+            <Banner tone="warn" title="還沒設定回報頻率" className="mt-4">
+              你負責的工作有 {unsetFrequencyCount} 項還沒設定回報頻率。
+            </Banner>
+          )}
+          <Link
+            href={`/p/${pid}/division/frequency`}
+            className={`${buttonClass({ variant: unsetFrequencyCount > 0 ? "primary" : "ghost", block: true })} mt-4`}
+          >
+            設定我的回報頻率
+          </Link>
 
           {/* 已生效的分工不能直接改：要另外排一份新版本草稿，全組確認後才取代 */}
           {pending ? (

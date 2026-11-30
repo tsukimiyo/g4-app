@@ -90,16 +90,25 @@ export default async function Page({
     ? ((
         await db
           .from("tasks")
-          .select("id, title, deadline, progress, task_assignees(member_id, part)")
+          .select(
+            "id, title, deadline, progress, report_every_days, task_assignees(member_id, part)",
+          )
           .eq("project_id", pid)
           .eq("draft_id", active.id)
           .order("deadline")
       ).data ?? [])
     : [];
 
+  // 我負責、但還沒設定回報頻率的任務數（report_every_days 為 null，spec-changes #27）
+  const myMemberId = membersRes.data?.find((m) => m.user_id === user.id)?.id;
+  const unsetFrequencyCount = rows.filter(
+    (t) => t.report_every_days === null && t.task_assignees.some((a) => a.member_id === myMemberId),
+  ).length;
+
   return (
     <HomeView
       pid={pid}
+      unsetFrequencyCount={unsetFrequencyCount}
       project={{
         title: project.title,
         course: project.course,
