@@ -12,13 +12,15 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ pid: string }>;
-  searchParams: Promise<{ mock?: string | string[] }>;
+  searchParams: Promise<{ mock?: string | string[]; as?: string | string[] }>;
 }) {
   const { pid } = await params;
 
   if (MOCK_MODE) {
-    // 預設是「剛建好、還沒分工」的專題；?mock=active 看已生效的分工表
-    const showActive = (await searchParams).mock === "active";
+    // 預設是「剛建好、還沒分工」的專題；?mock=active 看已生效的分工表；?as=member 看其他組員的畫面
+    const sp = await searchParams;
+    const showActive = sp.mock === "active";
+    const asMember = sp.as === "member";
     return (
       <HomeView
         pid={pid}
@@ -27,7 +29,9 @@ export default async function Page({
         active={showActive ? { version: 1 } : null}
         open={null}
         tasks={showActive ? mockTasks : []}
-        notice={<MockNotice pid={pid} showActive={showActive} />}
+        isOwner={!asMember}
+        ownerName={mockMembers[0]?.displayName ?? null}
+        notice={<MockNotice pid={pid} showActive={showActive} asMember={asMember} />}
       />
     );
   }
@@ -53,13 +57,17 @@ export default async function Page({
   // RLS：不是組員就讀不到專題
   const { data: project } = await db
     .from("projects")
-    .select("id, course, team_name, title, final_deadline, member_count")
+    .select("id, course, team_name, title, final_deadline, member_count, created_by")
     .eq("id", pid)
     .maybeSingle();
   if (!project) notFound();
 
   const [membersRes, activeRes, openRes] = await Promise.all([
-    db.from("members").select("id, display_name, color").eq("project_id", pid).order("joined_at"),
+    db
+      .from("members")
+      .select("id, display_name, color, user_id")
+      .eq("project_id", pid)
+      .order("joined_at"),
     // 正式任務一律依 active draft 的 id 篩選：舊任務會留作歷史紀錄
     db
       .from("division_drafts")
@@ -106,6 +114,10 @@ export default async function Page({
       }))}
       active={active}
       open={openRes.data?.[0] ?? null}
+      isOwner={project.created_by === user.id}
+      ownerName={
+        membersRes.data?.find((m) => m.user_id === project.created_by)?.display_name ?? null
+      }
       tasks={rows.map((t) => ({
         id: t.id,
         title: t.title,
@@ -117,13 +129,33 @@ export default async function Page({
   );
 }
 
-function MockNotice({ pid, showActive }: { pid: string; showActive: boolean }) {
+function MockNotice({
+  pid,
+  showActive,
+  asMember,
+}: {
+  pid: string;
+  showActive: boolean;
+  asMember: boolean;
+}) {
+  const href = (active: boolean, member: boolean) => {
+    const q = new URLSearchParams();
+    if (active) q.set("mock", "active");
+    if (member) q.set("as", "member");
+    const s = q.toString();
+    return s ? `/p/${pid}?${s}` : `/p/${pid}`;
+  };
   return (
     <Banner tone="warn" title="Mock 模式" className="mb-3">
-      本機沒有 .env.local，這頁顯示 mocks/ 的假資料。
+      本機沒有 .env.local，這頁顯示 mocks/ 的假資料（目前是{asMember ? "一般組員" : "建立者"}
+      的畫面）。
       <br />
-      <Link href={showActive ? `/p/${pid}` : `/p/${pid}?mock=active`} className="underline">
+      <Link href={href(!showActive, asMember)} className="underline">
         {showActive ? "切換成：還沒分工的專題" : "切換成：分工已生效的專題"}
+      </Link>
+      <br />
+      <Link href={href(showActive, !asMember)} className="underline">
+        {asMember ? "切換成：建立者的畫面" : "切換成：一般組員的畫面"}
       </Link>
     </Banner>
   );
