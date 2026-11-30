@@ -12,6 +12,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Tag } from "@/components/ui/Tag";
+import { writeDemoFrequencySnapshot } from "@/components/division/frequency";
 
 import {
   applyDemoConfirmation,
@@ -314,9 +315,19 @@ function ConfirmationPage({ pid, draftId, source }: ConfirmationPageProps) {
       if (data.isDemo) {
         const nextData = applyDemoConfirmation(data, input);
 
+        if (nextData.draft.status === "active") {
+          writeDemoFrequencySnapshot(nextData);
+        }
+
         setData(nextData);
 
-        setNotice(input.result === "confirmed" ? "已完成模擬確認。" : "已提出修改，草稿已退回。");
+        setNotice(
+          nextData.draft.status === "active"
+            ? "全組已完成模擬確認，可以設定回報頻率。"
+            : input.result === "confirmed"
+              ? "已完成模擬確認。"
+              : "已提出修改，草稿已退回。",
+        );
 
         setComment("");
         setShowChangeForm(false);
