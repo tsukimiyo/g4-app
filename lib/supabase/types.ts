@@ -75,6 +75,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"checkin_review_jobs": {
+                  Row: {
+                    "checkin_id": string,"created_at": string,"processed_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkin_id": string,"created_at"?: string,"processed_at"?: string | null
+                  }
+                  Update: {
+                    "checkin_id"?: string,"created_at"?: string,"processed_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkin_review_jobs_checkin_id_fkey"
+      columns: ["checkin_id"]
+isOneToOne: true
+      referencedRelation: "checkins"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checkins": {
+                  Row: {
+                    "created_at": string,"id": string,"kind": string,"member_id": string,"note": string | null,"parent_checkin_id": string | null,"period": string | null,"progress": number,"project_id": string,"request_id": string | null,"round": number,"task_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"kind": string,"member_id": string,"note"?: string | null,"parent_checkin_id"?: string | null,"period"?: string | null,"progress": number,"project_id": string,"request_id"?: string | null,"round"?: number,"task_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"kind"?: string,"member_id"?: string,"note"?: string | null,"parent_checkin_id"?: string | null,"period"?: string | null,"progress"?: number,"project_id"?: string,"request_id"?: string | null,"round"?: number,"task_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkins_member_fkey"
+      columns: ["member_id","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "checkins_parent_fkey"
+      columns: ["parent_checkin_id","task_id","project_id","member_id"]
+isOneToOne: false
+      referencedRelation: "checkins"
+      referencedColumns: ["id","task_id","project_id","member_id"]
+    },{
+      foreignKeyName: "checkins_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkins_task_fkey"
+      columns: ["task_id","project_id"]
+isOneToOne: false
+      referencedRelation: "tasks"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"division_confirmations": {
                   Row: {
                     "comment": string | null,"created_at": string,"draft_id": string,"member_id": string,"result": string
@@ -311,6 +369,44 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reviews": {
+                  Row: {
+                    "checkin_id": string,"checkin_member_id": string,"created_at": string,"id": string,"kind": string,"neutral_question": string | null,"project_id": string,"question": string | null,"recheck_due_at": string | null,"result": string | null,"reviewed_at": string | null,"reviewer_id": string,"round": number,"trigger_checkin_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkin_id": string,"checkin_member_id": string,"created_at"?: string,"id"?: string,"kind"?: string,"neutral_question"?: string | null,"project_id": string,"question"?: string | null,"recheck_due_at"?: string | null,"result"?: string | null,"reviewed_at"?: string | null,"reviewer_id": string,"round"?: number,"trigger_checkin_id"?: string | null
+                  }
+                  Update: {
+                    "checkin_id"?: string,"checkin_member_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"neutral_question"?: string | null,"project_id"?: string,"question"?: string | null,"recheck_due_at"?: string | null,"result"?: string | null,"reviewed_at"?: string | null,"reviewer_id"?: string,"round"?: number,"trigger_checkin_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reviews_checkin_fkey"
+      columns: ["checkin_id","project_id","checkin_member_id"]
+isOneToOne: false
+      referencedRelation: "checkins"
+      referencedColumns: ["id","project_id","member_id"]
+    },{
+      foreignKeyName: "reviews_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_reviewer_fkey"
+      columns: ["reviewer_id","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "reviews_trigger_fkey"
+      columns: ["trigger_checkin_id","project_id","reviewer_id"]
+isOneToOne: false
+      referencedRelation: "checkins"
+      referencedColumns: ["id","project_id","member_id"]
+    }
+                  ]
                 },"speaker_aliases": {
                   Row: {
                     "alias": string,"member_id": string | null,"project_id": string
@@ -533,6 +629,9 @@ isOneToOne: false
                            },
 "submit_division_draft":
 { Args: { "p_draft_id": string,"p_expected_final_deadline": string,"p_expected_members": (string)[],"p_expected_updated_at": string,"p_member_id": string }; Returns: Json
+                           },
+"submit_week2_checkin":
+{ Args: { "p_kind": string,"p_member_id": string,"p_note"?: string,"p_progress": number,"p_request_id"?: string,"p_task_id": string }; Returns: Json
                            },
 "update_division_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
