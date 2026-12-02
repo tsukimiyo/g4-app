@@ -1,8 +1,8 @@
-
+﻿
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
-
+  
   "graphql_public": {
           Tables: {
             [_ in never]: never
@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"division_drafts": {
                   Row: {
-                    "created_by": string,"id": string,"import_id": string | null,"llm_raw": Json | null,"open_questions": NonNullable<Json>,"project_id": string,"source": string,"status": string,"tasks": NonNullable<Json>,"updated_at": string,"version": number
+                    "created_by": string,"id": string,"import_id": string | null,"llm_raw": Json | null,"milestone_id": string | null,"open_questions": NonNullable<Json>,"project_id": string,"source": string,"status": string,"tasks": NonNullable<Json>,"updated_at": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_by": string,"id"?: string,"import_id"?: string | null,"llm_raw"?: Json | null,"open_questions"?: NonNullable<Json>,"project_id": string,"source": string,"status": string,"tasks"?: NonNullable<Json>,"updated_at"?: string,"version": number
+                    "created_by": string,"id"?: string,"import_id"?: string | null,"llm_raw"?: Json | null,"milestone_id"?: string | null,"open_questions"?: NonNullable<Json>,"project_id": string,"source": string,"status": string,"tasks"?: NonNullable<Json>,"updated_at"?: string,"version": number
                   }
                   Update: {
-                    "created_by"?: string,"id"?: string,"import_id"?: string | null,"llm_raw"?: Json | null,"open_questions"?: NonNullable<Json>,"project_id"?: string,"source"?: string,"status"?: string,"tasks"?: NonNullable<Json>,"updated_at"?: string,"version"?: number
+                    "created_by"?: string,"id"?: string,"import_id"?: string | null,"llm_raw"?: Json | null,"milestone_id"?: string | null,"open_questions"?: NonNullable<Json>,"project_id"?: string,"source"?: string,"status"?: string,"tasks"?: NonNullable<Json>,"updated_at"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -73,6 +73,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "transcript_imports"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "division_drafts_import_milestone_fkey"
+      columns: ["import_id","milestone_id"]
+isOneToOne: false
+      referencedRelation: "transcript_imports"
+      referencedColumns: ["id","milestone_id"]
+    },{
+      foreignKeyName: "division_drafts_milestone_project_fkey"
+      columns: ["milestone_id","project_id"]
+isOneToOne: false
+      referencedRelation: "milestones"
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "division_drafts_project_id_fkey"
       columns: ["project_id"]
@@ -121,6 +133,92 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"milestone_lock_tokens": {
+                  Row: {
+                    "lock_token": string,"milestone_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "lock_token"?: string,"milestone_id": string
+                  }
+                  Update: {
+                    "lock_token"?: string,"milestone_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "milestone_lock_tokens_milestone_id_fkey"
+      columns: ["milestone_id"]
+isOneToOne: true
+      referencedRelation: "milestone_locks"
+      referencedColumns: ["milestone_id"]
+    }
+                  ]
+                },"milestone_locks": {
+                  Row: {
+                    "expires_at": string,"locked_by": string,"milestone_id": string,"project_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expires_at"?: string,"locked_by": string,"milestone_id": string,"project_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "expires_at"?: string,"locked_by"?: string,"milestone_id"?: string,"project_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "milestone_locks_member_project_fkey"
+      columns: ["locked_by","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "milestone_locks_milestone_project_fkey"
+      columns: ["milestone_id","project_id"]
+isOneToOne: false
+      referencedRelation: "milestones"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"milestones": {
+                  Row: {
+                    "created_at": string,"created_by": string,"end_date": string,"id": string,"name": string,"project_id": string,"start_date": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"end_date": string,"id"?: string,"name": string,"project_id": string,"start_date": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"end_date"?: string,"id"?: string,"name"?: string,"project_id"?: string,"start_date"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "milestones_creator_project_fkey"
+      columns: ["created_by","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "milestones_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "avatar_color": string,"created_at": string,"display_name": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avatar_color": string,"created_at"?: string,"display_name": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "avatar_color"?: string,"created_at"?: string,"display_name"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"projects": {
                   Row: {
                     "countdown_hours": number,"course": string,"created_at": string,"created_by": string,"final_deadline": string,"id": string,"member_count": number,"ta_emails": (string)[],"team_name": string,"title": string,"weekly_report_dow": number,"weekly_report_time": string
@@ -133,7 +231,7 @@ isOneToOne: false
                     "countdown_hours"?: number,"course"?: string,"created_at"?: string,"created_by"?: string,"final_deadline"?: string,"id"?: string,"member_count"?: number,"ta_emails"?: (string)[],"team_name"?: string,"title"?: string,"weekly_report_dow"?: number,"weekly_report_time"?: string
                   }
                   Relationships: [
-
+                    
                   ]
                 },"speaker_aliases": {
                   Row: {
@@ -189,14 +287,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"progress": number,"project_id": string,"report_every_days": number | null,"report_time": string,"title": string
+                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"milestone_id": string | null,"progress": number,"project_id": string,"report_every_days": number | null,"report_time": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id": string,"report_every_days"?: number | null,"report_time"?: string,"title": string
+                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id": string,"report_every_days"?: number | null,"report_time"?: string,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"progress"?: number,"project_id"?: string,"report_every_days"?: number | null,"report_time"?: string,"title"?: string
+                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id"?: string,"report_every_days"?: number | null,"report_time"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -205,6 +303,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "division_drafts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tasks_draft_milestone_fkey"
+      columns: ["draft_id","milestone_id"]
+isOneToOne: false
+      referencedRelation: "division_drafts"
+      referencedColumns: ["id","milestone_id"]
+    },{
+      foreignKeyName: "tasks_milestone_project_fkey"
+      columns: ["milestone_id","project_id"]
+isOneToOne: false
+      referencedRelation: "milestones"
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "tasks_project_id_fkey"
       columns: ["project_id"]
@@ -215,14 +325,14 @@ isOneToOne: false
                   ]
                 },"transcript_imports": {
                   Row: {
-                    "created_at": string,"created_by": string,"error": string | null,"id": string,"meeting_date": string | null,"message_count": number,"project_id": string,"status": string,"title": string | null
+                    "created_at": string,"created_by": string,"error": string | null,"id": string,"meeting_date": string | null,"message_count": number,"milestone_id": string | null,"project_id": string,"status": string,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count": number,"project_id": string,"status": string,"title"?: string | null
+                    "created_at"?: string,"created_by": string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count": number,"milestone_id"?: string | null,"project_id": string,"status": string,"title"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count"?: number,"project_id"?: string,"status"?: string,"title"?: string | null
+                    "created_at"?: string,"created_by"?: string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count"?: number,"milestone_id"?: string | null,"project_id"?: string,"status"?: string,"title"?: string | null
                   }
                   Relationships: [
                     {
@@ -231,6 +341,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transcript_imports_milestone_project_fkey"
+      columns: ["milestone_id","project_id"]
+isOneToOne: false
+      referencedRelation: "milestones"
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "transcript_imports_project_id_fkey"
       columns: ["project_id"]
@@ -416,11 +532,11 @@ export type CompositeTypes<
 export const Constants = {
   "graphql_public": {
           Enums: {
-
+            
           }
         },"public": {
           Enums: {
-
+            
           }
         }
 } as const
