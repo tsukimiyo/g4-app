@@ -390,6 +390,9 @@ isOneToOne: false
             "activate_draft":
 { Args: { "p_draft_id": string }; Returns: undefined
                            },
+"activate_week2_draft":
+{ Args: { "p_draft_id": string,"p_expected_members": (string)[],"p_expected_milestone_updated_at": string,"p_expected_updated_at": string,"p_lock_token": string,"p_member_id": string }; Returns: Json
+                           },
 "assert_week2_milestone_lock":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
                            },
@@ -411,6 +414,30 @@ isOneToOne: false
 "join_project_by_invite":
 { Args: { "p_code": string,"p_display_name": string,"p_user_id": string }; Returns: Json
                            },
+"lock_week2_draft":
+{ Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_lock_token": string,"p_member_id": string }; Returns: {
+              "created_by": string,
+"id": string,
+"import_id": string | null,
+"llm_raw": Json | null,
+"milestone_id": string | null,
+"open_questions": NonNullable<Json>,
+"project_id": string,
+"source": string,
+"status": string,
+"tasks": NonNullable<Json>,
+"updated_at": string,
+"version": number
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "division_drafts"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"open_week2_draft":
+{ Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
 "set_task_frequency":
 { Args: { "p_days": number,"p_member_id": string,"p_task_id": string,"p_time": string }; Returns: Json
                            },
@@ -419,6 +446,9 @@ isOneToOne: false
                            },
 "update_division_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
+                           },
+"update_week2_draft":
+{ Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
                            },
 "week2_milestone_lease":
 { Args: { "p_action": string,"p_idle_ms"?: number,"p_lock_token"?: string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json

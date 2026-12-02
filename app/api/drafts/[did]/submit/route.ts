@@ -1,23 +1,45 @@
 // POST /api/drafts/[did]/submit — 送出全組確認
 // owner：C（W1）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」
 import { requireUser } from "@/lib/api/auth";
-import { ApiError, handle, json, type Ctx } from "@/lib/api/http";
+import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
+import { SubmitWeek2DraftInput, Week2SubmitResult } from "@/lib/schemas/week2-division";
+import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2Warnings } from "@/app/api/drafts/_week2";
 import { ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   checkTaskIntegrity,
   draftFromRow,
-  failRpc,
   loadDraft,
   projectContext,
   routeId,
   warningsFor,
 } from "@/app/api/drafts/_shared";
 
-export const POST = handle(async (_req: Request, ctx: Ctx<"did">) => {
+export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
   await requireUser();
   const did = routeId((await ctx.params).did);
   const db = createAdminClient();
+  const current = await readDraftForDispatch(db, did);
+  if (current.row.milestone_id !== null) {
+    const { row, member } = current;
+    if (row.status !== "draft") throw new ApiError(409, "DRAFT_LOCKED", "草稿已生效，不能編輯");
+    const input = await parseBody(req, SubmitWeek2DraftInput);
+    const context = await week2Context(db, row.project_id, row.milestone_id!);
+    const draft = draftFromRow(row);
+    await checkWeek2Tasks(db, row, draft.tasks, context);
+    const warnings = week2Warnings(draft.tasks, context);
+    if (warnings.length || !draft.tasks.length)
+      throw new ApiError(409, "DRAFT_HAS_WARNINGS", "請先處理分工警告並新增任務", { warnings });
+    const { data, error } = await db.rpc("activate_week2_draft", {
+      p_draft_id: did, p_member_id: member.id, p_lock_token: input.lockToken,
+      p_expected_updated_at: input.expectedUpdatedAt,
+      p_expected_milestone_updated_at: context.milestone.updated_at,
+      p_expected_members: context.members.map(m => m.id),
+    });
+    if (error) failWeek2Draft(error);
+    // TODO(C/D): durable project notification after activation, using D's agreed contract.
+    return json(Week2SubmitResult.parse(data));
+  }
   const { row, member } = await loadDraft(db, did);
   const context = await projectContext(db, row.project_id);
   if (context.members.length < context.project.member_count) {
@@ -35,6 +57,6 @@ export const POST = handle(async (_req: Request, ctx: Ctx<"did">) => {
     p_expected_members: context.members.map((m) => m.id),
     p_expected_final_deadline: context.project.final_deadline,
   });
-  if (error) failRpc(error);
+  if (error) failWeek2Draft(error);
   return json(ConfirmResult.parse(data));
 });

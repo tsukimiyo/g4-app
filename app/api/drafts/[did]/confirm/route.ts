@@ -4,7 +4,8 @@ import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { ConfirmInput, ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { failRpc, routeId } from "@/app/api/drafts/_shared";
+import { failWeek2Draft } from "@/app/api/drafts/_week2";
+import { routeId } from "@/app/api/drafts/_shared";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
   await requireUser();
@@ -17,12 +18,13 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
   // loadDraft() only allows draft status; confirm must load pending instead.
   const { data: row, error: readError } = await db
     .from("division_drafts")
-    .select("project_id,status,updated_at")
+    .select("project_id,status,updated_at,milestone_id")
     .eq("id", did)
     .maybeSingle();
   if (readError) throw readError;
   if (!row) throw new ApiError(404, "DRAFT_NOT_FOUND", "找不到這份草稿");
   const { member } = await requireMember(row.project_id);
+  if (row.milestone_id !== null) throw new ApiError(410, "CONFIRM_REMOVED", "里程碑分工送出即生效，不需確認");
   if (row.status !== "pending")
     throw new ApiError(409, "DRAFT_LOCKED", "只有等待確認中的草稿可以確認或提出修改");
   const { data, error } = await db.rpc("confirm_division_draft", {
@@ -38,7 +40,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
       throw new ApiError(409, "DRAFT_OUTDATED", "已有更新版本的分工生效，請重新建立草稿");
     if (["DRAFT_INVALID", "DRAFT_NOT_CONFIRMED"].includes(error.message))
       throw new ApiError(409, "DRAFT_INVALID", "草稿資料已不完整，請提出修改後重新送出");
-    failRpc(error);
+    failWeek2Draft(error);
   }
   return json(ConfirmResult.parse(data));
 });
