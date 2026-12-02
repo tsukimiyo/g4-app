@@ -1,0 +1,23 @@
+// owner: C | Week 2 chat writes and cross-project task list.
+import { z } from "zod";
+import { id, hm, ymd } from "./common";
+
+export const CreateChannelInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  isPrivate: z.boolean().default(false),
+  memberIds: z.array(id).max(10).default([]),
+  allowAi: z.boolean().default(false),
+}).refine((v) => v.isPrivate || v.memberIds.length === 0, {
+  message: "公開聊天室自動包含全組組員",
+  path: ["memberIds"],
+});
+export const SendMessageInput = z.object({ content: z.string().trim().min(1).max(4000) });
+export const MyTask = z.object({
+  id, projectId: id, projectTitle: z.string(), course: z.string(),
+  milestoneId: id.nullable(), milestoneName: z.string().nullable(), draftId: id,
+  title: z.string(), deadline: ymd, progress: z.number(),
+  reportEveryDays: z.number().int().nullable(), reportTime: hm,
+  createdAt: z.string(), part: z.string().nullable(),
+});
+export const MyTasksResult = z.object({ tasks: z.array(MyTask) });
+export type MyTask = z.infer<typeof MyTask>;

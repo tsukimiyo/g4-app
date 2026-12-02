@@ -23,7 +23,59 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "division_confirmations": {
+            "channel_members": {
+                  Row: {
+                    "channel_id": string,"id": string,"joined_at": string,"member_id": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id": string,"id"?: string,"joined_at"?: string,"member_id": string,"project_id": string
+                  }
+                  Update: {
+                    "channel_id"?: string,"id"?: string,"joined_at"?: string,"member_id"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "channel_members_channel_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "channel_members_member_fkey"
+      columns: ["member_id","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"channels": {
+                  Row: {
+                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"is_private": boolean,"name": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"name": string,"project_id": string
+                  }
+                  Update: {
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"name"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "channels_creator_fkey"
+      columns: ["created_by","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "channels_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"division_confirmations": {
                   Row: {
                     "comment": string | null,"created_at": string,"draft_id": string,"member_id": string,"result": string
                   }
@@ -131,6 +183,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "projects"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"messages": {
+                  Row: {
+                    "channel_id": string,"content": string,"created_at": string,"id": string,"project_id": string,"sender_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id": string,"content": string,"created_at"?: string,"id"?: string,"project_id": string,"sender_id": string
+                  }
+                  Update: {
+                    "channel_id"?: string,"content"?: string,"created_at"?: string,"id"?: string,"project_id"?: string,"sender_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "messages_channel_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "messages_sender_fkey"
+      columns: ["sender_id","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"milestone_lock_tokens": {
@@ -396,6 +474,9 @@ isOneToOne: false
 "assert_week2_milestone_lock":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
                            },
+"can_read_week2_channel":
+{ Args: { "p_channel_id": string }; Returns: boolean
+                           },
 "confirm_division_draft":
 { Args: { "p_comment": string,"p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_result": string }; Returns: Json
                            },
@@ -405,6 +486,9 @@ isOneToOne: false
 "create_project_with_member":
 { Args: { "p_course": string,"p_display_name": string,"p_final_deadline": string,"p_member_count": number,"p_ta_emails": (string)[],"p_team_name": string,"p_title": string,"p_user_id": string }; Returns: Json
                            },
+"create_week2_channel":
+{ Args: { "p_allow_ai": boolean,"p_is_private": boolean,"p_member_id": string,"p_member_ids": (string)[],"p_name": string,"p_project_id": string }; Returns: Json
+                           },
 "delete_week2_milestone":
 { Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
                            },
@@ -413,6 +497,9 @@ isOneToOne: false
                            },
 "join_project_by_invite":
 { Args: { "p_code": string,"p_display_name": string,"p_user_id": string }; Returns: Json
+                           },
+"list_week2_my_tasks":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "lock_week2_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_lock_token": string,"p_member_id": string }; Returns: {
@@ -437,6 +524,9 @@ isOneToOne: false
       } },
 "open_week2_draft":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
+"send_week2_message":
+{ Args: { "p_channel_id": string,"p_content": string,"p_member_id": string,"p_project_id": string }; Returns: Json
                            },
 "set_task_frequency":
 { Args: { "p_days": number,"p_member_id": string,"p_task_id": string,"p_time": string }; Returns: Json
