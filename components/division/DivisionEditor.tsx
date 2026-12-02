@@ -10,7 +10,6 @@ import { nanoid } from "nanoid";
 import type { Assignee, DivisionWarning, DraftTask } from "@/lib/schemas/division";
 
 import { AssigneePicker } from "./AssigneePicker";
-import { CoverageBar } from "./CoverageBar";
 
 export type DivisionEditorProps = {
   tasks: DraftTask[];
@@ -91,6 +90,7 @@ export function DivisionEditor({
   readOnly = false,
 }: DivisionEditorProps) {
   const editorId = useId();
+  const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
 
   // 目前正在指派負責人的任務。
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -251,7 +251,9 @@ export function DivisionEditor({
         <div role="status" className="space-y-2 rounded-xl border border-warn bg-warn-soft p-3">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
             <span aria-hidden="true">⚠</span>
-            分工不完整
+            {warnings.some((warning) => warning.code !== "MEMBER_NO_TASK")
+              ? "分工不完整"
+              : "分工提醒（仍可送出）"}
           </p>
 
           <ul className="space-y-1 text-sm text-ink">
@@ -267,21 +269,15 @@ export function DivisionEditor({
             ))}
           </ul>
         </div>
-      ) : tasks.length > 0 && members.length > 0 ? (
-        <div role="status" className="rounded-xl border border-ok bg-ok/10 p-3">
-          <p className="text-sm font-semibold text-ok">
-            {readOnly ? "✓ 分工已完整" : "✓ 分工已完整，可以送出確認"}
-          </p>
-        </div>
       ) : null}
 
       {/* 任務清單 */}
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="overflow-hidden bg-surface">
         {tasks.length === 0 && (
           <p className="p-4 text-center text-sm text-ink-muted">目前還沒有任務</p>
         )}
 
-        <ul className="divide-y divide-dashed divide-line">
+        <ul className="divide-y divide-line">
           {tasks.map((task) => {
             const hasDeadlineWarning = warnings.some(
               (warning) =>
@@ -294,20 +290,25 @@ export function DivisionEditor({
             const canDelete = !readOnly && addedTaskKeys.includes(task.key);
 
             const deadlineId = `${editorId}-deadline-${task.key}`;
+            const detailId = `${editorId}-detail-${task.key}`;
+            const hasDetails = Boolean(
+              task.assignees.length > 1 ||
+              task.deadlineText ||
+              task.evidence.length > 0 ||
+              canDelete,
+            );
+            const expanded = Boolean(expandedTasks[task.key]);
 
             return (
-              <li key={task.key} className="space-y-3 p-3">
+              <li
+                key={task.key}
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2 py-3"
+              >
                 {/* 任務名稱與負責人 */}
-                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-2">
+                <div className="contents">
                   {/* 左側：任務名稱 */}
                   <div className="min-w-0">
                     <h3 className="break-words text-sm font-semibold text-ink">{task.title}</h3>
-
-                    {task.confidence === "low" && (
-                      <span className="mt-1 inline-block rounded bg-warn-soft px-1.5 py-0.5 text-xs text-ink">
-                        AI 判斷待確認
-                      </span>
-                    )}
                   </div>
 
                   {/* 右側：負責人，每兩人換行 */}
@@ -369,34 +370,8 @@ export function DivisionEditor({
                   </button>
                 </div>
 
-                {/* 多人負責：工作細項置左、姓名置右 */}
-                {task.assignees.length > 1 && (
-                  <ul className="space-y-2 rounded-lg bg-surface-muted p-2.5">
-                    {task.assignees.map((assignee) => {
-                      const member = members.find((item) => item.id === assignee.memberId);
-
-                      return (
-                        <li
-                          key={assignee.memberId}
-                          className="flex items-start justify-between gap-3 text-xs"
-                        >
-                          {/* 左側：各自負責的部分 */}
-                          <span className="min-w-0 flex-1 break-words text-ink-muted">
-                            {assignee.part?.trim() || "共同負責"}
-                          </span>
-
-                          {/* 右側：組員姓名 */}
-                          <span className="max-w-[40%] shrink-0 break-all text-right font-medium text-ink">
-                            {member?.displayName ?? "未知組員"}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-
                 {/* 截止日 */}
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="col-start-1 flex flex-wrap items-center gap-2">
                   {readOnly ? (
                     <>
                       <span className="text-xs text-ink-muted">截止</span>
@@ -442,71 +417,121 @@ export function DivisionEditor({
                   )}
                 </div>
 
-                {/* 逐字稿中的原始截止日文字 */}
-                {task.deadlineText && (
-                  <p className="text-xs text-ink-muted">原始討論：{task.deadlineText}</p>
+                {hasDetails && (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={detailId}
+                    onClick={() =>
+                      setExpandedTasks((previous) => ({ ...previous, [task.key]: !expanded }))
+                    }
+                    className="col-start-2 justify-self-end rounded px-2 py-1 text-xs font-medium text-ink-muted focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>{" "}
+                    {expanded ? "收合" : "展開"}
+                  </button>
                 )}
-
-                {/* AI 抽取依據 */}
-                {task.evidence.length > 0 && (
-                  <details className="rounded-lg bg-surface-muted p-2">
-                    <summary className="cursor-pointer text-xs font-medium text-ink-muted">
-                      查看依據（{task.evidence.length} 則）
-                    </summary>
-
+                {hasDetails && (
+                  <div
+                    id={detailId}
+                    hidden={!expanded}
+                    className="col-span-2 text-xs text-ink-muted"
+                  >
                     <div className="mt-2 space-y-2">
-                      {task.evidence.map((idx, index) => {
-                        const message = messagesByIdx?.get(idx);
+                      {/* 多人負責：工作細項置左、姓名置右 */}
+                      {task.assignees.length > 1 && (
+                        <ul className="space-y-2 rounded-lg bg-surface-muted p-2.5">
+                          {task.assignees.map((assignee) => {
+                            const member = members.find((item) => item.id === assignee.memberId);
 
-                        return (
-                          <div
-                            key={`${idx}-${index}`}
-                            className="rounded border border-line bg-surface p-2"
-                          >
-                            {message ? (
-                              <>
-                                <p className="text-xs font-medium text-ink">
-                                  {message.speakerRaw}
+                            return (
+                              <li
+                                key={assignee.memberId}
+                                className="flex items-start justify-between gap-3 text-xs"
+                              >
+                                {/* 左側：各自負責的部分 */}
+                                <span className="min-w-0 flex-1 break-words text-ink-muted">
+                                  {assignee.part?.trim() || "共同負責"}
+                                </span>
 
-                                  {message.time ? ` · ${message.time}` : ""}
-                                </p>
+                                {/* 右側：組員姓名 */}
+                                <span className="max-w-[40%] shrink-0 break-all text-right font-medium text-ink">
+                                  {member?.displayName ?? "未知組員"}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
 
-                                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">
-                                  {message.text}
-                                </p>
-                              </>
-                            ) : (
-                              <p className="text-xs text-ink-muted">
-                                訊息 #{idx}
-                                （尚未載入原始逐字稿）
-                              </p>
-                            )}
+                      {/* 逐字稿中的原始截止日文字 */}
+                      {task.deadlineText && (
+                        <p className="text-xs text-ink-muted">原始討論：{task.deadlineText}</p>
+                      )}
+
+                      {/* AI 抽取依據 */}
+                      {task.evidence.length > 0 && (
+                        <details className="rounded-lg bg-surface-muted p-2">
+                          <summary className="cursor-pointer text-xs font-medium text-ink-muted">
+                            查看依據（{task.evidence.length} 則）
+                          </summary>
+
+                          <div className="mt-2 space-y-2">
+                            {task.evidence.map((idx, index) => {
+                              const message = messagesByIdx?.get(idx);
+
+                              return (
+                                <div
+                                  key={`${idx}-${index}`}
+                                  className="rounded border border-line bg-surface p-2"
+                                >
+                                  {message ? (
+                                    <>
+                                      <p className="text-xs font-medium text-ink">
+                                        {message.speakerRaw}
+
+                                        {message.time ? ` · ${message.time}` : ""}
+                                      </p>
+
+                                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">
+                                        {message.text}
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="text-xs text-ink-muted">
+                                      訊息 #{idx}
+                                      （尚未載入原始逐字稿）
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
-                        );
-                      })}
+                        </details>
+                      )}
+
+                      {/* 只有使用者新增的任務可以刪除 */}
+                      {canDelete && (
+                        <div className="flex items-center justify-between gap-2 border-t border-dashed border-line pt-2">
+                          <span className="text-xs text-ink-muted"></span>
+
+                          <button
+                            type="button"
+                            onClick={() => deleteTask(task.key)}
+                            aria-label={`刪除 ${task.title}`}
+                            className={[
+                              "shrink-0 rounded-lg border border-danger",
+                              "px-2.5 py-1.5 text-xs font-medium text-danger",
+                              "transition-colors hover:bg-danger-soft",
+                              "focus-visible:outline-2",
+                              "focus-visible:outline-danger",
+                            ].join(" ")}
+                          >
+                            刪除任務
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </details>
-                )}
-
-                {/* 只有使用者新增的任務可以刪除 */}
-                {canDelete && (
-                  <div className="flex items-center justify-between gap-2 border-t border-dashed border-line pt-2">
-                    <span className="text-xs text-ink-muted"></span>
-
-                    <button
-                      type="button"
-                      onClick={() => deleteTask(task.key)}
-                      aria-label={`刪除 ${task.title}`}
-                      className={[
-                        "shrink-0 rounded-lg border border-danger",
-                        "px-2.5 py-1.5 text-xs font-medium text-danger",
-                        "transition-colors hover:bg-danger-soft",
-                        "focus-visible:outline-2",
-                        "focus-visible:outline-danger",
-                      ].join(" ")}
-                    >
-                      刪除任務
-                    </button>
                   </div>
                 )}
               </li>
@@ -516,11 +541,11 @@ export function DivisionEditor({
 
         {/* 新增任務按鈕 */}
         {!readOnly && !newTask && (
-          <div className="border-t border-line p-3">
+          <div className="border-t border-line py-3">
             <button
               type="button"
               onClick={() => setNewTask(createTask())}
-              className="w-full rounded-lg border border-dashed border-line px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+              className="rounded-lg border border-dashed border-line px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
             >
               ＋ 新增任務
             </button>
@@ -624,17 +649,6 @@ export function DivisionEditor({
           </div>
         </div>
       )}
-
-      {/* 操作說明 */}
-      {!readOnly && (
-        <p className="text-xs leading-relaxed text-ink-muted">
-          點擊負責人可以修改指派，截止日可以直接編輯。 一項任務可以有多位負責人。
-          只有手動新增的任務可以刪除。
-        </p>
-      )}
-
-      {/* 組員工作覆蓋狀態 */}
-      <CoverageBar members={memberCoverage} />
     </section>
   );
 }

@@ -18,7 +18,6 @@ import {
   canEditFrequency,
   formatFrequency,
   FrequencyError,
-  getSuggestedFrequency,
   loadDemoFrequencyData,
   loadFrequencyData,
   saveDemoTaskFrequency,
@@ -72,7 +71,7 @@ type FrequencyPageProps = {
   draftId?: string;
 };
 
-type FrequencyMode = "3" | "7" | "14" | "custom";
+type FrequencyMode = "none" | "3" | "7" | "14" | "custom";
 
 type FrequencySelection = {
   mode: FrequencyMode;
@@ -108,6 +107,10 @@ function isValidTime(time: string): boolean {
 }
 
 function getSelectionError(selection: FrequencySelection): string | undefined {
+  if (selection.mode === "none") {
+    return "請先選擇回報頻率。";
+  }
+
   if (!/^\d+$/.test(selection.days)) {
     return "請輸入 1～14 天的整數。";
   }
@@ -184,7 +187,8 @@ function getStoredFrequency(task: FrequencyTask): FrequencyInput | undefined {
 }
 
 function getInitialSelection(task: FrequencyTask): FrequencySelection {
-  return toSelection(getStoredFrequency(task) ?? getSuggestedFrequency(task));
+  const stored = getStoredFrequency(task);
+  return stored ? toSelection(stored) : { mode: "none", days: "", time: task.reportTime };
 }
 
 function createInitialSelections(data: FrequencyData): FrequencySelections {
@@ -214,11 +218,7 @@ function TaskAssignees({ task, data }: { task: FrequencyTask; data: FrequencyDat
         const isMe = assignee.memberId === data.currentMemberId;
 
         return (
-          <div key={assignee.memberId} className="flex items-center justify-between gap-3">
-            <span className="min-w-0 flex-1 break-words text-xs text-ink-muted">
-              {assignee.part || ""}
-            </span>
-
+          <div key={assignee.memberId} className="space-y-1">
             <span className="flex min-w-0 items-center justify-end gap-1.5">
               {member && <Avatar member={member} size="xs" />}
 
@@ -251,10 +251,6 @@ function FrequencyTaskCard({
   onChange,
   onSave,
 }: TaskCardProps) {
-  const suggested = getSuggestedFrequency(task);
-
-  const suggestedSelection = toSelection(suggested);
-
   const shared = task.assignees.length > 1;
 
   const stored = getStoredFrequency(task);
@@ -263,7 +259,7 @@ function FrequencyTaskCard({
 
   const selectionError = getSelectionError(selection);
 
-  const dirty = !isSameFrequency(parsedSelection, stored);
+  const dirty = selection.mode !== "none" && !isSameFrequency(parsedSelection, stored);
 
   function selectPreset(days: 3 | 7 | 14) {
     onChange({
@@ -284,7 +280,7 @@ function FrequencyTaskCard({
   }
 
   return (
-    <Card className="space-y-3">
+    <article className="space-y-2 border-b border-line pb-3">
       {/* 任務名稱 */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -293,55 +289,42 @@ function FrequencyTaskCard({
           <p className="mt-1 text-xs text-ink-muted">截止：{task.deadline}</p>
         </div>
 
-        <div className="flex flex-col items-end gap-1">
-          {shared && <Tag>共同負責</Tag>}
-
-          {!editable && <Tag tone="neutral">僅供查看</Tag>}
-
-          {editable && saved && !dirty && <Tag tone="ok">已儲存</Tag>}
-
-          {editable && dirty && <Tag tone="warn">尚未儲存</Tag>}
-        </div>
+        {(!editable || shared) && (
+          <div className="min-w-0 max-w-[55%] space-y-1 text-right">
+            {!editable && <TaskAssignees task={task} data={data} />}
+            {shared && <Tag>共同負責</Tag>}
+          </div>
+        )}
       </div>
 
-      {/* 負責人 */}
-      <TaskAssignees task={task} data={data} />
-
-      {/* 目前頻率 */}
-      <div className="space-y-2 border-t border-line pt-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-ink-muted">目前頻率</span>
-
-          <span className="text-sm font-medium">{formatFrequency(task.reportEveryDays)}</span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-ink-muted">目前回報時間</span>
-
-          <span className="text-sm font-medium">{task.reportTime}</span>
-        </div>
-      </div>
-
-      {/* 非任務負責人 */}
+      {/* 其他組員的唯讀頻率資訊 */}
       {!editable && (
-        <p className="rounded-lg bg-surface-muted p-2.5 text-xs text-ink-muted">
-          僅此任務的負責人可以修改回報頻率。
-        </p>
-      )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink-muted">目前頻率</span>
 
+            <span className="text-sm font-medium">{formatFrequency(task.reportEveryDays)}</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-ink-muted">目前回報時間</span>
+
+            <span className="text-sm font-medium">
+              {task.reportEveryDays === null ? "尚未設定" : task.reportTime}
+            </span>
+          </div>
+        </div>
+      )}
       {/* 頻率設定 */}
       {editable && (
         <>
           {shared && (
             <Banner tone="warn" title="此任務由多人共同負責">
-              所有負責人共用同一個回報頻率。 修改後會影響其他負責人，
-              並以最後一次成功儲存的設定為準。 請先與共同負責人協調。
+              共同負責人共用頻率，以最後一次儲存為準。
             </Banner>
           )}
 
           <div className="space-y-3">
-            <p className="text-xs font-bold">選擇回報頻率</p>
-
             {/* 四個頻率選項 */}
             <div
               role="group"
@@ -351,8 +334,6 @@ function FrequencyTaskCard({
               {PAGE_PRESETS.map((preset) => {
                 const selected = selection.mode === String(preset.reportEveryDays);
 
-                const recommended = suggestedSelection.mode === String(preset.reportEveryDays);
-
                 return (
                   <button
                     key={preset.reportEveryDays}
@@ -361,7 +342,7 @@ function FrequencyTaskCard({
                     disabled={disabled}
                     onClick={() => selectPreset(preset.reportEveryDays)}
                     className={[
-                      "flex min-h-[60px] min-w-0",
+                      "flex min-h-10 min-w-0",
                       "flex-col items-center",
                       "justify-center gap-1",
                       "rounded-lg border",
@@ -376,18 +357,6 @@ function FrequencyTaskCard({
                     ].join(" ")}
                   >
                     <span>{preset.label}</span>
-
-                    {recommended ? (
-                      <Tag tone="ok">建議</Tag>
-                    ) : (
-                      <span
-                        className={["text-[11px]", selected ? "opacity-80" : "text-ink-muted"].join(
-                          " ",
-                        )}
-                      >
-                        {DEFAULT_REPORT_TIME}
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -399,7 +368,7 @@ function FrequencyTaskCard({
                 disabled={disabled}
                 onClick={selectCustom}
                 className={[
-                  "flex min-h-[60px] min-w-0",
+                  "flex min-h-10 min-w-0",
                   "flex-col items-center",
                   "justify-center gap-1",
                   "rounded-lg border",
@@ -414,27 +383,12 @@ function FrequencyTaskCard({
                 ].join(" ")}
               >
                 <span>自訂</span>
-
-                {suggestedSelection.mode === "custom" ? (
-                  <Tag tone="ok">建議</Tag>
-                ) : (
-                  <span
-                    className={[
-                      "text-[11px]",
-                      selection.mode === "custom" ? "opacity-80" : "text-ink-muted",
-                    ].join(" ")}
-                  >
-                    自行設定
-                  </span>
-                )}
               </button>
             </div>
 
             {/* 自訂頻率輸入區 */}
             {selection.mode === "custom" && (
               <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-3">
-                <p className="text-xs font-bold">自訂回報頻率</p>
-
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <label htmlFor={`days-${task.key}`} className="text-xs text-ink-muted">
                     每
@@ -486,8 +440,6 @@ function FrequencyTaskCard({
                   <span className="text-xs text-ink-muted">提醒</span>
                 </div>
 
-                <p className="text-xs text-ink-muted">可設定 1～14 天， 回報時間採台灣時間。</p>
-
                 {selectionError && (
                   <p role="alert" className="text-xs font-medium text-danger">
                     {selectionError}
@@ -495,26 +447,6 @@ function FrequencyTaskCard({
                 )}
               </div>
             )}
-
-            {/* 選擇結果 */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-ink-muted">
-                {parsedSelection
-                  ? `選擇：${formatFrequency(
-                      parsedSelection.reportEveryDays,
-                    )}，${parsedSelection.reportTime}`
-                  : "請完成有效的頻率設定。"}
-              </p>
-
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={disabled}
-                onClick={() => onChange(toSelection(suggested))}
-              >
-                採用建議
-              </Button>
-            </div>
           </div>
 
           {/* 儲存失敗 */}
@@ -542,7 +474,7 @@ function FrequencyTaskCard({
           </Button>
         </>
       )}
-    </Card>
+    </article>
   );
 }
 
@@ -582,8 +514,6 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
   const [reloadRequired, setReloadRequired] = useState(false);
-
-  const [showOtherTasks, setShowOtherTasks] = useState(false);
 
   const savingRef = useRef(false);
 
@@ -647,8 +577,8 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
 
       const selection = selections[task.key];
 
-      if (!selection) {
-        return true;
+      if (!selection || selection.mode === "none") {
+        return false;
       }
 
       return !isSameFrequency(toFrequencyInput(selection), getStoredFrequency(task));
@@ -973,7 +903,7 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
   // 顯示資料
   // ====================================================
 
-  const { project, tasks, version, isDemo, currentMemberId } = data;
+  const { project, tasks, isDemo, currentMemberId } = data;
 
   const currentMember = project.members.find((member) => member.id === currentMemberId);
 
@@ -981,24 +911,8 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
 
   const otherTasks = tasks.filter((task) => !canEditFrequency(task, currentMemberId));
 
-  const configuredCount = myTasks.filter((task) => {
-    const stored = getStoredFrequency(task);
-
-    const selection = selections[task.key];
-
-    if (!stored || !selection) {
-      return false;
-    }
-
-    return isSameFrequency(toFrequencyInput(selection), stored);
-  }).length;
-
-  const total = myTasks.length;
-
-  const percentage = total > 0 ? Math.round((configuredCount / total) * 100) : 100;
-
-  const canFinish =
-    configuredCount === total && !savingKey && !reloadRequired && !hasUnsavedChanges;
+  // 未設定的頻率可留空；僅阻止尚未儲存的主動修改。
+  const canFinish = !savingKey && !reloadRequired && !hasUnsavedChanges;
 
   const confirmPath = isDemo
     ? `${basePath}/confirm`
@@ -1018,20 +932,19 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
           {isDemo && <Tag tone="neutral">Mock 模式</Tag>}
         </div>
 
-        <p className="text-sm text-ink-muted">
-          {project.teamName} · 分工版本 {version}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-ink-muted">{project.teamName}</p>
+          {currentMember && (
+            <div className="flex items-center gap-2">
+              <Avatar member={currentMember} size="sm" />
 
-        {currentMember && (
-          <div className="flex items-center gap-2">
-            <Avatar member={currentMember} size="sm" />
-
-            <span className="text-xs text-ink-muted">
-              {currentMember.displayName}
-              （我）
-            </span>
-          </div>
-        )}
+              <span className="text-xs text-ink-muted">
+                {currentMember.displayName}
+                （我）
+              </span>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center justify-between gap-2">
           <Link
@@ -1055,77 +968,6 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
         </div>
       </header>
 
-      {/* 說明 */}
-      <Banner tone="ok" title="分工已正式生效">
-        請依照任務的截止日期設定回報頻率， 可選擇預設選項或自行設定回報間隔及時間。
-      </Banner>
-
-      {/* 建議規則 */}
-      <Card className="space-y-2">
-        <h2 className="text-sm font-bold">系統建議規則</h2>
-
-        <div className="space-y-1.5 text-xs text-ink-muted">
-          <div className="flex justify-between gap-2">
-            <span>距離截止日 4 天以內</span>
-
-            <span className="font-medium">每 2 天</span>
-          </div>
-
-          <div className="flex justify-between gap-2">
-            <span>距離截止日 5～14 天</span>
-
-            <span className="font-medium">每週</span>
-          </div>
-
-          <div className="flex justify-between gap-2">
-            <span>距離截止日超過 14 天</span>
-
-            <span className="font-medium">每 2 週</span>
-          </div>
-        </div>
-
-        <p className="border-t border-line pt-2 text-xs text-ink-muted">
-          預設回報時間為 {DEFAULT_REPORT_TIME}。 系統建議不會自動覆蓋目前設定。
-        </p>
-      </Card>
-
-      {/* 設定進度 */}
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">我的設定進度</h2>
-
-          <span className="text-xs text-ink-muted">{percentage}%</span>
-        </div>
-
-        <div className="flex items-end justify-between">
-          <p className="text-2xl font-bold">
-            {configuredCount}
-
-            <span className="text-base font-medium text-ink-muted">/{total}</span>
-          </p>
-
-          <p className="text-xs text-ink-muted">已設定任務</p>
-        </div>
-
-        <div
-          role="progressbar"
-          aria-label="回報頻率設定進度"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percentage}
-          className="h-2.5 overflow-hidden rounded-full bg-surface-muted"
-        >
-          <div
-            className="h-full rounded-full bg-ok transition-all"
-            style={{
-              width: `${percentage}%`,
-            }}
-          />
-        </div>
-
-        <p className="text-xs text-ink-muted">保留系統預設頻率也算已設定， 不需要重複儲存。</p>
-      </Card>
-
       {/* 重新整理提示 */}
       {reloadRequired && (
         <>
@@ -1140,13 +982,7 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
       )}
 
       {/* 我的任務 */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">我的負責項目</h2>
-
-          <Tag>{myTasks.length} 項</Tag>
-        </div>
-
+      <section aria-label="我的負責項目" className="space-y-3">
         {myTasks.length === 0 && (
           <Card>
             <p className="py-3 text-sm text-ink-muted">目前沒有需要你設定回報頻率的任務。</p>
@@ -1171,49 +1007,29 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
       </section>
 
       {/* 其他組員的任務 */}
-      <section className="space-y-3">
-        <Card>
-          <button
-            type="button"
-            aria-expanded={showOtherTasks}
-            onClick={() => setShowOtherTasks((previous) => !previous)}
-            className="flex w-full cursor-pointer items-center justify-between gap-3 text-left"
-          >
-            <span className="text-sm font-bold">
-              其他組員的任務
-              <span className="ml-2 text-xs font-normal text-ink-muted">
-                {otherTasks.length} 項
-              </span>
-            </span>
-
-            <span aria-hidden="true" className="text-sm text-ink-muted">
-              {showOtherTasks ? "▲" : "▼"}
-            </span>
-          </button>
-        </Card>
-
-        {showOtherTasks && otherTasks.length === 0 && (
-          <Card>
-            <p className="text-sm text-ink-muted">沒有其他組員的任務。</p>
-          </Card>
-        )}
-
-        {showOtherTasks &&
-          otherTasks.map((task) => (
-            <FrequencyTaskCard
-              key={task.key}
-              task={task}
-              data={data}
-              selection={selections[task.key] ?? getInitialSelection(task)}
-              editable={false}
-              saving={false}
-              disabled
-              saved={false}
-              onChange={() => {}}
-              onSave={() => {}}
-            />
-          ))}
-      </section>
+      <details className="space-y-3 border-b border-line pb-3">
+        <summary className="cursor-pointer text-sm font-bold">
+          其他組員的任務（{otherTasks.length} 項）
+          <span className="ml-2 inline-block">
+            <Tag tone="neutral">僅供查看</Tag>
+          </span>
+        </summary>
+        {otherTasks.length === 0 && <p className="text-sm text-ink-muted">沒有其他組員的任務。</p>}
+        {otherTasks.map((task) => (
+          <FrequencyTaskCard
+            key={task.key}
+            task={task}
+            data={data}
+            selection={selections[task.key] ?? getInitialSelection(task)}
+            editable={false}
+            saving={false}
+            disabled
+            saved={false}
+            onChange={() => {}}
+            onSave={() => {}}
+          />
+        ))}
+      </details>
 
       {/* 完成設定 */}
       {/* 暫時保留原本首頁跳轉方式。 */}
@@ -1224,12 +1040,12 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
             block: true,
           })}
         >
-          完成設定，返回專題首頁
+          完成
         </Link>
       ) : (
         <div className="space-y-2">
           <Button block disabled>
-            完成設定
+            完成
           </Button>
 
           <p className="text-center text-xs text-ink-muted">請先儲存尚未完成的頻率設定。</p>
@@ -1238,8 +1054,8 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
 
       {/* Mock 測試工具 */}
       {isDemo && (
-        <Card className="space-y-3 border-dashed bg-surface-muted">
-          <h2 className="text-sm font-bold">Mock 測試工具</h2>
+        <details className="space-y-3 rounded-lg border border-dashed border-line bg-surface-muted p-3">
+          <summary className="cursor-pointer text-sm font-medium">Mock 測試工具</summary>
 
           <p className="text-xs text-ink-muted">
             可切換組員身分， 測試任務負責人權限及共同回報頻率。 正式環境不會顯示此區塊。
@@ -1262,7 +1078,7 @@ function FrequencyPage({ pid, draftId }: FrequencyPageProps) {
               </option>
             ))}
           </select>
-        </Card>
+        </details>
       )}
     </main>
   );

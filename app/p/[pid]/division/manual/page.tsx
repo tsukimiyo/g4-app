@@ -273,7 +273,7 @@ function ManualPage({ pid }: { pid: string }) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+    <main className="mx-auto w-full max-w-[480px] min-h-dvh flex flex-col gap-4 px-4 py-5 text-ink">
       <BackToProject
         pid={pid}
         disabled={saving}
@@ -285,7 +285,7 @@ function ManualPage({ pid }: { pid: string }) {
       {/* 頁首 */}
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">手動輸入分工</h1>
+          <h1 className="text-2xl font-semibold">手動輸入</h1>
 
           {isDemo && (
             <span className="shrink-0 rounded-md bg-surface-muted px-2 py-1 text-xs text-ink-muted">
@@ -347,7 +347,7 @@ function ManualPage({ pid }: { pid: string }) {
         <>
           {/* 任務輸入表單 */}
           <form
-            className="space-y-4 rounded-xl border border-line bg-surface p-4"
+            className="space-y-3 rounded-lg border border-line bg-surface p-3"
             onSubmit={(event) => {
               event.preventDefault();
               handleAddTask();
@@ -381,8 +381,6 @@ function ManualPage({ pid }: { pid: string }) {
                 }}
                 className="w-full rounded-lg border border-line bg-surface px-3 py-3 text-base outline-none focus:border-ink disabled:opacity-40"
               />
-
-              <p className="text-xs text-ink-muted">任務名稱不可與已輸入的任務重複。</p>
             </div>
 
             {/* 負責人 */}
@@ -401,7 +399,7 @@ function ManualPage({ pid }: { pid: string }) {
                       onClick={() => toggleMember(member.id)}
                       className={`min-h-9 break-all rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
                         selected
-                          ? "border-ink bg-ink text-white"
+                          ? "border-ink bg-brand text-brand-ink"
                           : "border-line bg-surface text-ink"
                       }`}
                     >
@@ -410,10 +408,6 @@ function ManualPage({ pid }: { pid: string }) {
                   );
                 })}
               </div>
-
-              <p className="text-xs text-ink-muted">
-                可選擇多位負責人，目前已選 {memberIds.length} 位。
-              </p>
             </fieldset>
 
             {/* 截止日 */}
@@ -435,8 +429,6 @@ function ManualPage({ pid }: { pid: string }) {
                 }}
                 className="block w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-3 text-base outline-none focus:border-ink"
               />
-
-              <p className="text-xs text-ink-muted">專題最終截止日：{project.finalDeadline}</p>
             </div>
 
             {formError && (
@@ -513,9 +505,9 @@ function ManualPage({ pid }: { pid: string }) {
                 尚未加入任務，請使用上方表單新增。
               </div>
             ) : (
-              <div className="divide-y divide-dashed divide-line rounded-xl border border-line bg-surface px-3">
+              <div className="divide-y divide-dashed divide-line rounded-lg border border-line bg-surface px-3">
                 {tasks.map((task) => (
-                  <article key={task.key} className="space-y-2 py-3">
+                  <article key={task.key} className="space-y-1.5 py-3">
                     <div className="flex items-start justify-between gap-3">
                       {/* 任務名稱及日期：左側 */}
                       <div className="min-w-0 flex-1 space-y-1">
@@ -590,7 +582,7 @@ function ManualPage({ pid }: { pid: string }) {
           </section>
 
           {/* 儲存及跳轉 */}
-          <section className="space-y-3 border-t border-line pt-4">
+          <section className="mt-auto space-y-2 pt-4">
             {saveError && (
               <div
                 role="alert"
@@ -628,16 +620,10 @@ function ManualPage({ pid }: { pid: string }) {
               type="button"
               disabled={tasks.length === 0 || hasPendingInput || hasDuplicateTitles || saving}
               onClick={() => void handleContinue()}
-              className="w-full rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="w-full rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-brand-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {saving ? "正在儲存分工…" : "完成，進入分工調整"}
+              {saving ? "正在儲存分工…" : "完成"}
             </button>
-
-            <p className="text-center text-xs leading-relaxed text-ink-muted">
-              {isDemo
-                ? "Mock 模式：僅暫存於目前瀏覽器分頁，不會寫入資料庫。"
-                : "將建立並儲存正式草稿，尚未送出全組確認。"}
-            </p>
           </section>
         </>
       )}

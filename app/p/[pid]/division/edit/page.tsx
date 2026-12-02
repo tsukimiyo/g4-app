@@ -473,10 +473,13 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
   // 送出條件
   // ====================================================
 
+  // 組員尚無工作只提示；其餘既有資料驗證仍保留。
+  const blockingWarnings = displayedWarnings.filter((warning) => warning.code !== "MEMBER_NO_TASK");
+
   const canSubmit =
     tasks.length > 0 &&
     members.length > 0 &&
-    displayedWarnings.length === 0 &&
+    blockingWarnings.length === 0 &&
     !locked &&
     !submitted &&
     !submitting &&
@@ -519,7 +522,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
       today: todayInTaipei(),
     });
 
-    if (latestWarnings.length > 0) {
+    if (latestWarnings.some((warning) => warning.code !== "MEMBER_NO_TASK")) {
       setTasks([...tasks]);
 
       return;
@@ -747,26 +750,6 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
           </span>
         </div>
 
-        <p className="text-sm text-ink-muted">
-          {submitting
-            ? "正在送出全組確認"
-            : submitted
-              ? isDemo
-                ? "已模擬送出確認"
-                : "已送出全組確認"
-              : locked
-                ? "草稿已鎖定"
-                : reloadRequired
-                  ? "請重新載入草稿"
-                  : "初步分工｜尚未確認"}
-        </p>
-
-        {isManual && <p className="text-xs text-ink-muted">來源：手動輸入分工</p>}
-
-        {isTranscriptDemo && <p className="text-xs text-ink-muted">來源：逐字稿 Mock 模擬分工</p>}
-
-        {!isDemo && !isManual && <p className="text-xs text-ink-muted">來源：逐字稿</p>}
-
         {autosaveEnabled && (
           <p role="status" aria-live="polite" className={`text-xs ${saveStatusClass}`}>
             {autosave.status === "saved" ? "✓ " : ""}
@@ -817,43 +800,6 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
           目前任務為模擬資料， 並非 AI 真實抽取結果。
         </Banner>
       )}
-
-      {/* Agent 開場訊息 */}
-
-      <section aria-label="Agent 分工說明" className="flex items-start gap-2">
-        <div
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-white"
-        >
-          A
-        </div>
-
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-medium">Agent</p>
-
-          <div className="rounded-xl border border-line bg-surface p-3 text-sm leading-relaxed">
-            {submitting ? (
-              <p>正在送出全組確認， 請勿重複操作。</p>
-            ) : submitted ? (
-              <p>{isDemo ? "分工已完成模擬送出。" : "分工已成功送出，請前往全組確認頁。"}</p>
-            ) : locked ? (
-              <p>這份草稿已鎖定， 無法直接修改。</p>
-            ) : reloadRequired ? (
-              <p>目前草稿狀態需要重新確認， 請重新載入頁面。</p>
-            ) : (
-              <p>
-                {isTranscriptDemo
-                  ? `已產生 ${tasks.length} 項模擬任務。`
-                  : `已整理出 ${tasks.length} 項任務。`}
-
-                {displayedWarnings.length > 0
-                  ? "請確認負責人與截止日期，處理所有分工警告後即可送出全組確認。"
-                  : "目前分工沒有警告。"}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
 
       {data.evidenceError && (
         <Banner tone="warn" title="逐字稿依據未完整載入">
@@ -910,7 +856,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
       {/* 已鎖定的正式草稿 */}
 
       {locked && !isDemo && (
-        <section className="space-y-3 border-t border-line pt-4">
+        <section className="space-y-2 pt-4">
           <Banner tone="warn" title="草稿已鎖定">
             此草稿目前無法直接編輯， 請前往全組確認頁查看狀態。
           </Banner>
@@ -929,13 +875,13 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
       {/* 儲存及送出操作 */}
 
       {!submitted && !locked && (
-        <section className="space-y-3 border-t border-line pt-4">
+        <section className="space-y-2 pt-4">
           {/* 自動儲存區域 */}
 
           {supportsAutosave && !reloadRequired && (
             <section
               aria-label="草稿儲存狀態"
-              className="space-y-3 rounded-xl border border-line bg-surface p-3"
+              className="space-y-2 rounded-lg border border-line bg-surface p-3"
             >
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
@@ -948,10 +894,6 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
                 <p role="status" aria-live="polite" className={`text-sm ${saveStatusClass}`}>
                   {submitting ? "草稿已儲存，正在送出確認。" : autosaveLabel(autosave.status)}
-                </p>
-
-                <p className="text-xs leading-relaxed text-ink-muted">
-                  修改任務後將自動儲存， 不需要每次手動按下儲存。
                 </p>
 
                 {autosave.lastSavedAt !== null && (
@@ -1020,8 +962,8 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
             <p aria-live="polite" className="text-center text-xs text-ink-muted">
               {reloadRequired
                 ? "請先重新載入確認草稿狀態。"
-                : displayedWarnings.length > 0
-                  ? `尚有 ${displayedWarnings.length} 則警告，請先完成分工調整。`
+                : blockingWarnings.length > 0
+                  ? `尚有 ${blockingWarnings.length} 則必須處理的警告。`
                   : autosave.error
                     ? "請先完成草稿儲存。"
                     : supportsAutosave && autosave.hasUnsavedChanges
@@ -1042,22 +984,15 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
           >
             {submitting ? "正在送出全組確認…" : "送出全組確認"}
           </Button>
-
-          <p className="text-center text-xs leading-relaxed text-ink-muted">
-            {isDemo
-              ? "目前為 Mock 測試，不會呼叫正式送出 API。"
-              : "送出後草稿將鎖定，並進入全組確認流程。"}
-          </p>
         </section>
       )}
 
       {/* Mock 開發工具 */}
 
       {isDemo && (
-        <section className="space-y-2 rounded-xl border border-dashed border-line bg-surface-muted p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-ink-muted">開發測試工具</p>
-
+        <details className="space-y-2 rounded-lg border border-dashed border-line bg-surface-muted p-3">
+          <summary className="cursor-pointer text-xs text-ink-muted">開發測試工具</summary>
+          <div className="flex justify-end">
             <Button
               size="sm"
               variant="ghost"
@@ -1088,7 +1023,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
             專題最終截止日：
             {finalDeadline}
           </p>
-        </section>
+        </details>
       )}
     </main>
   );

@@ -244,14 +244,14 @@ function ImportPage({ pid }: { pid: string }) {
   // ====================================================
 
   return (
-    <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5 text-ink">
+    <main className="mx-auto w-full max-w-[480px] min-h-dvh flex flex-col gap-4 px-4 py-5 text-ink">
       <BackToProject pid={pid} disabled={busy} />
       {/* 頁首 */}
 
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-2">
           <h1 className="min-w-0 text-2xl font-semibold">
-            {view === "source" ? "初始分工" : "匯入聊天紀錄或逐字稿"}
+            {view === "source" ? "新增任務" : "逐字稿匯入"}
           </h1>
 
           {isDemo && (
@@ -260,10 +260,6 @@ function ImportPage({ pid }: { pid: string }) {
             </span>
           )}
         </div>
-
-        <p className="text-sm text-ink-muted">
-          {view === "source" ? "要從哪裡開始？" : "選擇 LINE 聊天記錄或標準格式逐字稿。"}
-        </p>
       </header>
 
       <div className="border-t border-line" />
@@ -322,6 +318,25 @@ function ImportPage({ pid }: { pid: string }) {
             </Banner>
           )}
 
+          {/* 聊天來源待 Week 3 串接。 */}
+          {[
+            { title: "現在討論", description: "開啟聊天室，全組一起討論" },
+            { title: "聊天室匯入", description: "選一個聊天室讓 Agent 讀取" },
+          ].map((source) => (
+            <button
+              key={source.title}
+              type="button"
+              disabled
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-surface-muted p-3 text-left"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{source.title}</p>
+                <p className="text-xs text-ink-muted">{source.description}</p>
+              </div>
+              <span className="shrink-0 text-xs text-ink-muted">即將開放</span>
+            </button>
+          ))}
+
           {/* 匯入逐字稿 */}
 
           <button
@@ -330,14 +345,12 @@ function ImportPage({ pid }: { pid: string }) {
               setError("");
               setView("upload");
             }}
-            className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-left transition-colors hover:bg-surface-muted"
+            className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-surface p-3 text-left transition-colors hover:bg-surface-muted"
           >
             <div className="min-w-0 space-y-1">
-              <p className="text-base font-semibold">匯入聊天紀錄或逐字稿</p>
+              <p className="text-sm font-semibold">逐字稿匯入</p>
 
-              <p className="text-sm leading-relaxed text-ink-muted">
-                LINE 匯出的 .txt 或標準格式逐字稿， 上傳後由 AI 協助整理初步分工。
-              </p>
+              <p className="text-xs text-ink-muted">上傳 .txt 檔</p>
             </div>
 
             <span aria-hidden="true" className="shrink-0 text-lg">
@@ -349,24 +362,18 @@ function ImportPage({ pid }: { pid: string }) {
 
           <Link
             href={`${basePath}/manual`}
-            className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 transition-colors hover:bg-surface-muted"
+            className="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-surface p-3 transition-colors hover:bg-surface-muted"
           >
             <div className="min-w-0 space-y-1">
-              <p className="text-base font-semibold">沒有逐字稿・手動輸入</p>
+              <p className="text-sm font-semibold">手動輸入</p>
 
-              <p className="text-sm leading-relaxed text-ink-muted">
-                自己輸入任務、負責人和截止日。
-              </p>
+              <p className="text-xs text-ink-muted">自己輸入任務及負責人</p>
             </div>
 
             <span aria-hidden="true" className="shrink-0 text-lg">
               ›
             </span>
           </Link>
-
-          <p className="px-1 text-xs leading-relaxed text-ink-muted">
-            不論哪一種，最後都會進到同一個分工調整畫面。
-          </p>
         </section>
       )}
 
@@ -386,11 +393,7 @@ function ImportPage({ pid }: { pid: string }) {
           {/* 檔案選擇 */}
 
           <Card className="space-y-3">
-            <h2 className="font-semibold">選擇 TXT 檔案</h2>
-
-            <p className="text-xs leading-relaxed text-ink-muted">
-              支援 .txt 格式、UTF-8 編碼， 檔案最大 2 MB。
-            </p>
+            <p className="text-xs text-ink-muted">.txt · UTF-8 · 最大 2 MB</p>
 
             <input
               ref={fileInputRef}
@@ -415,9 +418,9 @@ function ImportPage({ pid }: { pid: string }) {
               onClick={() => {
                 fileInputRef.current?.click();
               }}
-              className="w-full rounded-lg border border-dashed border-line bg-surface-muted px-4 py-5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+              className="w-full rounded-lg border border-dashed border-line bg-surface-muted px-4 py-12 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {isReading ? "正在讀取檔案…" : file ? "重新選擇檔案" : "＋ 選擇檔案"}
+              {isReading ? "正在讀取檔案…" : file ? "重新選擇檔案" : "↑ 選擇 .txt 檔"}
             </button>
 
             {file && (
@@ -518,8 +521,8 @@ function ImportPage({ pid }: { pid: string }) {
 
           {/* 格式說明 */}
 
-          <Card className="space-y-3">
-            <h2 className="text-sm font-semibold">支援的逐字稿格式</h2>
+          <details className="space-y-3 rounded-lg border border-line p-3">
+            <summary className="cursor-pointer text-sm font-medium">支援格式與範例</summary>
 
             <div className="space-y-1">
               <p className="text-sm font-medium">1. LINE 聊天記錄</p>
@@ -558,12 +561,13 @@ function ImportPage({ pid }: { pid: string }) {
             >
               ↓ 下載標準格式範例
             </a>
-          </Card>
+          </details>
 
           {/* 隱私及使用提醒 */}
 
-          <section className="space-y-1 rounded-xl bg-surface-muted p-3">
-            <p className="text-sm font-medium">上傳前請注意</p>
+          <p className="text-xs text-ink-muted">請先取得組員同意，避免上傳私人聊天內容。</p>
+          <details className="space-y-1 rounded-lg bg-surface-muted p-3">
+            <summary className="cursor-pointer text-sm font-medium">上傳及隱私提醒</summary>
 
             <p className="text-xs leading-relaxed text-ink-muted">
               正式匯入後， 逐字稿內容將交由 AI 協助整理分工。 請先取得組員同意，
@@ -573,11 +577,11 @@ function ImportPage({ pid }: { pid: string }) {
             <p className="text-xs leading-relaxed text-ink-muted">
               系統不保存原始 TXT 檔案； 正式匯入後會依規格保存必要的解析訊息。
             </p>
-          </section>
+          </details>
 
           {/* 下一步 */}
 
-          <section className="space-y-3 border-t border-line pt-4">
+          <section className="mt-auto space-y-2 pt-4">
             <Button
               block
               loading={isUploading}
@@ -588,12 +592,6 @@ function ImportPage({ pid }: { pid: string }) {
             >
               {isUploading ? "正在匯入逐字稿…" : "下一步：發言者對應"}
             </Button>
-
-            <p className="text-center text-xs text-ink-muted">
-              {isDemo
-                ? "Mock 模式：使用本機資料進行發言者對應，不會寫入資料庫。"
-                : "確認檔案後，將匯入專題並進行發言者對應。"}
-            </p>
 
             <Link
               href={`${basePath}/manual`}
