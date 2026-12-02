@@ -363,15 +363,15 @@ create table task_assignees (
 
 | 功能 | 前端（頁面／元件） | 後端（API／資料／排程） | AI | 週次 |
 | --- | --- | --- | --- | --- |
-| 登入 | `/login` | Supabase Auth（Google 登入、Email magic link） | — | W1 |
+| 登入 | `/login` | Supabase Auth（Google 登入、Email magic link；W2 起 magic link 改為 Email＋密碼，Google 登入保留，見 spec-changes #33） | — | W1 |
 | 建立專題 | `/p/new` | `POST /api/projects`；`projects` | — | W1 |
 | 邀請加入 | `/p/[pid]/invite`、`/join/[code]` | `invites`；QR code 用 `qrcode` 套件在前端產生 | — | W1 |
 | 逐字稿匯入 → 分工草稿 | `division/import`、`division/speakers` | `imports` API、`lib/transcript` parser | Claude Sonnet 抽取分工 | W1 |
-| 分工調整與全組確認 | `division/edit`、`DivisionEditor` | `drafts` API、`validate-division`、`division_confirmations`、Realtime | — | W1 |
+| 分工調整與全組確認 | `division/edit`、`DivisionEditor` | `drafts` API、`validate-division`、`division_confirmations`、Realtime（W2 起取消全組確認，送出即生效，見 spec-changes #30） | — | W1 |
 | 回報頻率 | `division/frequency` | `suggestFrequency()`、`tasks` | — | W1 |
 | 首頁全組進度＋分工表 | `/p/[pid]`、`ProgressRow`、`DivisionTable` | Realtime 訂閱 `tasks`、`checkins` | — | W1 |
 | 例行回報＋自由回報 | `/p/[pid]/report`、`ProgressSlider`（七階段） | `POST /api/checkins`；排程依各任務頻率發提醒 | — | W2 |
-| 匿名隨機檢查 | `ReviewCard` | `reviews`；`pickReviewer()` 排除本人，重新回報時排除第一位檢查人；自由回報不分配 | Haiku 把疑問改寫成中性語氣 | W2 |
+| 匿名隨機檢查 | `ReviewCard` | `reviews`；`pickReviewer()` 排除本人，重新回報時排除第一位檢查人；~~自由回報不分配~~ 自由回報也分配檢查（spec-changes #37） | Haiku 把疑問改寫成中性語氣 | W2 |
 | 求助 | `HelpForm`（單一自由文字欄） | `POST /api/help-requests`；先私訊任務已完成者；接手後加成共同負責人 | — | W2 |
 | 需要協調事件 | `/p/[pid]/events/[eid]`（倒數、我來協調、討論串） | 事件狀態機＋排程到期升級 | Sonnet 提出方案 A／B（含檢索）、把討論結果轉成分工變更 | W2 |
 | 寄信給助教 | 信件預覽卡 | Resend；信件只含事實與事件連結 | 模板為主，LLM 可選 | W2 |
@@ -430,7 +430,7 @@ flowchart LR
 | 後端 | Next.js Route Handlers | 匯入解析、呼叫 LLM、狀態機、寄信，以及所有寫入；讀取直接用 Supabase 用戶端＋RLS |
 | 資料庫 | Supabase PostgreSQL＋Row Level Security | 匿名檢查、「只有你看得到」、評語只給助教，都靠 RLS 保護 |
 | 即時更新／聊天室 | Supabase Realtime | 確認人數、全組進度、倒數、討論串訊息即時同步 |
-| 登入 | Supabase Auth（Google、Email magic link） | 學生用學校 Google 帳號一鍵登入 |
+| 登入 | Supabase Auth（Google、Email magic link；W2 起 magic link 改為 Email＋密碼，Google 保留） | 學生用學校 Google 帳號一鍵登入 |
 | LLM | Claude API（`claude-sonnet-5-5` 做抽取與方案，`claude-haiku-5-5` 做改寫與分類） | 全部用 structured outputs（`output_config.format`）強制 JSON 輸出；這兩個模型不支援強制 `tool_choice`，不要用 tool use 強制。開啟 server-side fallback（模型因安全政策拒答時自動改用備援模型） |
 | Embedding | Voyage AI 或 OpenAI embedding（依中文效果擇一） | Week 2 開始寫入 |
 | Vector DB | Supabase pgvector | 與主資料庫同一個 Postgres，不另開服務 |
@@ -517,6 +517,9 @@ g4-app/
 | ★ projects | 課程、組名、專題名稱、組員人數、最終截止日、ta\_emails\[\]、建立者、每週回報時間、倒數長度（預設 12 小時） | 一個專題一筆 |
 | ★ members | project\_id、user\_id、顯示名稱、顏色 | 組員 |
 | ★ invites | code、project\_id、到期時間 | 邀請連結 |
+| milestones（W2） | project\_id、名稱、開始日、截止日、建立者 | 專題內的階段；`tasks`、`division_drafts` 加 `milestone_id`（spec-changes #29） |
+| profiles（W2） | user\_id、顯示名稱、頭貼顏色 | 第一次登入時設定（spec-changes #33） |
+| notifications（W2） | project\_id、member\_id、類型、內容、已讀時間 | app 內通知，例如分工完成（spec-changes #34） |
 | ★ transcript\_imports | project\_id、標題、討論日期（可為空，extract 前補上）、訊息數、狀態、匯入者 | 一次匯入一筆；不存原始檔；手動分配不會建立 import |
 | ★ transcript\_messages | import\_id、編號、時間、原始名字、member\_id、內容 | 解析後的訊息；分工生效後只留依據訊息 |
 | ★ speaker\_aliases | project\_id、alias（逐字稿裡的名字）、member\_id | 逐字稿名字 → 組員；下次匯入直接套用 |
@@ -544,11 +547,11 @@ g4-app/
 | `POST /api/imports/:iid/extract` | 呼叫 LLM 產生草稿並跑規則檢查；失敗回 502，前端提示改走手動分配 | draft＋警告 |
 | `POST /api/projects/:pid/drafts` | 手動分配路線，空白草稿 | draft＋警告 |
 | `PATCH /api/drafts/:did` | 儲存調整，重跑規則檢查（只有 draft 狀態可改） | draft＋警告 |
-| `POST /api/drafts/:did/submit` | 送出全組確認（有警告、或加入人數未到齊就拒絕；清空舊的確認，送出者算一票） | 狀態 pending＋確認人數 |
+| `POST /api/drafts/:did/submit` | （W2 起改為送出即生效，見 spec-changes #30）送出全組確認（有警告、或加入人數未到齊就拒絕；清空舊的確認，送出者算一票） | 狀態 pending＋確認人數 |
 | `POST /api/drafts/:did/confirm` | 組員確認或提出修改（提出修改 → 退回 draft）；全員確認時呼叫 `activate_draft()` | 狀態＋確認人數 |
 | `PUT /api/tasks/:tid/frequency` | 設定回報頻率 | task |
 
-Week 2–3 的 API 依功能清單的路徑對應建立，沿用同樣的「草稿 → 確認」模式。所有 API 失敗時回傳統一格式 `{ error: { code, message, details? } }`（`lib/api/http.ts`）。
+Week 2–3 的 API 依功能清單的路徑對應建立，沿用同樣的「草稿 → 確認」模式（分工本身 W2 起改為送出即生效，見 spec-changes #30）。所有 API 失敗時回傳統一格式 `{ error: { code, message, details? } }`（`lib/api/http.ts`）。
 
 ## Agent 設計
 
@@ -585,6 +588,8 @@ Week 1 的逐字稿抽取不需要 RAG，整段討論直接送進 LLM（過長�
 - Agent 只在被觸發時讀聊天內容，不會隨時監看或對日常聊天發言
 
 ## 三週時程與五人分工
+
+> **12/2 更新**：Week 2 依新設計重新規劃（Milestone、取消全組確認、所有人都能分工＋編輯鎖、Google 之外加上 Email 密碼登入、Chat、自動更新、回報與匿名檢查），期限 12/7。分工與交付點見 `roles.md`「Week 2」，規格變更見 `spec-changes.md` #29–#37。下表 Week 2 欄原本的求助、需要協調事件延到 Week 3。
 
 五個人分成五個固定角色，三週都不換，各自對應專案結構中的資料夾。三個里程碑：**12/1 Core demo**（真實逐字稿 → 分工生效）、**12/13 情境一到三全部分支能在真實系統跑完**、**12/20 期末全流程＋使用者測試＋demo 影片**。
 

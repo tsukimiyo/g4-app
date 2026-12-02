@@ -11,6 +11,33 @@
 | D｜後端（逐字稿與規則） | | |
 | E｜Agent／AI | | |
 
+## Week 2（12/2–12/7）分工
+
+依新設計（canvas「第 4 組｜首頁與登入流程」）改版，期限 **12/7（一）**。規格變更見 `spec-changes.md` #29–#37。回報（含匿名檢查、提醒）這週一起做；求助與需要協調事件延到 Week 3。
+
+### 交付點
+
+| 期限 | 誰 | 交付什麼 | 誰在等 |
+| --- | --- | --- | --- |
+| **12/3 12:00** | C | migration（`milestones`、`profiles`、編輯鎖、Realtime publication）＋`types.ts`；Supabase Auth 開 Email 密碼、關驗證、接 SMTP | A、B、D（關鍵路徑） |
+| 12/4 | C | milestone API、編輯鎖 API、submit 直接生效、聊天資料表；`checkins`、`reviews` 表＋送出回報 API | A、B、D |
+| 12/4 | D | 分工通知、imports 帶 `milestoneId`、`autoMapped` | A |
+| 12/4 | B | 專題內導覽列（個人／Milestone／Chat／貢獻表）、`useLiveRefresh` hook | A、E |
+| 12/5 | D | `pickReviewer()`、檢查與重新回報 API、回報期次與提醒（pg_cron＋測試模式） | A |
+| 12/5 | E | 「有疑問」改寫成中性語氣 | D |
+| **12/5 20:00** | 全組 | 第一次串接：新增 milestone → 匯入逐字稿 → 分工 → 送出生效 → 全組收到通知 → 設頻率 | — |
+| 12/6 12:00 | E | prompt 定案後重存 `eval/cache-demo/` | demo |
+| 12/6 白天 | A、C、D | 回報串接：回報 → 隨機檢查 → 有疑問 → 重新回報 → 另一人檢查 | — |
+| 12/6 晚上 | 全組／C | 測試站全流程走一遍，C 把 `main` 推到 `release` | — |
+
+### 各角色
+
+- **A**：Milestone 列表／詳細／新增、新增任務（四個來源）、分工流程掛到 milestone 底下、拿掉確認頁、清理分工與頻率頁的說明文字、「正在編輯」畫面、個人 dashboard（待處理＋我的任務）；回報頁（七階段＋一句近況）、檢查卡、重新回報、查看別人回報並提疑問，進度顯示在 Milestone 詳細與個人頁
+- **B**：登入前首頁、登入／註冊（Google＋Email 密碼）、忘記／重設密碼、個人資料初始設定、專題一覽與任務一覽、兩層導覽列、Chat 三頁（不做上傳檔案）、`useLiveRefresh`
+- **C**：上表的 migration 與 API；分工 API 拿掉 `requireCreator`（刪除專題除外）；頻率 API 維持只有負責人能改；「我的任務」跨專題查詢；`checkins`、`reviews` 表（前端讀不到檢查人）與送出回報 API；更新 `test-drafts`、`test-confirm-frequency`；上線前刪掉舊專題
+- **D**：`notifications`＋`notifyProject()`＋讀取／已讀 API；imports 帶 `milestoneId`、全部自動配對時 `autoMapped`；`validateDivision` 加「截止日不在 milestone 區間內」並縮短警告文字；`suggestFrequency` 對應三個預設值；`nextReportAt()`；回報：`pickReviewer()`（排除本人，重新回報再排除第一位檢查人；例行、自由回報都分配）、檢查與重新回報 API、回報期次與逾期判斷、到期與 2 小時未回報提醒、pg_cron＋測試模式手動觸發。聊天室匯入延到 Week 3
+- **E**：prompt 加 milestone 名稱與起訖日、精簡輸出、把「有疑問」改寫成中性語氣、重跑 eval 與重存快取；支援 B 做貢獻表（只列負責、合作）
+
 ## Week 1 先後順序
 
 ### 誰一定要先動工

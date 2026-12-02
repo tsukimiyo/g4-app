@@ -90,7 +90,10 @@ pnpm check      # lint + typecheck + test，應該全部通過
      - `http://localhost:3000/**`
      - `https://g4-app.vercel.app/**`
      - `https://*-<vercel 團隊名>.vercel.app/**`（`main` 等分支的預覽網址）
-5. Email magic link 預設就開著；免費方案每小時只能寄少量信，測試時以 Google 登入為主。
+5. **Email＋密碼登入（Week 2 起，取代 magic link，見 spec-changes #33）**：
+   - **Authentication → Sign In / Providers → Email**：開啟，並關掉 **Confirm email**（註冊後不用收驗證信）
+   - **Authentication → Emails → SMTP Settings**：接上自訂 SMTP（例如 Resend）。內建寄信在免費方案每小時只能寄少量信，忘記密碼信會寄不出去
+   - 重設密碼頁的網址已包含在上面的 Redirect URLs（`/**`）裡，不用另外加
 
 ### 2-3. Vercel
 
