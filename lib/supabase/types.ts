@@ -390,6 +390,9 @@ isOneToOne: false
             "activate_draft":
 { Args: { "p_draft_id": string }; Returns: undefined
                            },
+"assert_week2_milestone_lock":
+{ Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
+                           },
 "confirm_division_draft":
 { Args: { "p_comment": string,"p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_result": string }; Returns: Json
                            },
@@ -398,6 +401,9 @@ isOneToOne: false
                            },
 "create_project_with_member":
 { Args: { "p_course": string,"p_display_name": string,"p_final_deadline": string,"p_member_count": number,"p_ta_emails": (string)[],"p_team_name": string,"p_title": string,"p_user_id": string }; Returns: Json
+                           },
+"delete_week2_milestone":
+{ Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
                            },
 "is_member":
 { Args: { "p_project_id": string }; Returns: boolean
@@ -413,6 +419,9 @@ isOneToOne: false
                            },
 "update_division_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
+                           },
+"week2_milestone_lease":
+{ Args: { "p_action": string,"p_idle_ms"?: number,"p_lock_token"?: string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
                            }
           }
           Enums: {
