@@ -1,0 +1,307 @@
+"use client";
+
+// 聊天室：傳文字、即時收到（spec-changes #35）、傳檔案（目前只有 Mock）。owner：B
+import Link from "next/link";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { PaperclipIcon, SendIcon, SlidersIcon } from "@/components/nav/icons";
+import { PageHeader } from "@/components/nav/PageHeader";
+import { Avatar, Banner, Button, inputClass } from "@/components/ui";
+import { timeLabel } from "@/lib/format-time";
+import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
+import {
+  FILES_READY,
+  MAX_FILE_MB,
+  loadChannel,
+  loadMessages,
+  loadPeople,
+  rememberRead,
+  sendFile,
+  sendMessage,
+  type ChatPeople,
+} from "./chat-data";
+import {
+  PAGE_SIZE,
+  mergeLatestPage,
+  mergeMessages,
+  type ChatChannel,
+  type ChatMessage,
+} from "./chat-model";
+
+type Log = { messages: ChatMessage[]; hasMore: boolean };
+
+export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
+  const [room, setRoom] = useState<{ channel: ChatChannel; people: ChatPeople } | null>(null);
+  const [{ messages, hasMore }, setLog] = useState<Log>({ messages: [], hasMore: false });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  // 載入更早的訊息前，畫面離底部多遠；載入後還原，才會停在原本看的那一則
+  const keepFromBottom = useRef<number | null>(null);
+
+  const applyLatest = useCallback((latest: ChatMessage[]) => {
+    setLog((old) => {
+      const { messages, replaced } = mergeLatestPage(old.messages, latest);
+      const firstLoad = old.messages.length === 0;
+      return {
+        messages,
+        hasMore: firstLoad || replaced ? latest.length >= PAGE_SIZE : old.hasMore,
+      };
+    });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadChannel(pid, cid), loadPeople(pid), loadMessages(cid)]).then(
+      ([channel, people, latest]) => {
+        if (cancelled) return;
+        setRoom({ channel, people });
+        applyLatest(latest);
+      },
+      (e: unknown) => {
+        if (!cancelled) setLoadError(e instanceof Error ? e.message : "讀取聊天室失敗");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pid, cid, applyLatest]);
+
+  const refresh = useCallback(() => {
+    Promise.all([loadMessages(cid), loadPeople(pid)]).then(
+      ([latest, people]) => {
+        applyLatest(latest);
+        setRoom((old) => old && { ...old, people });
+      },
+      () => undefined, // 下一次變動或切回分頁時會再試
+    );
+  }, [pid, cid, applyLatest]);
+  useLiveRefresh(
+    [
+      { table: "messages", filter: `channel_id=eq.${cid}` },
+      { table: "members", filter: `project_id=eq.${pid}` },
+    ],
+    refresh,
+  );
+
+  const lastAt = messages.at(-1)?.createdAt;
+  const ready = room !== null;
+  useEffect(() => {
+    if (ready && lastAt) rememberRead(cid, lastAt);
+  }, [cid, lastAt, ready]);
+
+  // 原本就在最底下（或剛傳出去）才捲到底，往上看舊訊息時不打斷
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    if (keepFromBottom.current !== null) {
+      list.scrollTop = list.scrollHeight - keepFromBottom.current;
+      keepFromBottom.current = null;
+    } else if (nearBottom.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [messages, ready]);
+
+  async function loadMore() {
+    const first = messages[0];
+    if (!first || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const older = await loadMessages(cid, first.createdAt);
+      const list = listRef.current;
+      if (list) keepFromBottom.current = list.scrollHeight - list.scrollTop;
+      setLog((old) => ({
+        messages: mergeMessages(old.messages, older),
+        hasMore: older.length >= PAGE_SIZE,
+      }));
+    } catch (e) {
+      setSendError(e instanceof Error ? e.message : "讀取訊息失敗");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function submit(ev: FormEvent) {
+    ev.preventDefault();
+    const content = text.trim();
+    if (!content || sending) return;
+    setSending(true);
+    setSendError(null);
+    try {
+      const message = await sendMessage(pid, cid, content);
+      nearBottom.current = true;
+      setLog((old) => ({ ...old, messages: mergeMessages(old.messages, [message]) }));
+      // 傳送期間又打了新的字就保留
+      setText((now) => (now.trim() === content ? "" : now));
+    } catch (e) {
+      setSendError(e instanceof Error ? e.message : "傳送失敗，請再試一次");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function upload(file: File) {
+    if (sending) return;
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      setSendError(`檔案不能超過 ${MAX_FILE_MB} MB`);
+      return;
+    }
+    setSending(true);
+    setSendError(null);
+    try {
+      const message = await sendFile(cid, file);
+      nearBottom.current = true;
+      setLog((old) => ({ ...old, messages: mergeMessages(old.messages, [message]) }));
+    } catch (e) {
+      setSendError(e instanceof Error ? e.message : "傳送失敗，請再試一次");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <main className="flex h-dvh flex-col">
+      <PageHeader
+        title={room?.channel.name ?? "聊天室"}
+        back={`/p/${encodeURIComponent(pid)}/chat`}
+        right={
+          room && (
+            <Link
+              href={`/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(cid)}/settings`}
+              aria-label="聊天室設定"
+              className="-m-2 p-2"
+            >
+              <SlidersIcon />
+            </Link>
+          )
+        }
+      />
+      {loadError ? (
+        <div className="p-5">
+          <Banner tone="danger" title={loadError} />
+        </div>
+      ) : !room ? (
+        <p role="status" className="p-5 text-sm text-ink-muted">
+          讀取中…
+        </p>
+      ) : (
+        <>
+          <div
+            ref={listRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            }}
+            className="flex-1 overflow-y-auto px-4 py-4"
+          >
+            {hasMore && (
+              <div className="mb-3 text-center">
+                <Button variant="ghost" size="sm" loading={loadingMore} onClick={loadMore}>
+                  載入更早的訊息
+                </Button>
+              </div>
+            )}
+            {messages.length === 0 && (
+              <p className="text-center text-sm text-ink-muted">還沒有訊息，先打聲招呼吧。</p>
+            )}
+            <ol aria-live="polite" className="space-y-3">
+              {messages.map((m) => (
+                <MessageRow key={m.id} message={m} people={room.people} />
+              ))}
+            </ol>
+          </div>
+          {sendError && <Banner tone="danger" title={sendError} className="mx-4 mb-2" />}
+          <form
+            onSubmit={submit}
+            className="flex items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+          >
+            {FILES_READY && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = ""; // 同一個檔案可以再選一次
+                    if (file) void upload(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="傳送檔案"
+                  disabled={sending}
+                  onClick={() => fileRef.current?.click()}
+                  className="grid size-10 flex-none cursor-pointer place-items-center rounded-full border border-line disabled:cursor-default disabled:opacity-45"
+                >
+                  <PaperclipIcon />
+                </button>
+              </>
+            )}
+            <input
+              aria-label="訊息"
+              placeholder="輸入訊息"
+              autoComplete="off"
+              enterKeyHint="send"
+              maxLength={4000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className={`${inputClass} min-w-0 flex-1`}
+            />
+            <button
+              type="submit"
+              aria-label="傳送"
+              disabled={sending || !text.trim()}
+              className="grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-brand text-brand-ink disabled:cursor-default disabled:opacity-45"
+            >
+              <SendIcon />
+            </button>
+          </form>
+        </>
+      )}
+    </main>
+  );
+}
+
+function MessageRow({ message, people }: { message: ChatMessage; people: ChatPeople }) {
+  const bubble = "w-fit max-w-full rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap";
+  const body = message.file ? (
+    <a href={message.file.url} download={message.file.name} className="flex gap-2 underline">
+      <span className="flex-none">
+        <PaperclipIcon />
+      </span>
+      <span className="min-w-0 break-all">{message.file.name}</span>
+    </a>
+  ) : (
+    message.content
+  );
+  const time = (
+    <time dateTime={message.createdAt} className="text-[11px] text-ink-muted">
+      {timeLabel(message.createdAt)}
+    </time>
+  );
+  if (message.senderId === people.me.id) {
+    return (
+      <li className="ml-auto flex max-w-[80%] flex-col items-end gap-1">
+        {time}
+        <p className={`${bubble} bg-brand text-brand-ink`}>{body}</p>
+      </li>
+    );
+  }
+  const sender = people.members.find((m) => m.id === message.senderId);
+  return (
+    <li className="flex max-w-[85%] items-start gap-2">
+      {sender && <Avatar member={sender} />}
+      <div className="min-w-0 space-y-1">
+        <p className="text-[11px] text-ink-muted">
+          {sender?.displayName ?? "未知組員"}・{time}
+        </p>
+        <p className={`${bubble} border border-line bg-surface`}>{body}</p>
+      </div>
+    </li>
+  );
+}

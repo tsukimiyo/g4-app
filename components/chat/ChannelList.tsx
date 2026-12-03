@@ -1,0 +1,95 @@
+"use client";
+
+// 聊天分頁：聊天室列表與未讀數。owner：B（spec-changes #35）
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { LockIcon, PlusIcon } from "@/components/nav/icons";
+import { PageHeader } from "@/components/nav/PageHeader";
+import { Banner, Button, cx } from "@/components/ui";
+import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
+import { loadChannels } from "./chat-data";
+
+type Row = Awaited<ReturnType<typeof loadChannels>>[number];
+
+export function ChannelList({ pid }: { pid: string }) {
+  const base = `/p/${encodeURIComponent(pid)}`;
+  const [channels, setChannels] = useState<Row[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(
+    () =>
+      loadChannels(pid).then(
+        (list) => {
+          setChannels(list);
+          setError(null);
+        },
+        (e: unknown) => setError(e instanceof Error ? e.message : "讀取聊天室失敗"),
+      ),
+    [pid],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  useLiveRefresh(
+    [
+      { table: "channels", filter: `project_id=eq.${pid}` },
+      { table: "channel_members", filter: `project_id=eq.${pid}` },
+      { table: "messages", filter: `project_id=eq.${pid}` },
+    ],
+    reload,
+  );
+
+  return (
+    <main className="flex flex-col">
+      <PageHeader title="聊天" back={`${base}/personal`} backLabel="返回個人" />
+      {error && (
+        <div className="space-y-3 p-5">
+          <Banner tone="danger" title={error} />
+          <Button variant="ghost" block onClick={() => void reload()}>
+            重新整理
+          </Button>
+        </div>
+      )}
+      {!channels && !error && (
+        <p role="status" className="p-5 text-sm text-ink-muted">
+          讀取中…
+        </p>
+      )}
+      {channels?.length === 0 && <p className="p-5 text-sm text-ink-muted">還沒有聊天室。</p>}
+      <ul className="flex-1 px-5">
+        {channels?.map((c) => (
+          <li key={c.id} className="border-b border-line">
+            <Link href={`${base}/chat/${c.id}`} className="flex items-center gap-2 py-4">
+              {c.isPrivate && (
+                <span className="flex-none text-ink-muted">
+                  <LockIcon />
+                  <span className="sr-only">私人聊天室</span>
+                </span>
+              )}
+              <span
+                className={cx("min-w-0 flex-1 text-sm break-words", c.unread > 0 && "font-bold")}
+              >
+                {c.name}
+              </span>
+              {c.unread > 0 && (
+                <span className="min-w-5 flex-none rounded-full bg-danger px-1.5 text-center text-[11px] leading-5 font-bold text-white">
+                  {c.unread > 99 ? "99+" : c.unread}
+                  <span className="sr-only"> 則未讀</span>
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <div className="pointer-events-none sticky bottom-14 z-10 flex justify-end p-5">
+        <Link
+          href={`${base}/chat/new`}
+          aria-label="新增聊天室"
+          className="pointer-events-auto grid size-12 place-items-center rounded-full bg-brand text-brand-ink shadow-lg"
+        >
+          <PlusIcon />
+        </Link>
+      </div>
+    </main>
+  );
+}

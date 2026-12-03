@@ -1,0 +1,22 @@
+/* 登入前首頁的五顆球：每 4 秒由左到右波浪跳一次。owner：B */
+.ball {
+  animation: wave 4s ease-in-out infinite;
+}
+
+@keyframes wave {
+  0%,
+  20%,
+  100% {
+    transform: translateY(0);
+  }
+  10% {
+    transform: translateY(-14px);
+  }
+}
+
+/* 系統設定「減少動態效果」的人不播放 */
+@media (prefers-reduced-motion: reduce) {
+  .ball {
+    animation: none;
+  }
+}

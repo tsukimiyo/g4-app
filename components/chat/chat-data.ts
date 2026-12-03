@@ -1,0 +1,232 @@
+// 聊天室的讀寫：讀走 Supabase（RLS：私人聊天室只有成員讀得到），寫走 C 的 API。owner：B
+import { postJson } from "@/lib/api-client";
+import { MOCK_MODE, mockMembers } from "@/lib/mock-mode";
+import { mockAddMembers, mockChannels, mockMe, mockMessages, mockSendFile } from "@/lib/mock-week2";
+import { id as idSchema } from "@/lib/schemas/common";
+import { createClient } from "@/lib/supabase/client";
+import { PAGE_SIZE, sortChannels, type ChatChannel, type ChatMessage } from "./chat-model";
+
+export type ChatMember = { id: string; displayName: string; color: string };
+export type ChatPeople = { me: ChatMember; members: ChatMember[] };
+
+const LOAD_FAILED = "讀取聊天室失敗，請重新整理";
+
+function assertId(...values: string[]) {
+  if (values.some((v) => !idSchema.safeParse(v).success)) throw new Error("找不到這個聊天室");
+}
+
+export async function loadPeople(pid: string): Promise<ChatPeople> {
+  if (MOCK_MODE) return { me: mockMe, members: mockMembers };
+  assertId(pid);
+  const db = createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  if (!user) throw new Error("請先登入");
+  const { data, error } = await db
+    .from("members")
+    .select("id, display_name, color, user_id")
+    .eq("project_id", pid)
+    .order("joined_at");
+  if (error) throw new Error(LOAD_FAILED);
+  const members = data.map((m) => ({ id: m.id, displayName: m.display_name, color: m.color }));
+  const meRow = data.find((m) => m.user_id === user.id);
+  const me = members.find((m) => m.id === meRow?.id);
+  if (!me) throw new Error("你不是這個專題的組員");
+  return { me, members };
+}
+
+export async function loadChannels(pid: string): Promise<(ChatChannel & { unread: number })[]> {
+  if (MOCK_MODE) {
+    return sortChannels(mockChannels).map((c) => ({
+      ...c,
+      unread: isMuted(c.id)
+        ? 0
+        : (mockMessages[c.id] ?? []).filter(
+            (m) => m.senderId !== mockMe.id && Date.parse(m.createdAt) > Date.parse(lastRead(c.id)),
+          ).length,
+    }));
+  }
+  const { me } = await loadPeople(pid);
+  const db = createClient();
+  const { data, error } = await db
+    .from("channels")
+    .select("id, name, is_private, is_default")
+    .eq("project_id", pid)
+    .order("created_at");
+  if (error) throw new Error(LOAD_FAILED);
+  const channels = sortChannels(
+    data.map((c) => ({
+      id: c.id,
+      name: c.name,
+      isPrivate: c.is_private,
+      isDefault: c.is_default,
+    })),
+  );
+  return Promise.all(
+    channels.map(async (channel) => {
+      if (isMuted(channel.id)) return { ...channel, unread: 0 };
+      const { count } = await db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("channel_id", channel.id)
+        .neq("sender_id", me.id)
+        .gt("created_at", lastRead(channel.id));
+      return { ...channel, unread: count ?? 0 };
+    }),
+  );
+}
+
+/** 導覽列用：所有聊天室的未讀總數；讀不到時當成 0 */
+export async function countUnreadMessages(pid: string): Promise<number> {
+  try {
+    return (await loadChannels(pid)).reduce((sum, c) => sum + c.unread, 0);
+  } catch {
+    return 0;
+  }
+}
+
+export async function loadChannel(pid: string, cid: string): Promise<ChatChannel> {
+  if (MOCK_MODE) {
+    const channel = mockChannels.find((c) => c.id === cid);
+    if (!channel) throw new Error("找不到這個聊天室");
+    return channel;
+  }
+  assertId(pid, cid);
+  const { data, error } = await createClient()
+    .from("channels")
+    .select("id, name, is_private, is_default")
+    .eq("project_id", pid)
+    .eq("id", cid)
+    .maybeSingle();
+  if (error) throw new Error(LOAD_FAILED);
+  if (!data) throw new Error("找不到這個聊天室，或你不在裡面");
+  return {
+    id: data.id,
+    name: data.name,
+    isPrivate: data.is_private,
+    isDefault: data.is_default,
+  };
+}
+
+export type ChannelDetail = ChatChannel & {
+  allowAi: boolean;
+  members: ChatMember[];
+  /** 還不在這個聊天室的組員；公開聊天室一定是空的 */
+  outsiders: ChatMember[];
+};
+
+export async function loadChannelDetail(pid: string, cid: string): Promise<ChannelDetail> {
+  const [channel, { members }] = await Promise.all([loadChannel(pid, cid), loadPeople(pid)]);
+  let allowAi: boolean;
+  let memberIds: string[];
+  if (MOCK_MODE) {
+    const mock = mockChannels.find((c) => c.id === cid);
+    allowAi = mock?.allowAi ?? false;
+    memberIds = mock?.memberIds ?? [];
+  } else {
+    const db = createClient();
+    const [info, joined] = await Promise.all([
+      db.from("channels").select("allow_ai").eq("id", cid).single(),
+      db.from("channel_members").select("member_id").eq("channel_id", cid),
+    ]);
+    if (info.error || joined.error) throw new Error(LOAD_FAILED);
+    allowAi = info.data.allow_ai;
+    memberIds = joined.data.map((m) => m.member_id);
+  }
+  // 公開聊天室包含全組
+  const inside = channel.isPrivate ? members.filter((m) => memberIds.includes(m.id)) : members;
+  const outsiders = members.filter((m) => !inside.includes(m));
+  return { ...channel, allowAi, members: inside, outsiders };
+}
+
+/** 最新一頁；給 before 就是比它更早的一頁（含同一時間的，由 mergeMessages 去重複） */
+export async function loadMessages(cid: string, before?: string): Promise<ChatMessage[]> {
+  if (MOCK_MODE) return before ? [] : (mockMessages[cid] ?? []);
+  assertId(cid);
+  let query = createClient()
+    .from("messages")
+    .select("id, sender_id, content, created_at")
+    .eq("channel_id", cid);
+  if (before) query = query.lte("created_at", before);
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(PAGE_SIZE);
+  if (error) throw new Error("讀取訊息失敗，請重新整理");
+  return data.map((m) => ({
+    id: m.id,
+    senderId: m.sender_id,
+    content: m.content,
+    createdAt: m.created_at,
+  }));
+}
+
+const channelsUrl = (pid: string) => `/api/projects/${encodeURIComponent(pid)}/channels`;
+
+export const createChannel = (
+  pid: string,
+  input: { name: string; isPrivate: boolean; memberIds: string[]; allowAi: boolean },
+) => postJson<{ channel: ChatChannel }>(channelsUrl(pid), input).then((r) => r.channel);
+
+export const sendMessage = (pid: string, cid: string, content: string) =>
+  postJson<{ message: ChatMessage }>(`${channelsUrl(pid)}/${encodeURIComponent(cid)}/messages`, {
+    content,
+  }).then((r) => r.message);
+
+/** 新增成員要等 C 的 API；在那之前只有 Mock 模式看得到 */
+export const ADD_MEMBERS_READY = MOCK_MODE;
+
+export async function addChannelMembers(cid: string, memberIds: string[]): Promise<void> {
+  if (!ADD_MEMBERS_READY) throw new Error("新增成員還沒開放");
+  mockAddMembers(cid, memberIds);
+}
+
+/** 傳檔案要等 C 的儲存空間與 API；在那之前只有 Mock 模式看得到按鈕 */
+export const FILES_READY = MOCK_MODE;
+export const MAX_FILE_MB = 10;
+
+export async function sendFile(cid: string, file: File): Promise<ChatMessage> {
+  if (!FILES_READY) throw new Error("傳送檔案還沒開放");
+  return mockSendFile(cid, file);
+}
+
+// 資料庫沒有「讀到哪裡」的欄位，所以未讀數只記在這台裝置的瀏覽器
+const readKey = (cid: string) => `g4-app:chat:last-read:${cid}`;
+const NEVER = "1970-01-01T00:00:00Z";
+
+function lastRead(cid: string): string {
+  try {
+    return localStorage.getItem(readKey(cid)) ?? NEVER;
+  } catch {
+    return NEVER; // 瀏覽器封鎖儲存空間
+  }
+}
+
+export function rememberRead(cid: string, createdAt: string) {
+  try {
+    localStorage.setItem(readKey(cid), createdAt);
+  } catch {
+    // 存不了就只是未讀數不準，不影響聊天
+  }
+}
+
+// 靜音也只記在這台裝置：不算未讀、不出現紅點
+const muteKey = (cid: string) => `g4-app:chat:muted:${cid}`;
+
+export function isMuted(cid: string): boolean {
+  try {
+    return localStorage.getItem(muteKey(cid)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setMuted(cid: string, muted: boolean) {
+  try {
+    if (muted) localStorage.setItem(muteKey(cid), "1");
+    else localStorage.removeItem(muteKey(cid));
+  } catch {
+    // 存不了就維持原本的設定
+  }
+}

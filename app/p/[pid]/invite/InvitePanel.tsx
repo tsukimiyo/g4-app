@@ -3,16 +3,8 @@
 // 邀請組員：顯示邀請連結（沒有未過期的就產生一個）、複製／分享、已加入的人。owner：B（W1）
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  AvatarList,
-  Banner,
-  Button,
-  Card,
-  Input,
-  Note,
-  SectionLabel,
-  buttonClass,
-} from "@/components/ui";
+import { SectionLabel } from "@/components/nav/labels";
+import { AvatarList, Banner, Button, Card, Input, Note, buttonClass } from "@/components/ui";
 import { postJson } from "@/lib/api-client";
 import { MOCK_MODE, mockMembers } from "@/lib/mock-mode";
 import { createClient } from "@/lib/supabase/client";
@@ -119,17 +111,16 @@ export function InvitePanel({ pid }: { pid: string }) {
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
       <Link
-        href={`/p/${pid}`}
+        href={`/p/${pid}/other`}
         className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
       >
-        ‹ 回專題首頁
+        ‹ 其他
       </Link>
-      <h1 className="mt-1 mb-1 text-xl font-bold">邀請組員</h1>
-      <p className="mb-4 text-sm text-ink-muted">把連結傳到組員的群組，點開就能加入。</p>
+      <h1 className="mt-1 mb-4 text-xl font-bold">邀請組員</h1>
 
       {error && <Banner tone="danger" title={error} className="mb-3" />}
 
-      <Card title="邀請連結" description="7 天內有效">
+      <Card title="邀請連結">
         <Input
           ref={inputRef}
           readOnly
@@ -163,7 +154,7 @@ export function InvitePanel({ pid }: { pid: string }) {
         重新整理
       </Button>
 
-      <Link href={`/p/${pid}`} className={`${buttonClass({ block: true })} mt-6`}>
+      <Link href={`/p/${pid}/personal`} className={`${buttonClass({ block: true })} mt-6`}>
         進入專題
       </Link>
     </main>

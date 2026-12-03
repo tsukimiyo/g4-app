@@ -1,7 +1,7 @@
+import { safeNext } from "@/lib/auth/next-path";
 import { LoginForm } from "./LoginForm";
-import { safeNext } from "./safe-next";
 
-// owner：B（W1）
+// owner：B
 export default async function Page({
   searchParams,
 }: {

@@ -1,6 +1,12 @@
 // 前端呼叫 /api/* 的共用小工具：把統一的錯誤格式轉成可顯示的中文訊息。owner：B
 // Mock 模式（本機沒有 .env.local）時不打 API，改回傳假資料，見 lib/mock-mode.ts。
 import { MOCK_INVITE_CODE, MOCK_MODE, MOCK_PROJECT_ID, mockMembers } from "@/lib/mock-mode";
+import {
+  MOCK_PROFILE_COOKIE,
+  mockCreateChannel,
+  mockMyTasks,
+  mockSendMessage,
+} from "@/lib/mock-week2";
 
 export class ApiClientError extends Error {
   constructor(
@@ -12,15 +18,24 @@ export class ApiClientError extends Error {
   }
 }
 
-export async function postJson<T>(url: string, body?: unknown): Promise<T> {
-  if (MOCK_MODE) return (await mockPost(url)) as T;
+export const postJson = <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {});
+export const putJson = <T>(url: string, body: unknown) => request<T>("PUT", url, body);
+export const getJson = <T>(url: string) => request<T>("GET", url);
+
+async function request<T>(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<T> {
+  if (MOCK_MODE) return (await mockRequest(url, body)) as T;
   let res: Response;
   try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body ?? {}),
-    });
+    res = await fetch(
+      url,
+      method === "GET"
+        ? { cache: "no-store" }
+        : {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          },
+    );
   } catch {
     throw new ApiClientError(0, "NETWORK", "網路連線失敗，請檢查網路後再試");
   }
@@ -36,10 +51,21 @@ export async function postJson<T>(url: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-/** Mock 模式下 B 會呼叫的三支 API */
-async function mockPost(url: string): Promise<unknown> {
+/** Mock 模式下 B 會呼叫的 API */
+async function mockRequest(url: string, body: unknown): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 400)); // 讓 loading 狀態看得到
   const path = new URL(url, "http://mock").pathname;
+
+  if (path === "/api/profile") {
+    document.cookie = `${MOCK_PROFILE_COOKIE}=${encodeURIComponent(JSON.stringify(body))}; path=/; samesite=lax`;
+    return { profile: body };
+  }
+  if (path === "/api/tasks/mine") return { tasks: mockMyTasks };
+  if (/^\/api\/projects\/[^/]+\/channels$/.test(path)) {
+    return mockCreateChannel(body as Parameters<typeof mockCreateChannel>[0]);
+  }
+  const send = /^\/api\/projects\/[^/]+\/channels\/([^/]+)\/messages$/.exec(path);
+  if (send) return mockSendMessage(send[1]!, (body as { content: string }).content);
 
   if (path === "/api/projects") {
     return { project: { id: MOCK_PROJECT_ID }, member: mockMembers[0] };

@@ -1,21 +1,21 @@
-// GET /auth/callback — Supabase OAuth（Google）與 magic link 登入後導回這裡，換成 session cookie。
-// owner：B（W1）
+// GET /auth/callback — Google 登入與重設密碼信的連結會導回這裡，把 code 換成 session cookie。
+// owner：B
 // Supabase Dashboard → Authentication → URL Configuration 要加上
-//   http://localhost:3000/auth/callback 與 https://<vercel 網域>/auth/callback（預覽網址可用 https://*-<team>.vercel.app/**）
+//   http://localhost:3000/** 與 https://<vercel 網域>/**（預覽網址可用 https://*-<team>.vercel.app/**）
 import { NextResponse } from "next/server";
+import { safeNext } from "@/lib/auth/next-path";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const nextParam = searchParams.get("next") ?? "/";
-  // 只允許站內路徑，避免 open redirect
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const next = safeNext(searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) return NextResponse.redirect(new URL(next, origin));
   }
-  return NextResponse.redirect(`${origin}/login?error=auth`);
+  const failed = next === "/reset-password" ? "/forgot-password?error=link" : "/login?error=auth";
+  return NextResponse.redirect(new URL(failed, origin));
 }

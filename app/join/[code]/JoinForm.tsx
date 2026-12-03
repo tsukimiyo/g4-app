@@ -4,13 +4,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Banner, Button, Field, Input, buttonClass } from "@/components/ui";
+import { Field } from "@/components/nav/labels";
+import { Banner, Button, Input, buttonClass } from "@/components/ui";
 import { ApiClientError, postJson } from "@/lib/api-client";
 import { JoinInput } from "@/lib/schemas/api";
 
-export function JoinForm({ code }: { code: string }) {
+export function JoinForm({ code, initialName }: { code: string; initialName: string }) {
   const router = useRouter();
-  const [displayName, setDisplayName] = useState("");
+  const [displayName, setDisplayName] = useState(initialName);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function JoinForm({ code }: { code: string }) {
         `/api/join/${encodeURIComponent(code)}`,
         parsed.data,
       );
-      router.push(`/p/${projectId}`);
+      router.push(`/p/${projectId}/personal`);
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 401) {
         router.push(`/login?next=${encodeURIComponent(`/join/${code}`)}`);
@@ -52,10 +53,9 @@ export function JoinForm({ code }: { code: string }) {
         href="/"
         className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
       >
-        ‹ 我的專題
+        ‹ 專題一覽
       </Link>
-      <h1 className="mt-1 mb-1 text-xl font-bold">加入專題</h1>
-      <p className="mb-4 text-sm text-ink-muted">邀請碼：{code}</p>
+      <h1 className="mt-1 mb-4 text-xl font-bold">加入專題</h1>
 
       {error && (
         <Banner tone={fatal ? "warn" : "danger"} title={error.message} className="mb-3">
@@ -70,12 +70,7 @@ export function JoinForm({ code }: { code: string }) {
         </Link>
       ) : (
         <form onSubmit={onSubmit} noValidate>
-          <Field
-            label="你的顯示名稱"
-            htmlFor="displayName"
-            hint="組員會看到這個名字，建議用大家認得的名字。"
-            error={fieldError}
-          >
+          <Field label="你的顯示名稱" htmlFor="displayName" error={fieldError}>
             <Input
               id="displayName"
               autoComplete="nickname"
