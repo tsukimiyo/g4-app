@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { SubmitWeek2DraftInput, Week2SubmitResult } from "@/lib/schemas/week2-division";
 import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2BlockingWarnings } from "@/app/api/drafts/_week2";
+import { notifyProject, bestEffort } from "@/lib/notifications/notify";
 import { ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -37,8 +38,18 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
       p_expected_members: context.members.map(m => m.id),
     });
     if (error) failWeek2Draft(error);
-    // TODO(C/D): durable project notification after activation, using D's agreed contract.
-    return json(Week2SubmitResult.parse(data));
+    const result = Week2SubmitResult.parse(data);
+    // Activation is committed; a notification failure must not turn this into an error response.
+    await bestEffort(() =>
+      notifyProject(db, row.project_id, {
+        kind: "division_activated",
+        title: `${member.display_name} 更新了「${context.milestone.name}」的分工`,
+        body: `目前共 ${result.taskCount} 項任務，請查看自己負責的部分。`,
+        link: `/p/${row.project_id}/milestones/${result.milestoneId}`,
+        excludeMemberId: member.id,
+      }),
+    );
+    return json(result);
   }
   const { row, member } = await loadDraft(db, did);
   const context = await projectContext(db, row.project_id);

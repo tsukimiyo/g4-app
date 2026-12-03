@@ -6,13 +6,13 @@ const today = "2026-11-30";
 const every = (deadline: string) => suggestFrequency(deadline, today).reportEveryDays;
 
 describe("suggestFrequency", () => {
-  it("剩 4 天以內 → 每 2 天", () => {
-    expect(every("2026-12-01")).toBe(2); // 1 天
-    expect(every("2026-12-04")).toBe(2); // 4 天（邊界）
+  it("剩 4 天以內 → 每 3 天", () => {
+    expect(every("2026-12-01")).toBe(3); // 1 天
+    expect(every("2026-12-04")).toBe(3); // 4 天（邊界）
   });
-  it("今天截止或已過期 → 每 2 天", () => {
-    expect(every(today)).toBe(2);
-    expect(every("2026-11-20")).toBe(2);
+  it("今天截止或已過期 → 每 3 天", () => {
+    expect(every(today)).toBe(3);
+    expect(every("2026-11-20")).toBe(3);
   });
   it("剩 5–14 天 → 每 7 天", () => {
     expect(every("2026-12-05")).toBe(7); // 5 天（邊界）

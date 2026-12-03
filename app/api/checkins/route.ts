@@ -2,6 +2,8 @@
 import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody } from "@/lib/api/http";
 import { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
+import { bestEffort } from "@/lib/notifications/notify";
+import { processReviewJob } from "@/lib/reviews/dispatch";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -29,12 +31,16 @@ export const POST = handle(async (req: Request) => {
       case "TASK_INACTIVE": throw new ApiError(409, "TASK_INACTIVE", "此任務已不屬於生效的分工");
       case "FREQUENCY_NOT_SET": throw new ApiError(409, "FREQUENCY_NOT_SET", "請先設定回報頻率，或使用自由回報");
       case "CHECKIN_REQUEST_CONFLICT": throw new ApiError(409, "CHECKIN_REQUEST_CONFLICT", "這次回報識別碼已被使用");
+      case "ROUTINE_ALREADY_REPORTED": throw new ApiError(409, "ROUTINE_ALREADY_REPORTED", "這一期和下一期都已經回報過了，可以改用自由回報");
       case "CHECKIN_INVALID": throw new ApiError(400, "VALIDATION_FAILED", "回報內容不正確");
       default: throw error;
     }
   }
   if (!data) throw new ApiError(500, "INTERNAL", "回報儲存失敗");
   const c = data as Database["public"]["Tables"]["checkins"]["Row"];
+  // D: assign this reporter one pending report to review. The report itself is already saved;
+  // a dispatch failure is retried by /api/cron/tick, so it must not fail this response.
+  await bestEffort(() => processReviewJob(db, c.id));
   return json({ checkin: { id: c.id, projectId: c.project_id, taskId: c.task_id,
     memberId: c.member_id, progress: c.progress, note: c.note, kind: c.kind,
     period: c.period, round: c.round, parentCheckinId: c.parent_checkin_id,

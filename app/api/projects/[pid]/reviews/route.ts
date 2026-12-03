@@ -1,0 +1,125 @@
+// GET /api/projects/[pid]/reviews — 我要檢查的回報、別人對我的回報提出的疑問
+// owner: D（W2）｜spec-changes #37
+// reviews 表前端完全讀不到；這裡只回傳白名單欄位，永遠不回傳 reviewer_id 或疑問原文以外的檢查人資訊。
+import { routeId } from "@/app/api/drafts/_shared";
+import { requireMember } from "@/lib/api/auth";
+import { handle, json, type Ctx } from "@/lib/api/http";
+import { ReviewInbox } from "@/lib/schemas/week2-reviews";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
+  const pid = routeId((await ctx.params).pid);
+  const { member } = await requireMember(pid);
+  const db = createAdminClient();
+
+  const [assigned, received, members] = await Promise.all([
+    db
+      .from("reviews")
+      .select("id, round, created_at, checkin_id")
+      .eq("project_id", pid)
+      .eq("reviewer_id", member.id)
+      .eq("kind", "assigned")
+      .is("result", null)
+      .order("created_at"),
+    db
+      .from("reviews")
+      .select(
+        "id, kind, round, checkin_id, question, neutral_question, reviewed_at, recheck_due_at",
+      )
+      .eq("project_id", pid)
+      .eq("checkin_member_id", member.id)
+      .eq("result", "question")
+      .order("reviewed_at", { ascending: false })
+      .limit(50),
+    db.from("members").select("id, display_name").eq("project_id", pid),
+  ]);
+  if (assigned.error) throw assigned.error;
+  if (received.error) throw received.error;
+  if (members.error) throw members.error;
+  const names = new Map((members.data ?? []).map((m) => [m.id, m.display_name]));
+
+  const checkinIds = [
+    ...new Set([...(assigned.data ?? []), ...(received.data ?? [])].map((r) => r.checkin_id)),
+  ];
+  const checkins = checkinIds.length
+    ? await db
+        .from("checkins")
+        .select(
+          "id, task_id, member_id, progress, note, kind, created_at, parent_checkin_id, tasks(title)",
+        )
+        .in("id", checkinIds)
+    : { data: [], error: null };
+  if (checkins.error) throw checkins.error;
+  const byId = new Map((checkins.data ?? []).map((c) => [c.id, c]));
+
+  const rechecked = checkinIds.length
+    ? await db.from("checkins").select("parent_checkin_id").in("parent_checkin_id", checkinIds)
+    : { data: [], error: null };
+  if (rechecked.error) throw rechecked.error;
+  const recheckedIds = new Set((rechecked.data ?? []).map((c) => c.parent_checkin_id));
+
+  const toReview = [];
+  for (const r of assigned.data ?? []) {
+    const c = byId.get(r.checkin_id);
+    if (!c) continue;
+    const previous = await db
+      .from("checkins")
+      .select("progress")
+      .eq("task_id", c.task_id)
+      .lt("created_at", c.created_at)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (previous.error) throw previous.error;
+    // 第二輪：附上第一輪的疑問（改寫後的文字），讓檢查人對照重新回報的說明
+    let previousQuestion: string | null = null;
+    if (c.parent_checkin_id) {
+      const first = await db
+        .from("reviews")
+        .select("question, neutral_question")
+        .eq("checkin_id", c.parent_checkin_id)
+        .eq("kind", "assigned")
+        .maybeSingle();
+      if (first.error) throw first.error;
+      previousQuestion = first.data?.neutral_question ?? first.data?.question ?? null;
+    }
+    toReview.push({
+      reviewId: r.id,
+      round: r.round,
+      createdAt: r.created_at,
+      previousQuestion,
+      checkin: {
+        id: c.id,
+        taskId: c.task_id,
+        taskTitle: c.tasks?.title ?? "",
+        memberId: c.member_id,
+        memberName: names.get(c.member_id) ?? "已退出的組員",
+        progress: c.progress,
+        previousProgress: previous.data?.progress ?? null,
+        note: c.note,
+        kind: c.kind,
+        createdAt: c.created_at,
+      },
+    });
+  }
+
+  const questions = (received.data ?? []).flatMap((r) => {
+    const c = byId.get(r.checkin_id);
+    if (!c || !r.question || !r.reviewed_at) return [];
+    return [
+      {
+        reviewId: r.id,
+        checkinId: r.checkin_id,
+        taskTitle: c.tasks?.title ?? "",
+        source: r.kind,
+        round: r.round,
+        question: r.neutral_question ?? r.question,
+        reviewedAt: r.reviewed_at,
+        recheckDueAt: r.recheck_due_at,
+        rechecked: recheckedIds.has(r.checkin_id),
+      },
+    ];
+  });
+
+  return json(ReviewInbox.parse({ toReview, questions }));
+});

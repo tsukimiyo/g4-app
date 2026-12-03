@@ -111,6 +111,30 @@ pnpm check      # lint + typecheck + test，應該全部通過
 2. **Settings → Limits** 設定每月花費上限（例如 USD 20），避免程式 bug 造成大量呼叫。
 3. key 填到 `.env.local` 與 Vercel 環境變數；私下傳給 E。
 
+### 2-4-1. 回報提醒排程（Week 2，pg_cron）
+
+`/api/cron/tick` 每 5 分鐘由 Supabase 呼叫一次：回報提醒、逾時 2 小時提醒、錯過重新回報的通知、補做檢查分配。Vercel Cron 免費方案一天只能跑一次，所以不用它。
+
+1. 產生一組隨機字串當 `CRON_SECRET`，填到 Vercel 環境變數（Production）；私下傳給 D。
+2. 確認 **Database → Extensions** 已開啟 `pg_cron`、`pg_net`。
+3. 在 Supabase **SQL Editor** 執行（把 `<…>` 換成真的值；網址用正式網址，Preview 網址有部署保護會被擋）。秘密放在 Vault，不要寫進 migration 或 commit：
+
+   ```sql
+   select vault.create_secret('https://<正式網址>', 'g4_app_url');
+   select vault.create_secret('<CRON_SECRET>', 'g4_cron_secret');
+   select cron.schedule('g4-tick', '*/5 * * * *', $$
+     select net.http_post(
+       url := (select decrypted_secret from vault.decrypted_secrets where name = 'g4_app_url') || '/api/cron/tick',
+       headers := jsonb_build_object(
+         'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'g4_cron_secret'),
+         'Content-Type', 'application/json'),
+       body := '{}'::jsonb);
+   $$);
+   ```
+
+4. 確認：`select * from cron.job_run_details order by start_time desc limit 5;` 看到 `succeeded`，`select * from net._http_response order by created desc limit 5;` 看到 `status_code = 200`。
+5. Demo 不想等到真的回報時間：組員都能呼叫 `POST /api/projects/<pid>/reminders/test`，body `{ "advanceMinutes": 180 }` 代表「假裝現在是 3 小時後」，只對這個專題跑一次（見 `lib/schemas/week2-reminders.ts`）。
+
 ### 2-5.（選用）本機 Supabase
 
 想在不影響雲端資料的情況下測 migration：裝 Docker Desktop，然後

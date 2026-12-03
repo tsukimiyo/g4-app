@@ -47,7 +47,7 @@ try {
   assert.equal(c1.memberId,oid); assert.equal(c1.note,"completed part"); assert.equal(c1.kind,"free"); assert.equal(c1.period,null);assert.equal(await progress(a.current),25);
   const second=await submit(mate,a.current,50,{kind:"routine"});expect(second,201);
   const c2=second.data.checkin;
-  assert.equal(c2.memberId,mid); assert.equal(c2.kind,"routine"); assert.equal(c2.period,null); assert.equal(await progress(a.current),50);
+  assert.equal(c2.memberId,mid); assert.equal(c2.kind,"routine"); assert.ok(c2.period,"D assigns the routine period"); assert.equal(await progress(a.current),50);
   const replay=await submit(owner,a.current,25,{requestId,note:"completed part"});expect(replay,201);
   assert.equal(replay.data.checkin.id,c1.id);assert.equal(await progress(a.current),50);
   expect(await submit(owner,a.current,75,{requestId,note:"completed part"}),409,"CHECKIN_REQUEST_CONFLICT");

@@ -46,6 +46,9 @@ export const ImportResult = z.object({
       matchedBy: z.enum(["alias", "exact", "contains", "edit_distance", "none"]),
     }),
   ),
+  // W2（Milestone 匯入）：所有發言者都是「已存過的對應」或「名字完全相同」且有討論日期時，
+  // 伺服器已直接寫入對應（status = mapped），前端可略過發言者對應頁。模糊配對仍要人確認。
+  autoMapped: z.boolean().optional(), // W2 API 一定會回傳；沒有 = false
 });
 export type ImportResult = z.infer<typeof ImportResult>;
 

@@ -18,6 +18,11 @@ export const MyTask = z.object({
   title: z.string(), deadline: ymd, progress: z.number(),
   reportEveryDays: z.number().int().nullable(), reportTime: hm,
   createdAt: z.string(), part: z.string().nullable(),
+  // D (spec-changes #37), always set by GET /api/tasks/mine: next routine report time;
+  // null = no frequency or completed.
+  // reportOverdue = the latest period passed and nobody reported it yet.
+  nextReportAt: z.string().nullable().optional(),
+  reportOverdue: z.boolean().optional(),
 });
 export const MyTasksResult = z.object({ tasks: z.array(MyTask) });
 export type MyTask = z.infer<typeof MyTask>;

@@ -1,10 +1,18 @@
 // POST /api/imports/[iid]/extract — 呼叫 LLM 產生分工草稿
-// owner：D（W1）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」
+// owner：D（W1、W2）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」、spec-changes #29 #31
 import { draftResponse, projectContext, routeId } from "@/app/api/drafts/_shared";
-import { loadImport, projectMembers, type Db } from "@/app/api/imports/_shared";
+import { failWeek2Draft, week2Context, week2DraftResponse } from "@/app/api/drafts/_week2";
+import {
+  assertMilestoneLock,
+  loadImport,
+  projectMembers,
+  type Db,
+  type ImportRow,
+} from "@/app/api/imports/_shared";
 import { extractDivision, type ExtractDivisionResult } from "@/lib/agent/extract-division";
-import { ApiError, handle, json, type Ctx } from "@/lib/api/http";
+import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import type { TranscriptMessage } from "@/lib/schemas/transcript";
+import { ExtractWeek2Input } from "@/lib/schemas/week2-imports";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/lib/supabase/types";
 
@@ -28,18 +36,39 @@ const ERROR_PREVIEW = 500;
  *    版本號撞到（同時有人建草稿）→ 重試，最多 3 次
  * 5. status = 'done'；回傳 DraftWithWarnings（validateDivision 的警告，201）
  *
+ * W2（import 有 milestone_id，spec-changes #29 #31）：
+ * - body = ExtractWeek2Input（lockToken）；呼叫 LLM 前先確認持有編輯鎖，免得白花 API 費用
+ * - AI 的截止日上限用 Milestone 的結束日
+ * - 第 4 步改成 merge_week2_extract：把任務「加在」這個 Milestone 目前的草稿後面
+ *   （沒有開著的草稿就先複製生效中的任務），同一個 transaction 再檢查一次編輯鎖
+ * - 回傳 Week2DraftWithWarnings（201）
+ *
  * 已知限制：函式在 LLM 執行中被平台強制中止（超過 maxDuration）時，status 會停在 extracting，
  * 這份 import 就不能再 extract，要重新上傳。
  */
-export const POST = handle(async (_req: Request, ctx: Ctx<"iid">) => {
+export const POST = handle(async (req: Request, ctx: Ctx<"iid">) => {
   const iid = routeId((await ctx.params).iid);
   const db = createAdminClient();
   const { row, member } = await loadImport(db, iid);
+
+  let lockToken: string | null = null;
+  if (row.milestone_id !== null) {
+    lockToken = (await parseBody(req, ExtractWeek2Input)).lockToken;
+  }
 
   if (row.meeting_date === null) {
     throw new ApiError(409, "MEETING_DATE_MISSING", "請先在發言者對應頁補上討論日期");
   }
   assertExtractable(row.status);
+
+  if (row.milestone_id !== null && lockToken !== null) {
+    await assertMilestoneLock(db, {
+      projectId: row.project_id,
+      milestoneId: row.milestone_id,
+      memberId: member.id,
+      lockToken,
+    });
+  }
 
   const claimed = await db
     .from("transcript_imports")
@@ -58,6 +87,19 @@ export const POST = handle(async (_req: Request, ctx: Ctx<"iid">) => {
   };
 
   try {
+    if (row.milestone_id !== null && lockToken !== null) {
+      const response = await extractIntoMilestone(db, {
+        row,
+        milestoneId: row.milestone_id,
+        meetingDate: row.meeting_date,
+        memberId: member.id,
+        lockToken,
+        onLlmFailure: (err) => setStatus("failed", errorText(err)),
+      });
+      await setStatus("done");
+      return json(response, 201);
+    }
+
     const [messages, members, context] = await Promise.all([
       loadMessages(db, iid),
       projectMembers(db, row.project_id),
@@ -94,6 +136,61 @@ export const POST = handle(async (_req: Request, ctx: Ctx<"iid">) => {
     throw err;
   }
 });
+
+/** W2：抽取後併入 Milestone 草稿（見檔頭說明） */
+async function extractIntoMilestone(
+  db: Db,
+  {
+    row,
+    milestoneId,
+    meetingDate,
+    memberId,
+    lockToken,
+    onLlmFailure,
+  }: {
+    row: ImportRow;
+    milestoneId: string;
+    meetingDate: string;
+    memberId: string;
+    lockToken: string;
+    onLlmFailure: (err: unknown) => Promise<void>;
+  },
+) {
+  const [messages, members, context] = await Promise.all([
+    loadMessages(db, row.id),
+    projectMembers(db, row.project_id),
+    week2Context(db, row.project_id, milestoneId),
+  ]);
+
+  let result: ExtractDivisionResult;
+  try {
+    result = await extractDivision({
+      messages,
+      members: members.map((m) => ({ id: m.id, name: m.display_name })),
+      finalDeadline: context.milestone.end_date,
+      meetingDate,
+    });
+  } catch (err) {
+    console.error("extractDivision 失敗", err);
+    await onLlmFailure(err);
+    throw new ApiError(502, "LLM_FAILED", "AI 產生分工草稿失敗，請稍後再試或改用手動輸入");
+  }
+
+  const { data, error } = await db.rpc("merge_week2_extract", {
+    p_import_id: row.id,
+    p_member_id: memberId,
+    p_lock_token: lockToken,
+    p_tasks: result.tasks as unknown as Json,
+    p_open_questions: result.openQuestions,
+  });
+  if (error) {
+    if (error.message === "IMPORT_NOT_FOUND") {
+      throw new ApiError(404, "IMPORT_NOT_FOUND", "找不到這份逐字稿");
+    }
+    failWeek2Draft(error);
+  }
+  return week2DraftResponse(data as DraftRow, context);
+}
 
 function assertExtractable(status: string) {
   switch (status) {

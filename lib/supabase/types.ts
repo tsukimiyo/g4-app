@@ -341,6 +341,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "body": string | null,"created_at": string,"dedupe_key": string | null,"id": string,"kind": string,"link": string | null,"member_id": string,"project_id": string,"read_at": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"member_id": string,"project_id": string,"read_at"?: string | null,"title": string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"dedupe_key"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"member_id"?: string,"project_id"?: string,"read_at"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_member_fkey"
+      columns: ["member_id","project_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "notifications_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_color": string,"created_at": string,"display_name": string,"updated_at": string,"user_id": string
@@ -461,14 +487,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"milestone_id": string | null,"progress": number,"project_id": string,"report_every_days": number | null,"report_time": string,"title": string
+                    "created_at": string,"deadline": string,"draft_id": string,"evidence": (number)[],"id": string,"milestone_id": string | null,"progress": number,"project_id": string,"report_anchor_at": string | null,"report_every_days": number | null,"report_time": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id": string,"report_every_days"?: number | null,"report_time"?: string,"title": string
+                    "created_at"?: string,"deadline": string,"draft_id": string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id": string,"report_anchor_at"?: string | null,"report_every_days"?: number | null,"report_time"?: string,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id"?: string,"report_every_days"?: number | null,"report_time"?: string,"title"?: string
+                    "created_at"?: string,"deadline"?: string,"draft_id"?: string,"evidence"?: (number)[],"id"?: string,"milestone_id"?: string | null,"progress"?: number,"project_id"?: string,"report_anchor_at"?: string | null,"report_every_days"?: number | null,"report_time"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -618,6 +644,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"merge_week2_extract":
+{ Args: { "p_import_id": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
+                           },
 "open_week2_draft":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
                            },
@@ -633,6 +662,9 @@ isOneToOne: false
 "submit_week2_checkin":
 { Args: { "p_kind": string,"p_member_id": string,"p_note"?: string,"p_progress": number,"p_request_id"?: string,"p_task_id": string }; Returns: Json
                            },
+"submit_week2_recheck":
+{ Args: { "p_member_id": string,"p_note"?: string,"p_parent_id": string,"p_progress": number,"p_request_id"?: string }; Returns: Json
+                           },
 "update_division_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
                            },
@@ -641,6 +673,12 @@ isOneToOne: false
                            },
 "week2_milestone_lease":
 { Args: { "p_action": string,"p_idle_ms"?: number,"p_lock_token"?: string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
+"week2_review_candidates":
+{ Args: { "p_project_id": string,"p_since": string }; Returns: Json
+                           },
+"week2_routine_period":
+{ Args: { "p_at": string,"p_task_id": string }; Returns: string
                            }
           }
           Enums: {

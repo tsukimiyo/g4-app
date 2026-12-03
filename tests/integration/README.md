@@ -10,3 +10,14 @@ node --env-file=.env.local tests/integration/test-confirm-frequency.mjs
 ```
 
 The suites use the existing SDK and create independent temporary accounts and projects. They clean up only their own fixtures by default; use `--keep` on an individual suite to inspect its data. A cleanup error gives a nonzero exit code. No Google OAuth, Claude API, or new dependency is needed. Do not commit local keys, temporary snippets, or generated local data. Vitest/`pnpm check` does not run these tests; invoke them explicitly. These tests cover HTTP, authentication, RLS, RPC permissions, transactions, concurrent joins and confirmations, and C-09 regressions. They do not cover client-side stale-screen edits/votes or D/E end-to-end extraction.
+
+## D Week 2 suites
+
+Same setup. `test-week2-imports-notifications.mjs` hits the demo LLM cache only when the dev server runs with `LLM_USE_CACHE=1` (otherwise the extract-success part is skipped). `test-week2-reports-reviews.mjs` also calls `/api/cron/tick`, so the dev server and the suite must load the same `CRON_SECRET` (use one local env file for both).
+
+```powershell
+node --env-file=.env.local tests/integration/test-week2-imports-notifications.mjs
+node --env-file=.env.local tests/integration/test-week2-reports-reviews.mjs
+```
+
+They cover milestone transcript import (edit lock, `autoMapped`, extract merged into the open draft), division notifications with RLS, routine report periods, anonymous review dispatch, questions, re-report, test-mode reminders, `nextReportAt` and the cron secret.
