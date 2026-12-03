@@ -1,0 +1,22 @@
+// owner: A | Report form helpers; scheduling and review assignment belong to D.
+import { CheckinProgress } from "@/lib/schemas/week2-checkins";
+import type { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
+import type { DashboardTask } from "@/components/dashboard/dashboard-model";
+
+export const REPORT_STEPS = [0, 10, 25, 50, 75, 90, 100] as const;
+export function reportStepIndex(progress: number) {
+  const parsed = CheckinProgress.safeParse(progress);
+  if (!parsed.success) throw new Error("任務進度不正確。");
+  return REPORT_STEPS.indexOf(parsed.data);
+}
+export function reportKind(task: DashboardTask, requested: string): SubmitCheckinInput["kind"] {
+  return requested === "routine" && task.reportEveryDays !== null ? "routine" : "free";
+}
+export function personalHref(pid: string, memberId = "") {
+  return `/p/${encodeURIComponent(pid)}/personal${pid === "demo" && memberId ? `?member=${encodeURIComponent(memberId)}` : ""}`;
+}
+export function reportHref(pid: string, taskId: string, memberId = "", kind = "free") {
+  const query = new URLSearchParams({ task: taskId, kind });
+  if (pid === "demo" && memberId) query.set("member", memberId);
+  return `/p/${encodeURIComponent(pid)}/report?${query}`;
+}

@@ -228,3 +228,23 @@ export function getSavedMockWeek2Tasks(mid: string) {
     assigneeIds: task.assignees.map((assignee) => assignee.memberId),
   }));
 }
+
+// owner: A | Update the same active Mock progress consumed by Milestone and Dashboard.
+export function saveMockWeek2Checkin(
+  mid: string,
+  taskId: string,
+  memberId: string,
+  progress: number,
+  rereport = false,
+) {
+  const snapshot = loadMockWeek2Active(mid);
+  const task = snapshot.draft.tasks.find((item) => item.taskId === taskId);
+  if (!task || !task.assignees.some((assignee) => assignee.memberId === memberId)) {
+    throw new Error("只有生效任務的負責人可以回報。");
+  }
+  if (snapshot.progress[taskId] === 100 && !rereport) throw new Error("任務已完工。");
+  writeSnapshot("active", mid, {
+    ...snapshot,
+    progress: { ...snapshot.progress, [taskId]: CheckinProgress.parse(progress) },
+  });
+}

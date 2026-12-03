@@ -1,0 +1,191 @@
+"use client";
+// owner: A | Week 2 progress report, based on the accepted Prototype.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  Avatar,
+  Banner,
+  Button,
+  Card,
+  Field,
+  ProgressChip,
+  PROGRESS_LEVELS,
+  Textarea,
+  progressLevel,
+} from "@/components/ui";
+import { loadReport, submitReport, type ReportData } from "./report-data";
+import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
+
+export function ProgressReport({
+  pid,
+  taskId,
+  memberId,
+  kind,
+  reviewId = "",
+}: {
+  pid: string;
+  taskId: string;
+  memberId: string;
+  kind: string;
+  reviewId?: string;
+}) {
+  const router = useRouter();
+  const [data, setData] = useState<ReportData | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const attempt = useRef<{ payload: string; id: string } | null>(null);
+  const back = personalHref(pid, memberId);
+  useEffect(() => {
+    let cancelled = false;
+    void loadReport(pid, taskId, memberId, kind, reviewId)
+      .then((result) => {
+        if (!cancelled) {
+          reportStepIndex(result.task.progress);
+          setProgress(result.task.progress);
+          setData(result);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "讀取失敗。");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pid, taskId, memberId, kind, reviewId]);
+  async function submit() {
+    if (!data || busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    const payload = JSON.stringify([progress, note.trim(), data.kind]);
+    if (attempt.current?.payload !== payload)
+      attempt.current = { payload, id: crypto.randomUUID() };
+    try {
+      await submitReport(pid, data, progress, note, attempt.current.id);
+      router.replace(back);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "回報失敗，請重試。");
+      busy.current = false;
+      setSaving(false);
+    }
+  }
+  return (
+    <main className="mx-auto min-h-dvh w-full max-w-[480px] bg-surface text-ink">
+      <header className="flex items-center gap-3 border-b border-line px-5 py-4">
+        <Link href={back} aria-label="返回個人頁面" className="text-2xl leading-none">
+          ‹
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold">
+            {data?.previous ? "重新回報" : data?.kind === "routine" ? "回報本週進度" : "回報進度"}
+          </h1>
+          {data && (
+            <p className="break-words text-sm text-ink-muted">
+              {data.task.title} ｜ 截止 {Number(data.task.deadline.slice(5, 7))}/
+              {Number(data.task.deadline.slice(8, 10))}
+            </p>
+          )}
+        </div>
+        {data && <Avatar member={data.member} size="lg" labelled />}
+      </header>
+      <div className="space-y-3 px-5 py-4">
+        {error && (
+          <Banner tone="danger" title="無法完成回報">
+            {error}
+          </Banner>
+        )}
+        {!data ? (
+          !error && (
+            <p role="status" className="text-sm text-ink-muted">
+              讀取中…
+            </p>
+          )
+        ) : (
+          <>
+            {data.previous && (
+              <div className="flex items-start gap-2">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand font-bold text-brand-ink">
+                  A
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-bold">Agent</p>
+                  <Card className="space-y-2">
+                    <p className="break-words text-sm">{data.previous.question}</p>
+                    <p className="text-xs text-ink-muted">請針對疑問重新回報（Mock）。</p>
+                  </Card>
+                </div>
+              </div>
+            )}
+            <Card className="space-y-3 p-4">
+              <p className="text-sm text-ink-muted">目前進度（自己選）</p>
+              <ProgressChip value={progress} size="lg" />
+              <input
+                aria-label="目前進度"
+                aria-valuetext={progressLevel(progress).label}
+                type="range"
+                min={0}
+                max={6}
+                step={1}
+                value={reportStepIndex(progress)}
+                disabled={saving}
+                onChange={(event) => setProgress(REPORT_STEPS[Number(event.target.value)]!)}
+                style={{
+                  color: `var(--color-progress-${progress})`,
+                  background: `linear-gradient(to right, currentColor ${(reportStepIndex(progress) / 6) * 100}%, var(--color-brand) ${(reportStepIndex(progress) / 6) * 100}%)`,
+                }}
+                className="h-2 w-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand disabled:cursor-not-allowed [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current"
+              />
+              <div className="flex justify-between" aria-label="七階段進度">
+                {PROGRESS_LEVELS.map((level) => (
+                  <button
+                    key={level.value}
+                    type="button"
+                    disabled={saving}
+                    aria-label={level.label}
+                    aria-pressed={progress === level.value}
+                    onClick={() => setProgress(level.value)}
+                    className="grid size-7 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    <span
+                      className={`size-3 rounded-full ${level.className} ${progress === level.value ? "ring-2 ring-brand ring-offset-2" : ""}`}
+                    />
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-between text-xs text-ink-muted">
+                <span>未開工</span>
+                <span>完工</span>
+              </div>
+            </Card>
+            <Field label="一句近況（選填）" htmlFor="report-note">
+              <Textarea
+                id="report-note"
+                rows={2}
+                maxLength={500}
+                value={note}
+                disabled={saving}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="目前完成了什麼？"
+              />
+            </Field>
+            <p className="text-xs text-ink-muted">進度會公開給全組看。</p>
+            <Button block loading={saving} onClick={() => void submit()} className="min-h-11">
+              送出回報
+            </Button>
+            <button
+              type="button"
+              disabled
+              className="min-h-11 w-full cursor-default rounded-lg bg-violet-700/70 px-3 py-2 text-sm font-bold text-white"
+            >
+              我需要幫忙（即將開放）
+            </button>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

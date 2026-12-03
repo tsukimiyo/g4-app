@@ -2,6 +2,7 @@
 
 // owner: A | Week 2 Milestone list, creation and detail.
 import Link from "next/link";
+import { reviewHref } from "@/components/review/mock-review";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Avatar, Banner, Button, Card, Field, Input, ProgressChip, Tag } from "@/components/ui";
@@ -163,7 +164,14 @@ function MilestoneDetail({
       <div className="flex-1 px-5 py-2">
         {tasks.length === 0 && <p className="py-5 text-sm text-ink-muted">尚未新增任務</p>}
         {tasks.map((task) => (
-          <article key={task.id} className="space-y-2 border-b border-line py-3">
+          <article key={task.id} className="relative space-y-2 border-b border-line py-3">
+            {isMilestoneDemo(pid) && (
+              <Link
+                href={reviewHref(pid, "", "view", task.id)}
+                aria-label={`查看 ${task.title} 的回報`}
+                className="absolute inset-0 z-10 rounded-md focus-visible:outline-2 focus-visible:outline-brand"
+              />
+            )}
             <div className="flex items-start justify-between gap-2">
               <h2 className="min-w-0 break-words text-sm font-bold">{task.title}</h2>
               <ProgressChip value={task.progress} />
