@@ -20,6 +20,7 @@ import {
 import { loadManualProject, type ManualProject } from "./manual-draft";
 
 import type { ConfirmationData } from "./confirm-draft";
+import { loadMockWeek2Active, readMockMilestoneContext } from "./week2-mock-division";
 
 // ======================================================
 // 型別
@@ -97,6 +98,7 @@ export function canEditFrequency(task: FrequencyTask, memberId: string): boolean
 export async function loadFrequencyData(
   pid: string,
   requestedDraftId?: string,
+  milestoneId?: string,
 ): Promise<FrequencyData> {
   if (!id.safeParse(pid).success) {
     throw new Error("專題 ID 不正確。");
@@ -105,6 +107,8 @@ export async function loadFrequencyData(
   if (requestedDraftId && !id.safeParse(requestedDraftId).success) {
     throw new Error("草稿 ID 不正確。");
   }
+
+  if (milestoneId && !id.safeParse(milestoneId).success) throw new Error("Milestone ID 不正確。");
 
   const db = createClient();
 
@@ -122,16 +126,17 @@ export async function loadFrequencyData(
       .eq("user_id", authData.user.id)
       .maybeSingle(),
 
-    db
-      .from("division_drafts")
-      .select("id,version")
-      .eq("project_id", pid)
-      .eq("status", "active")
-      .order("version", {
-        ascending: false,
-      })
-      .limit(1)
-      .maybeSingle(),
+    (() => {
+      const query = db
+        .from("division_drafts")
+        .select("id,version")
+        .eq("project_id", pid)
+        .eq("status", "active");
+      return (milestoneId ? query.eq("milestone_id", milestoneId) : query.is("milestone_id", null))
+        .order("version", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    })(),
   ]);
 
   if (memberResult.error) {
@@ -149,7 +154,9 @@ export async function loadFrequencyData(
   const activeDraft = activeResult.data;
 
   if (!activeDraft) {
-    throw new Error("目前沒有已生效的分工，請先完成全組確認。");
+    throw new Error(
+      milestoneId ? "此 Milestone 尚無已生效的任務。" : "目前沒有已生效的分工，請先完成全組確認。",
+    );
   }
 
   if (requestedDraftId && requestedDraftId !== activeDraft.id) {
@@ -445,4 +452,31 @@ export async function saveTaskFrequency(
   }
 
   return result.data;
+}
+
+// Week 2 mock data stays isolated by milestone.
+export async function loadMockMilestoneFrequencyData(
+  mid: string,
+  requestedDraftId?: string,
+): Promise<FrequencyData> {
+  const { project } = readMockMilestoneContext(mid);
+  const { draft } = loadMockWeek2Active(mid);
+  if (requestedDraftId && requestedDraftId !== draft.id)
+    throw new Error("這份分工不是目前生效的版本。");
+  return {
+    project,
+    draftId: draft.id,
+    version: draft.version,
+    currentMemberId: project.members[0]!.id,
+    isDemo: true,
+    tasks: draft.tasks.map((task) => ({
+      key: task.key,
+      taskId: task.taskId,
+      title: task.title,
+      deadline: ymd.parse(task.deadline),
+      assignees: task.assignees,
+      reportEveryDays: task.reportEveryDays,
+      reportTime: task.reportTime,
+    })),
+  };
 }

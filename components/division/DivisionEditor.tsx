@@ -4,12 +4,14 @@
 // 只接收資料與 callback，不直接 fetch API。
 // 後續求助、協調、助教介入及確認頁面皆可重用。
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { nanoid } from "nanoid";
 
-import type { Assignee, DivisionWarning, DraftTask } from "@/lib/schemas/division";
+import type { Assignee, DraftTask } from "@/lib/schemas/division";
+import type { Week2DraftWarning } from "@/lib/schemas/week2-division";
 
 import { AssigneePicker } from "./AssigneePicker";
+import { isMilestoneTaskReadOnly } from "./milestone-task-permissions";
 
 export type DivisionEditorProps = {
   tasks: DraftTask[];
@@ -18,7 +20,11 @@ export type DivisionEditorProps = {
     displayName: string;
     color: string;
   }[];
-  warnings: DivisionWarning[];
+  warnings: Week2DraftWarning[];
+  milestoneScoped?: boolean;
+  canDeleteMilestoneTask?: (task: DraftTask) => boolean;
+  getMilestoneTaskProgress?: (task: DraftTask) => number | undefined;
+  onPendingChange?: (pending: boolean) => void;
   messagesByIdx?: Map<
     number,
     {
@@ -33,9 +39,10 @@ export type DivisionEditorProps = {
 
 // 將警告代碼轉換成使用者看得懂的文字。
 function warningText(
-  warning: DivisionWarning,
+  warning: Week2DraftWarning,
   tasks: DivisionEditorProps["tasks"],
   members: DivisionEditorProps["members"],
+  milestoneScoped = false,
 ): string {
   const member = members.find((item) => item.id === warning.memberId);
 
@@ -58,7 +65,10 @@ function warningText(
       return `「${taskName}」的截止日已過`;
 
     case "DEADLINE_AFTER_FINAL":
-      return `「${taskName}」超過專題最終截止日`;
+      return `「${taskName}」超過${milestoneScoped ? "Milestone" : "專題"}截止日`;
+
+    case "DEADLINE_BEFORE_MILESTONE":
+      return `「${taskName}」早於 Milestone 開始日`;
 
     case "DUPLICATE_TITLE":
       return `「${taskName}」的任務名稱重複`;
@@ -88,6 +98,10 @@ export function DivisionEditor({
   messagesByIdx,
   onChange,
   readOnly = false,
+  milestoneScoped = false,
+  canDeleteMilestoneTask,
+  getMilestoneTaskProgress,
+  onPendingChange,
 }: DivisionEditorProps) {
   const editorId = useId();
   const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
@@ -114,17 +128,37 @@ export function DivisionEditor({
   }));
 
   const editingTask = tasks.find((task) => task.key === editingKey);
+  const [titleEditingKey, setTitleEditingKey] = useState<string | null>(null);
+  const [titleDraft, setTitleDraft] = useState("");
+  const pendingInteraction = Boolean(
+    (!milestoneScoped && editingTask) || newTask || titleEditingKey,
+  );
+  useEffect(() => {
+    onPendingChange?.(pendingInteraction);
+  }, [onPendingChange, pendingInteraction]);
+
+  function taskIsReadOnly(task: DraftTask) {
+    return (
+      readOnly || (milestoneScoped && isMilestoneTaskReadOnly(getMilestoneTaskProgress?.(task)))
+    );
+  }
 
   // 更新指定任務，並保留其他欄位。
   function updateTask(taskKey: string, changes: Partial<DraftTask>) {
-    if (readOnly) return;
+    const task = tasks.find((item) => item.key === taskKey);
+    if (!task || taskIsReadOnly(task)) return;
 
     onChange(tasks.map((task) => (task.key === taskKey ? { ...task, ...changes } : task)));
   }
 
   // 開啟負責人選擇介面。
   function openAssigneePicker(task: DraftTask) {
-    if (readOnly) return;
+    if (taskIsReadOnly(task)) return;
+
+    if (milestoneScoped) {
+      setEditingKey((previous) => (previous === task.key ? null : task.key));
+      return;
+    }
 
     setPendingAssignees(
       task.assignees.map((assignee) => ({
@@ -173,16 +207,16 @@ export function DivisionEditor({
     setNewTask(null);
   }
 
-  // 只允許刪除本次編輯期間新增的任務。
+  function mayDelete(task: DraftTask) {
+    return (
+      !readOnly &&
+      (milestoneScoped ? canDeleteMilestoneTask?.(task) === true : addedTaskKeys.includes(task.key))
+    );
+  }
+
   function deleteTask(taskKey: string) {
-    if (readOnly) return;
-
-    // 初始任務不允許刪除。
-    if (!addedTaskKeys.includes(taskKey)) return;
-
     const task = tasks.find((item) => item.key === taskKey);
-
-    if (!task) return;
+    if (!task || !mayDelete(task)) return;
 
     const confirmed = window.confirm(`確定要刪除「${task.title}」嗎？`);
 
@@ -198,7 +232,7 @@ export function DivisionEditor({
   }
 
   // 指派負責人的獨立子介面。
-  if (!readOnly && editingTask) {
+  if (!milestoneScoped && !readOnly && editingTask) {
     return (
       <section className="space-y-4">
         <div className="space-y-1">
@@ -264,7 +298,7 @@ export function DivisionEditor({
               >
                 <span aria-hidden="true">•</span>
 
-                <span>{warningText(warning, tasks, members)}</span>
+                <span>{warningText(warning, tasks, members, milestoneScoped)}</span>
               </li>
             ))}
           </ul>
@@ -284,10 +318,13 @@ export function DivisionEditor({
                 warning.taskKey === task.key &&
                 (warning.code === "DEADLINE_MISSING" ||
                   warning.code === "DEADLINE_PAST" ||
-                  warning.code === "DEADLINE_AFTER_FINAL"),
+                  warning.code === "DEADLINE_AFTER_FINAL" ||
+                  warning.code === "DEADLINE_BEFORE_MILESTONE"),
             );
 
-            const canDelete = !readOnly && addedTaskKeys.includes(task.key);
+            const canDelete = mayDelete(task);
+            const progress = getMilestoneTaskProgress?.(task);
+            const rowReadOnly = taskIsReadOnly(task);
 
             const deadlineId = `${editorId}-deadline-${task.key}`;
             const detailId = `${editorId}-detail-${task.key}`;
@@ -295,7 +332,8 @@ export function DivisionEditor({
               task.assignees.length > 1 ||
               task.deadlineText ||
               task.evidence.length > 0 ||
-              canDelete,
+              canDelete ||
+              milestoneScoped,
             );
             const expanded = Boolean(expandedTasks[task.key]);
 
@@ -308,13 +346,43 @@ export function DivisionEditor({
                 <div className="contents">
                   {/* 左側：任務名稱 */}
                   <div className="min-w-0">
-                    <h3 className="break-words text-sm font-semibold text-ink">{task.title}</h3>
+                    <div className="flex items-center gap-1">
+                      <h3 className="min-w-0 break-words text-sm font-semibold text-ink">
+                        {task.title}
+                      </h3>
+                      {milestoneScoped && !rowReadOnly && (
+                        <button
+                          type="button"
+                          aria-label={`修改 ${task.title} 名稱`}
+                          disabled={titleEditingKey !== null}
+                          onClick={() => {
+                            setTitleDraft(task.title);
+                            setTitleEditingKey(task.key);
+                          }}
+                          className="shrink-0 rounded p-1 text-ink-muted focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-40"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            width="16"
+                            height="16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 15z" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* 右側：負責人，每兩人換行 */}
                   <button
                     type="button"
-                    disabled={readOnly}
+                    disabled={rowReadOnly}
                     aria-label={`修改 ${task.title} 的負責人`}
                     onClick={() => openAssigneePicker(task)}
                     className={[
@@ -323,12 +391,12 @@ export function DivisionEditor({
                       "gap-x-1 gap-y-1.5 rounded-lg",
                       "focus-visible:outline-2",
                       "focus-visible:outline-brand",
-                      readOnly ? "cursor-default" : "cursor-pointer",
+                      rowReadOnly ? "cursor-default" : "cursor-pointer",
                     ].join(" ")}
                   >
                     {task.assignees.length === 0 ? (
                       <span className="col-span-2 justify-self-end rounded-full border border-warn bg-warn-soft px-2 py-1 text-xs font-medium text-ink">
-                        {readOnly ? "未指派" : "未指派 ＋"}
+                        {rowReadOnly ? "未指派" : "未指派 ＋"}
                       </span>
                     ) : (
                       task.assignees.map((assignee, index) => {
@@ -372,7 +440,7 @@ export function DivisionEditor({
 
                 {/* 截止日 */}
                 <div className="col-start-1 flex flex-wrap items-center gap-2">
-                  {readOnly ? (
+                  {rowReadOnly ? (
                     <>
                       <span className="text-xs text-ink-muted">截止</span>
 
@@ -412,7 +480,13 @@ export function DivisionEditor({
                     </>
                   )}
 
-                  {!task.deadline && !readOnly && (
+                  {milestoneScoped && progress === 100 && (
+                    <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted">
+                      完工
+                    </span>
+                  )}
+
+                  {!task.deadline && !rowReadOnly && (
                     <span className="text-xs text-warn">尚未設定</span>
                   )}
                 </div>
@@ -422,14 +496,92 @@ export function DivisionEditor({
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={detailId}
-                    onClick={() =>
-                      setExpandedTasks((previous) => ({ ...previous, [task.key]: !expanded }))
-                    }
+                    onClick={() => {
+                      if (expanded && titleEditingKey === task.key) setTitleEditingKey(null);
+                      setExpandedTasks((previous) => ({ ...previous, [task.key]: !expanded }));
+                    }}
                     className="col-start-2 justify-self-end rounded px-2 py-1 text-xs font-medium text-ink-muted focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>{" "}
                     {expanded ? "收合" : "展開"}
                   </button>
+                )}
+                {milestoneScoped && !rowReadOnly && titleEditingKey === task.key && (
+                  <div className="col-span-2">
+                    <div className="space-y-2">
+                      <label className="block space-y-1">
+                        任務名稱
+                        <input
+                          value={titleDraft}
+                          maxLength={40}
+                          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink"
+                          onChange={(event) => setTitleDraft(event.target.value)}
+                        />
+                      </label>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setTitleEditingKey(null)}
+                          className="rounded-lg border border-line px-3 py-2"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            !titleDraft.trim() ||
+                            titleDraft.trim().length > 40 ||
+                            tasks.some(
+                              (item) =>
+                                item.key !== task.key && item.title.trim() === titleDraft.trim(),
+                            )
+                          }
+                          onClick={() => {
+                            updateTask(task.key, { title: titleDraft.trim() });
+                            setTitleEditingKey(null);
+                          }}
+                          className="rounded-lg bg-brand px-3 py-2 text-brand-ink disabled:opacity-40"
+                        >
+                          儲存名稱
+                        </button>
+                      </div>
+                      {tasks.some(
+                        (item) => item.key !== task.key && item.title.trim() === titleDraft.trim(),
+                      ) && (
+                        <p role="alert" className="text-danger">
+                          任務名稱不可重複
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {milestoneScoped && !rowReadOnly && editingKey === task.key && (
+                  <div
+                    role="group"
+                    aria-label={`${task.title} 的負責人`}
+                    className="col-span-2 grid grid-cols-5 gap-1.5"
+                  >
+                    {memberCoverage.map((member) => {
+                      const selected = task.assignees.some((a) => a.memberId === member.id);
+                      return (
+                        <button
+                          key={member.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() =>
+                            updateTask(task.key, {
+                              assignees: selected
+                                ? task.assignees.filter((a) => a.memberId !== member.id)
+                                : [...task.assignees, { memberId: member.id, part: null }],
+                            })
+                          }
+                          className={`min-w-0 break-words rounded-lg border px-1 py-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brand ${selected ? "border-ink bg-ink text-white" : !member.hasTask ? "border-warn bg-warn-soft text-ink" : "border-line bg-surface text-ink"}`}
+                        >
+                          {member.displayName}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
                 {hasDetails && (
                   <div
@@ -451,7 +603,26 @@ export function DivisionEditor({
                               >
                                 {/* 左側：各自負責的部分 */}
                                 <span className="min-w-0 flex-1 break-words text-ink-muted">
-                                  {assignee.part?.trim() || "共同負責"}
+                                  {milestoneScoped && !rowReadOnly ? (
+                                    <input
+                                      aria-label={`${member?.displayName ?? "組員"} 負責細項`}
+                                      maxLength={40}
+                                      value={assignee.part ?? ""}
+                                      placeholder="共同負責"
+                                      onChange={(event) =>
+                                        updateTask(task.key, {
+                                          assignees: task.assignees.map((a) =>
+                                            a.memberId === assignee.memberId
+                                              ? { ...a, part: event.target.value || null }
+                                              : a,
+                                          ),
+                                        })
+                                      }
+                                      className="w-full rounded border border-line bg-surface px-2 py-1 text-xs"
+                                    />
+                                  ) : (
+                                    assignee.part?.trim() || "共同負責"
+                                  )}
                                 </span>
 
                                 {/* 右側：組員姓名 */}
@@ -510,13 +681,19 @@ export function DivisionEditor({
                         </details>
                       )}
 
-                      {/* 只有使用者新增的任務可以刪除 */}
+                      {milestoneScoped && !canDelete && (
+                        <p className="text-xs text-ink-muted">
+                          {progress === undefined ? "進度未知" : `進度：${progress}%`}
+                        </p>
+                      )}
+                      {/* Milestone 依進度判斷；舊流程維持原限制。 */}
                       {canDelete && (
                         <div className="flex items-center justify-between gap-2 border-t border-dashed border-line pt-2">
                           <span className="text-xs text-ink-muted"></span>
 
                           <button
                             type="button"
+                            disabled={titleEditingKey !== null}
                             onClick={() => deleteTask(task.key)}
                             aria-label={`刪除 ${task.title}`}
                             className={[
@@ -625,7 +802,7 @@ export function DivisionEditor({
           </div>
 
           <p className="text-xs leading-relaxed text-ink-muted">
-            可以先新增尚未指派負責人或尚未設定截止日的任務， 但必須完成所有必要資料才能送出確認。
+            可以先新增尚未指派負責人或尚未設定截止日的任務，但必須完成必要資料才能送出。
           </p>
 
           {/* 新增任務操作按鈕 */}

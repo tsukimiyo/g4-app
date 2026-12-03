@@ -1,0 +1,109 @@
+{
+  "milestones": [
+    {
+      "id": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "projectId": "3cdb9088-9609-42ce-9cf4-79ec0f165d50",
+      "name": "Revised Prototype",
+      "startDate": "2026-11-16",
+      "endDate": "2026-12-04",
+      "createdBy": "b66cbb79-635a-49b4-b4cf-c5fb413f0909",
+      "createdAt": "2026-10-27T00:00:00Z",
+      "updatedAt": "2026-10-27T00:00:00Z"
+    },
+    {
+      "id": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "projectId": "3cdb9088-9609-42ce-9cf4-79ec0f165d50",
+      "name": "Lo-fi Prototype",
+      "startDate": "2026-10-27",
+      "endDate": "2026-11-03",
+      "createdBy": "b66cbb79-635a-49b4-b4cf-c5fb413f0909",
+      "createdAt": "2026-10-27T00:00:00Z",
+      "updatedAt": "2026-10-27T00:00:00Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "5ce57f39-bc4b-480f-9ff6-91e94e129cd2",
+      "milestoneId": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "title": "整理教授 feedback",
+      "deadline": "2026-11-20",
+      "progress": 100,
+      "assigneeIds": ["b66cbb79-635a-49b4-b4cf-c5fb413f0909"]
+    },
+    {
+      "id": "8d8bc118-5f40-4463-9c94-ba5f75b73ef6",
+      "milestoneId": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "title": "更新流程圖",
+      "deadline": "2026-11-24",
+      "progress": 100,
+      "assigneeIds": ["b2020328-3f36-4b0c-9923-6956cd08c403"]
+    },
+    {
+      "id": "3075a984-7aff-4750-b34d-d2b0aac60087",
+      "milestoneId": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "title": "製作 prototype 畫面",
+      "deadline": "2026-12-01",
+      "progress": 100,
+      "assigneeIds": [
+        "ebad9ce6-b1a4-411e-984b-10d34800cd4b",
+        "b66cbb79-635a-49b4-b4cf-c5fb413f0909"
+      ]
+    },
+    {
+      "id": "4b0f38b5-5834-488c-9a9b-1c38865371a8",
+      "milestoneId": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "title": "錄 demo 影片",
+      "deadline": "2026-12-04",
+      "progress": 25,
+      "assigneeIds": ["5667038f-9679-4a77-a1e6-c1021623c879"]
+    },
+    {
+      "id": "3fd019d9-183b-4194-a4b0-117d527073e5",
+      "milestoneId": "bddfe7a1-59cb-4c44-ae9c-237ec282bdd9",
+      "title": "撰寫說明文字",
+      "deadline": "2026-12-04",
+      "progress": 90,
+      "assigneeIds": ["0704a9ee-bd14-4878-90d9-2b55503fe97f"]
+    },
+    {
+      "id": "002b2188-6689-4bf9-81c5-f7266cc4b5fe",
+      "milestoneId": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "title": "需求整理",
+      "deadline": "2026-11-03",
+      "progress": 100,
+      "assigneeIds": ["b66cbb79-635a-49b4-b4cf-c5fb413f0909"]
+    },
+    {
+      "id": "12a680d9-7958-4cd2-aada-8f1064fa7ddb",
+      "milestoneId": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "title": "流程設計",
+      "deadline": "2026-11-03",
+      "progress": 100,
+      "assigneeIds": ["b2020328-3f36-4b0c-9923-6956cd08c403"]
+    },
+    {
+      "id": "16fe5c6a-250a-4d88-8ef9-dda1dbe22122",
+      "milestoneId": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "title": "介面草稿",
+      "deadline": "2026-11-03",
+      "progress": 100,
+      "assigneeIds": ["ebad9ce6-b1a4-411e-984b-10d34800cd4b"]
+    },
+    {
+      "id": "fc55beca-8c5e-43c1-96a8-0e98ffe3575c",
+      "milestoneId": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "title": "說明文字",
+      "deadline": "2026-11-03",
+      "progress": 100,
+      "assigneeIds": ["0704a9ee-bd14-4878-90d9-2b55503fe97f"]
+    },
+    {
+      "id": "f4651c7a-4db5-41ce-b63f-fe951eb8858a",
+      "milestoneId": "4406b3e4-ebf4-4794-bf32-e771d19b37b8",
+      "title": "成果展示",
+      "deadline": "2026-11-03",
+      "progress": 100,
+      "assigneeIds": ["5667038f-9679-4a77-a1e6-c1021623c879"]
+    }
+  ]
+}
