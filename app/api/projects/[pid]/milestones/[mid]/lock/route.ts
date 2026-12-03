@@ -21,11 +21,11 @@ async function lease(req: Request, ctx: Ctx<"pid" | "mid">, action: "acquire" | 
   if (error) failMilestone(error);
   const result = MilestoneLeaseResult.parse(data);
   if (result.state === "blocked") {
-    throw new ApiError(409, "MILESTONE_LOCKED", `${result.editorName} 甇?蝺刻摩`, {
+    throw new ApiError(409, "MILESTONE_LOCKED", `${result.editorName} 正在編輯`, {
       lockedBy: result.lockedBy, editorName: result.editorName, expiresAt: result.expiresAt,
     });
   }
-  if (result.state === "lost") throw new ApiError(409, "EDIT_LOCK_LOST", "蝺刻摩甈歇憭望?嚗???脣");
+  if (result.state === "lost") throw new ApiError(409, "EDIT_LOCK_LOST", "編輯權已失效，請重新進入");
   return json(result);
 }
 
