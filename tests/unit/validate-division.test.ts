@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { DraftTask } from "@/lib/schemas/division";
 import { DraftWithWarnings } from "@/lib/schemas/division";
-import { validateDivision } from "@/lib/rules/validate-division";
+import { isBlockingMilestoneWarning, validateDivision } from "@/lib/rules/validate-division";
 import draftMock from "@/mocks/division-draft.json";
 import membersMock from "@/mocks/members.json";
 
@@ -103,5 +103,44 @@ describe("validateDivision", () => {
       { code: "DUPLICATE_TITLE", taskKey: a.key },
       { code: "DUPLICATE_TITLE", taskKey: b.key },
     ]);
+  });
+});
+
+
+describe("Week 2 historical deadlines", () => {
+  const original = { id: "existing-task", deadline: "2026-11-29", progress: 100 };
+  const historical = task({ taskId: original.id, deadline: original.deadline });
+  const warningsFor = (tasks: DraftTask[], existingTasks = [original]) => validateDivision({
+    tasks, existingTasks, members: [{ id: m1! }, { id: m2! }], finalDeadline, today,
+  });
+  it("completed unchanged overdue task has no deadline warning; unassigned member is advisory", () => {
+    const warnings = warningsFor([historical]);
+    expect(warnings).toEqual([{ code: "MEMBER_NO_TASK", memberId: m2 }]);
+    expect(warnings.filter(w => isBlockingMilestoneWarning(w, [historical], [original]))).toEqual([]);
+  });
+  it("incomplete unchanged overdue task warns without blocking", () => {
+    const active = [{ ...original, progress: 50 }];
+    const warnings = warningsFor([historical], active);
+    expect(warnings).toContainEqual({ code: "DEADLINE_PAST", taskKey: historical.key });
+    expect(warnings.filter(w => isBlockingMilestoneWarning(w, [historical], active))).toEqual([]);
+  });
+  it.each([
+    { ...historical, taskId: null },
+    { ...historical, taskId: "unknown-task" },
+    { ...historical, deadline: "2026-11-28" },
+  ])("rejects new, unknown or changed overdue tasks: %j", (candidate) => {
+    const warnings = warningsFor([candidate]);
+    expect(warnings.filter(w => isBlockingMilestoneWarning(w, [candidate], [original])))
+      .toEqual([{ code: "DEADLINE_PAST", taskKey: candidate.key }]);
+  });
+  it("today is legal; missing assignee, deadline and out-of-range still block", () => {
+    const valid = { ...historical, deadline: today };
+    expect(warningsFor([valid]).filter(w => isBlockingMilestoneWarning(w, [valid], [original]))).toEqual([]);
+    for (const code of ["TASK_NO_ASSIGNEE", "DEADLINE_MISSING", "DEADLINE_AFTER_FINAL", "DEADLINE_BEFORE_MILESTONE", "DUPLICATE_TITLE"]) {
+      expect(isBlockingMilestoneWarning({ code, taskKey: historical.key }, [historical], [original])).toBe(true);
+    }
+  });
+  it("legacy callers still receive the original overdue warning", () => {
+    expect(check([historical])).toEqual([{ code: "DEADLINE_PAST", taskKey: historical.key }]);
   });
 });

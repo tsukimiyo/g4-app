@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import type { DraftTask } from "@/lib/schemas/division";
 import { Week2Draft, Week2DraftWithWarnings, type Week2DraftWarning } from "@/lib/schemas/week2-division";
-import { validateDivision } from "@/lib/rules/validate-division";
+import { isBlockingMilestoneWarning, validateDivision, type ExistingDeadline } from "@/lib/rules/validate-division";
 import { todayInTaipei } from "@/lib/time";
 import { checkTaskIntegrity, draftFromRow, failRpc, projectContext } from "./_shared";
 
@@ -24,15 +24,36 @@ export async function week2Context(db: Db, pid: string, mid: string) {
   if (error) throw error;
   if (!milestone) throw new ApiError(404, "MILESTONE_NOT_FOUND", "找不到這個里程碑");
   const context = await projectContext(db, pid);
-  return { ...context, milestone };
+  const { data: active, error: activeError } = await db.from("division_drafts").select("id")
+    .eq("project_id", pid).eq("milestone_id", mid).eq("status", "active").maybeSingle();
+  if (activeError) throw activeError;
+  const existingTasks: ExistingDeadline[] = [];
+  if (active) {
+    // Read the live task rows, not the draft JSON or client-provided history.
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await db.from("tasks").select("id,deadline,progress")
+        .eq("project_id", pid).eq("milestone_id", mid).eq("draft_id", active.id)
+        .order("id").range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const page = data ?? [];
+      existingTasks.push(...page);
+      if (page.length < pageSize) break;
+    }
+  }
+  return { ...context, milestone, existingTasks };
 }
 type Context = Awaited<ReturnType<typeof week2Context>>;
 export function week2Warnings(tasks: DraftTask[], context: Context): Week2DraftWarning[] {
   const warnings: Week2DraftWarning[] = validateDivision({ tasks, members: context.members,
-    finalDeadline: context.milestone.end_date, today: todayInTaipei() });
+    finalDeadline: context.milestone.end_date, today: todayInTaipei(), existingTasks: context.existingTasks });
   for (const t of tasks) if (t.deadline && t.deadline < context.milestone.start_date)
     warnings.push({ code: "DEADLINE_BEFORE_MILESTONE", taskKey: t.key });
   return warnings;
+}
+export function week2BlockingWarnings(tasks: DraftTask[], context: Context) {
+  return week2Warnings(tasks, context).filter((warning) =>
+    isBlockingMilestoneWarning(warning, tasks, context.existingTasks));
 }
 export function week2DraftResponse(row: DraftRow, context: Context) {
   const draft = Week2Draft.parse({ ...draftFromRow(row), milestoneId: row.milestone_id, updatedAt: row.updated_at });

@@ -3,7 +3,7 @@
 import { requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { SubmitWeek2DraftInput, Week2SubmitResult } from "@/lib/schemas/week2-division";
-import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2Warnings } from "@/app/api/drafts/_week2";
+import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2BlockingWarnings } from "@/app/api/drafts/_week2";
 import { ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -27,9 +27,9 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     const context = await week2Context(db, row.project_id, row.milestone_id!);
     const draft = draftFromRow(row);
     await checkWeek2Tasks(db, row, draft.tasks, context);
-    const warnings = week2Warnings(draft.tasks, context);
+    const warnings = week2BlockingWarnings(draft.tasks, context);
     if (warnings.length || !draft.tasks.length)
-      throw new ApiError(409, "DRAFT_HAS_WARNINGS", "請先處理分工警告並新增任務", { warnings });
+      throw new ApiError(409, "DRAFT_HAS_WARNINGS", "請先處理必須修正的分工警告並新增任務", { warnings });
     const { data, error } = await db.rpc("activate_week2_draft", {
       p_draft_id: did, p_member_id: member.id, p_lock_token: input.lockToken,
       p_expected_updated_at: input.expectedUpdatedAt,
