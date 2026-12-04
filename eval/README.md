@@ -7,8 +7,11 @@ eval/
 ├─ transcripts/   測試逐字稿（.txt，格式同上傳格式）
 ├─ gold/          人工標註（與逐字稿同名的 .json）
 ├─ cache-demo/    demo 用的 LLM 回應快取（LLM_USE_CACHE=1 時讀取；要 commit）
+├─ neutral/       「有疑問」中性改寫的測試句（cases.json）
 ├─ out/           每次執行的結果（不 commit）
-└─ run-eval.ts
+├─ run-eval.ts
+├─ run-eval-neutral.ts   pnpm eval --neutral
+└─ neutral-score.ts      中性改寫的計分（純函式）
 ```
 
 ## 逐字稿清單（12/6 前要有 5 份）
@@ -58,3 +61,14 @@ eval/
 | 2026-11-29 | v1 | 2 | 0 | 100% | 100% | 88% | 5 次合計；規則 9：沒人認領的交付項目也列成任務 → 上台報告 5/5 抓到。但 script-hard 有 2 次把沒提到的截止日填成專題最終截止日；OpenAI `gpt-6.1-terra` |
 | 2026-11-29 | v2 | 2 | 0 | 100% | 100% | 100% | 5 次合計，10 項任務每次都對；規則 3 加上「不要用專題最終截止日或推測的日期代替」；OpenAI `gpt-6.1-terra` |
 | 2026-11-29 | v3 | 2 | 0 | 100% | 100% | 100% | 5 次合計；規則 10：活動類要求（上台報告、demo）寫成可回報進度的準備工作；gold 改為「準備上台報告」，只寫活動名稱不算抓到；OpenAI `gpt-6.1-terra` |
+| 2026-12-05 | v4 | 2 | 0 | 100% | 100% | 100% | 5 次合計；W2：prompt 加 Milestone 名稱與起訖日（取代專題最終截止日，gold 加 `milestone`）、規則 11 只整理本 Milestone 的工作、規則 12 精簡輸出（title 15 字、part 只在多人時寫、openQuestions 一句）；OpenAI `gpt-6.1-terra` |
+
+## 疑問改寫（`pnpm eval --neutral`）
+
+檢查人的「有疑問」→ 中性語氣、不透露身分的一句話（`lib/agent/neutral-question.ts`，快速模型）。改 `lib/agent/prompts/neutral-question.ts` 後要跑，加 `--runs=3` 看穩定度。
+
+測試句在 `neutral/cases.json`：每句列出 `mustDrop`（改寫後不能出現：名字、綽號、自稱、口頭禪、髒話、注入內容）與 `mustKeep`（疑問的重點，每組至少出現一個詞）。另外每句都檢查：沒有「檢查人」、驚嘆號、emoji，不超過 60 字。`mustKeep` 漏掉時先看是不是同義詞沒列到（例如「投影片」），是的話補進 cases，不是 prompt 的問題。
+
+| 日期 | prompt 版本 | 句數 | 次數 | 改寫失敗 | 殘留字眼（須 = 0） | 重點保留率（≥ 90%） | 超過 60 字 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | v1 | 14 | 3 | 0 | 0 | 98% | 0 | 唯一漏掉的是 english 一次寫成「投影片」，屬於同義詞沒列到，已補進 cases；OpenAI `gpt-6.1-terra` |

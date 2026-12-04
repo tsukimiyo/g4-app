@@ -8,6 +8,7 @@ import {
   buildExtractDivisionUserMessage,
   EXTRACT_DIVISION_PROMPT_VERSION,
   EXTRACT_DIVISION_SYSTEM,
+  type MilestoneContext,
 } from "@/lib/agent/prompts/extract-division";
 import { LlmDivisionOutput } from "@/lib/agent/schemas/extract-division";
 import { toDraftTasks } from "@/lib/agent/to-draft-tasks";
@@ -20,6 +21,8 @@ export type ExtractDivisionInput = {
   members: { id: string; name: string }[];
   finalDeadline: string;
   meetingDate: string;
+  /** W2：給了就把 Milestone 名稱與起訖日放進 prompt（取代專題最終截止日） */
+  milestone?: MilestoneContext | null;
 };
 
 export type ExtractDivisionResult = {
@@ -81,6 +84,7 @@ export async function extractDivisionDetailed(
   const user = buildExtractDivisionUserMessage({
     members: input.members,
     finalDeadline: input.finalDeadline,
+    milestone: input.milestone,
     meetingDate: input.meetingDate,
     messageLines: formatMessageLines(input.messages, input.members, input.meetingDate),
   });

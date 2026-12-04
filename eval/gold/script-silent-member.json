@@ -2,6 +2,7 @@
   "transcript": "script-silent-member.txt",
   "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
   "finalDeadline": "2026-12-20",
+  "milestone": { "name": "期末專題", "startDate": "2026-11-30", "endDate": "2026-12-20" },
   "tasks": [
     {
       "title": "整理教授 feedback",

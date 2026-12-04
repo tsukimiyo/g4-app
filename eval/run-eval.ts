@@ -5,6 +5,7 @@
 //   pnpm eval script-silent-member     只跑檔名包含這段文字的
 //   pnpm eval --save-cache             順便把回應存進 eval/cache-demo/（demo 備案，要 commit）
 //   pnpm eval --runs=5                 每份逐字稿跑 5 次，看結果穩不穩定（費用 × 5）
+//   pnpm eval --neutral                改跑「有疑問」中性改寫的評估（見 run-eval-neutral.ts，可加 --runs=N）
 //
 // 流程：對 eval/gold/*.json 逐一
 //   1. parseTxt() → 用 gold 的 members 名字直接對應（不經過發言者對應頁）
@@ -52,6 +53,8 @@ type Gold = {
   transcript: string;
   members: string[];
   finalDeadline: string;
+  /** W2：有給就走 Milestone 版的 prompt（finalDeadline 應等於 endDate） */
+  milestone?: { name: string; startDate: string; endDate: string };
   meetingDate?: string; // 逐字稿第一行沒寫日期時才需要
   tasks: GoldTask[];
   unassignedMembers: string[];
@@ -150,6 +153,11 @@ async function main() {
   if (!Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS) {
     throw new Error(`--runs 要是 1–${MAX_RUNS} 的整數，例如 --runs=5`);
   }
+  if (args.includes("--neutral")) {
+    const { runNeutralEval } = await import("./run-eval-neutral");
+    await runNeutralEval(EVAL_DIR, runs);
+    return;
+  }
   const filters = args.filter((a) => !a.startsWith("--"));
 
   const { extractDivisionDetailed } = await import("@/lib/agent/extract-division");
@@ -199,7 +207,13 @@ async function main() {
       process.stdout.write(`▶ ${gold.transcript}（${messages.length} 句）… `);
       const started = Date.now();
       const result = await extractDivisionDetailed(
-        { messages, members, finalDeadline: gold.finalDeadline, meetingDate },
+        {
+          messages,
+          members,
+          finalDeadline: gold.finalDeadline,
+          milestone: gold.milestone ?? null,
+          meetingDate,
+        },
         { useCache: false },
       );
       process.stdout.write(`${((Date.now() - started) / 1000).toFixed(1)}s\n`);
