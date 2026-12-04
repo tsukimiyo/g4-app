@@ -22,7 +22,7 @@ function useCanShare() {
   );
 }
 
-export function InvitePanel({ pid }: { pid: string }) {
+export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: boolean }) {
   const [link, setLink] = useState<string | null>(null);
   const [members, setMembers] = useState<Joined[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -111,10 +111,10 @@ export function InvitePanel({ pid }: { pid: string }) {
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
       <Link
-        href={`/p/${pid}/other`}
+        href={fromNew ? "/" : `/p/${pid}/other`}
         className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
       >
-        ‹ 其他
+        {fromNew ? "‹ 專題一覽" : "‹ 其他"}
       </Link>
       <h1 className="mt-1 mb-4 text-xl font-bold">邀請組員</h1>
 
@@ -139,7 +139,13 @@ export function InvitePanel({ pid }: { pid: string }) {
             </Button>
           )}
         </div>
-        {notice && <Note>{notice}</Note>}
+        {notice === "已複製連結" ? (
+          <p role="status" className="mt-2 text-sm font-semibold text-ok">
+            ✓ {notice}
+          </p>
+        ) : (
+          notice && <Note>{notice}</Note>
+        )}
       </Card>
 
       <SectionLabel>已加入{total !== null ? `（${members.length} / ${total}）` : ""}</SectionLabel>

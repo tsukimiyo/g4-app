@@ -74,7 +74,7 @@ export function NewProjectForm({ displayName }: { displayName: string }) {
         ...NOT_ASKED,
         ...values,
       });
-      router.push(`/p/${project.id}/invite`);
+      router.replace(`/p/${project.id}/invite?from=new`);
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 401) {
         router.push(`/login?next=${encodeURIComponent("/p/new")}`);

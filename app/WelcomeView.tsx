@@ -27,6 +27,7 @@ export function WelcomeView({ notice }: { notice?: React.ReactNode }) {
           ))}
         </div>
         <h1 className="text-3xl font-bold">嗨，歡迎！</h1>
+        <p className="text-sm text-ink-muted">分工、回報、求助，一起把專題做完。</p>
       </div>
     </main>
   );
