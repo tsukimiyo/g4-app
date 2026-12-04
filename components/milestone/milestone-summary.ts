@@ -36,3 +36,15 @@ export function selectActiveTasks<T extends { milestone_id: string | null; draft
     (task) => task.milestone_id !== null && active.get(task.milestone_id) === task.draft_id,
   );
 }
+
+// The bar length remains completed / total, with a continuous palette between task stages.
+export function milestoneProgressColor(percent: number) {
+  const p = Math.min(100, Math.max(0, percent));
+  const stops = [0, 10, 25, 50, 75, 90, 100];
+  const upper = stops.findIndex((v) => v >= p);
+  if (stops[upper] === p) return `var(--color-progress-${p})`;
+  const low = stops[upper - 1]!;
+  const high = stops[upper]!;
+  const weight = ((p - low) / (high - low)) * 100;
+  return `color-mix(in srgb, var(--color-progress-${low}), var(--color-progress-${high}) ${weight}%)`;
+}

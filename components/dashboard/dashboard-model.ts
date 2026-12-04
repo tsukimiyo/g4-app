@@ -1,10 +1,19 @@
 // owner: A | Presentation only; scheduling remains owned by D.
 import type { MyTask } from "@/lib/schemas/week2-chat";
+import { timeLabel } from "@/lib/format-time";
 import { daysBetween } from "@/lib/time";
 
 export type DashboardTask = Pick<
   MyTask,
-  "id" | "title" | "milestoneId" | "milestoneName" | "deadline" | "progress" | "reportEveryDays"
+  | "id"
+  | "title"
+  | "milestoneId"
+  | "milestoneName"
+  | "deadline"
+  | "progress"
+  | "reportEveryDays"
+  | "nextReportAt"
+  | "reportOverdue"
 >;
 
 export function projectTasks(tasks: readonly MyTask[], pid: string): MyTask[] {
@@ -29,7 +38,10 @@ export function deadlineLabel(task: DashboardTask, today: string): string {
   return `截止 ${date}`;
 }
 
-export function nextReportLabel(task: DashboardTask): string {
+export function nextReportLabel(task: DashboardTask, now = new Date()): string {
   if (task.progress === 100) return "已完工";
+  if (task.nextReportAt && Number.isFinite(Date.parse(task.nextReportAt))) {
+    return timeLabel(task.nextReportAt, now);
+  }
   return task.reportEveryDays === null ? "尚未設定" : "待排程";
 }

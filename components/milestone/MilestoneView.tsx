@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { reviewHref } from "@/components/review/mock-review";
 import { useRouter } from "next/navigation";
+import { useProjectReadRefresh } from "./use-project-read-refresh";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Avatar, Banner, Button, Card, Field, Input, ProgressChip, Tag } from "@/components/ui";
 import { CreateMilestoneInput, type Milestone } from "@/lib/schemas/week2";
@@ -15,7 +16,12 @@ import {
   type MilestoneData,
   type MilestoneTask,
 } from "./milestone-data";
-import { dateLabel, milestoneStatus, milestoneSummary } from "./milestone-summary";
+import {
+  dateLabel,
+  milestoneStatus,
+  milestoneSummary,
+  milestoneProgressColor,
+} from "./milestone-summary";
 import { Week2DivisionActions } from "./Week2DivisionActions";
 
 function MilestoneCard({
@@ -53,8 +59,11 @@ function MilestoneCard({
           className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
         >
           <div
-            className={`h-full ${summary.done ? "bg-ok" : "bg-brand"}`}
-            style={{ width: `${summary.percent}%` }}
+            className="h-full"
+            style={{
+              width: `${summary.percent}%`,
+              backgroundColor: milestoneProgressColor(summary.percent),
+            }}
           />
         </div>
         <p className="text-xs text-ink-muted">
@@ -165,13 +174,13 @@ function MilestoneDetail({
         {tasks.length === 0 && <p className="py-5 text-sm text-ink-muted">尚未新增任務</p>}
         {tasks.map((task) => (
           <article key={task.id} className="relative space-y-2 border-b border-line py-3">
-            {isMilestoneDemo(pid) && (
+            {
               <Link
                 href={reviewHref(pid, "", "view", task.id)}
                 aria-label={`查看 ${task.title} 的回報`}
                 className="absolute inset-0 z-10 rounded-md focus-visible:outline-2 focus-visible:outline-brand"
               />
-            )}
+            }
             <div className="flex items-start justify-between gap-2">
               <h2 className="min-w-0 break-words text-sm font-bold">{task.title}</h2>
               <ProgressChip value={task.progress} />
@@ -227,6 +236,8 @@ export function MilestoneView({
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const demo = isMilestoneDemo(pid);
+  // Creation is a form: do not unmount it because a remote update arrives.
+  useProjectReadRefresh(pid, "milestone", () => setVersion((v) => v + 1), mode !== "new");
 
   useEffect(() => {
     let cancelled = false;

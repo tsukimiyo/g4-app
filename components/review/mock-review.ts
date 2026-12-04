@@ -1,5 +1,6 @@
 // owner: A | Session-only demo workflow. Not a production anonymity boundary.
 import mockMembers from "@/mocks/members.json";
+import { MOCK_WEEK2_CHANGED } from "@/components/division/week2-mock-division";
 const demoMembers = mockMembers.members;
 import { CheckinProgress } from "@/lib/schemas/week2-checkins";
 import { z } from "zod";
@@ -30,6 +31,7 @@ export function readReviews(pid: string): Review[] {
 function write(pid: string, rows: Review[]) {
   guard(pid);
   sessionStorage.setItem(key, JSON.stringify(z.array(entry).parse(rows)));
+  window.dispatchEvent(new Event(MOCK_WEEK2_CHANGED));
 }
 export function reviewerCandidates(ids: string[], author: string, excluded = "") {
   return ids.filter((id) => id !== author && id !== excluded);
@@ -37,7 +39,7 @@ export function reviewerCandidates(ids: string[], author: string, excluded = "")
 export function reviewDecision(row: Review, question: string, now: number): Review {
   if (row.status !== "pending") throw new Error("此回報已檢查。");
   const text = question.trim();
-  if (text.length > 500) throw new Error("疑問最多 500 字。");
+  if (text.length > 200) throw new Error("疑問最多 200 字。");
   return {
     ...row,
     question: text,
@@ -59,6 +61,7 @@ export function pendingRereport(pid: string, id: string, member: string, task: s
     (r) => r.id === id && r.memberId === member && r.taskId === task && r.status === "questioned",
   );
   if (!row) throw new Error("找不到待重新回報項目。");
+  if (!row.dueAt || Date.parse(row.dueAt) <= Date.now()) throw new Error("已超過重新回報期限。");
   return row;
 }
 export function addReview(
@@ -95,4 +98,65 @@ export function addReview(
 }
 export function reviewHref(pid: string, member: string, mode = "inbox", item = "") {
   return `/p/${encodeURIComponent(pid)}/review?${new URLSearchParams({ member, mode, item })}`;
+}
+
+// Manual questions are separate from assigned review state and never trigger a recheck.
+const manualEntry = z.object({
+  id: z.string(),
+  checkinId: z.string(),
+  memberId: z.string(),
+  askerId: z.string(),
+  taskId: z.string(),
+  question: z.string(),
+  readAt: z.string().optional(),
+});
+export function readMockQuestions(pid: string) {
+  guard(pid);
+  return z.array(manualEntry).parse(JSON.parse(sessionStorage.getItem(`${key}:manual`) ?? "[]"));
+}
+export function askMockQuestion(pid: string, checkinId: string, askerId: string, question: string) {
+  const target = readReviews(pid).find((r) => r.id === checkinId);
+  const text = question.trim();
+  if (
+    !target ||
+    !demoMembers.some((m) => m.id === askerId) ||
+    target.memberId === askerId ||
+    !text ||
+    text.length > 200
+  )
+    throw new Error("無法送出這筆疑問。");
+  const rows = readMockQuestions(pid);
+  if (rows.some((r) => r.checkinId === checkinId && r.askerId === askerId))
+    throw new Error("你已經對這筆回報提問過了。");
+  sessionStorage.setItem(
+    `${key}:manual`,
+    JSON.stringify([
+      ...rows,
+      {
+        id: crypto.randomUUID(),
+        checkinId,
+        memberId: target.memberId,
+        askerId,
+        taskId: target.taskId,
+        question: text,
+      },
+    ]),
+  );
+  window.dispatchEvent(new Event(MOCK_WEEK2_CHANGED));
+}
+
+export function acknowledgeMockQuestion(pid: string, questionId: string, memberId: string) {
+  const rows = readMockQuestions(pid);
+  if (!rows.some((q) => q.id === questionId && q.memberId === memberId))
+    throw new Error("找不到這筆疑問。");
+  sessionStorage.setItem(
+    `${key}:manual`,
+    JSON.stringify(
+      rows.map((q) =>
+        q.id === questionId && q.memberId === memberId
+          ? { ...q, readAt: q.readAt ?? new Date().toISOString() }
+          : q,
+      ),
+    ),
+  );
 }

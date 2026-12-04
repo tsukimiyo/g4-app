@@ -1,5 +1,8 @@
 // owner: A | Use C's existing checkin API; no client-side review assignment.
-import { z } from "zod";
+import { ApiClientError, postJson } from "@/lib/api-client";
+import { canRecheck } from "@/components/review/review-model";
+import { RecheckInput } from "@/lib/schemas/week2-reviews";
+import { loadPublicCheckin, loadReviewInbox } from "@/components/review/review-data";
 import { loadDashboard, demoMembers } from "@/components/dashboard/dashboard-data";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { createClient } from "@/lib/supabase/client";
@@ -15,10 +18,26 @@ export async function loadReport(
   kind: string,
   reviewId = "",
 ) {
-  const dashboard = await loadDashboard(pid, memberId);
+  const dashboard = await loadDashboard(pid, memberId, false);
+  const demo = isMilestoneDemo(pid);
+  let previous: { id: string; question: string; dueAt: string | null } | null = null;
+  if (reviewId) {
+    if (demo) {
+      previous = pendingRereport(pid, reviewId, memberId, taskId);
+      if (!previous.dueAt || Date.parse(previous.dueAt) <= Date.now())
+        throw new Error("已超過重新回報期限。");
+    } else {
+      const inbox = await loadReviewInbox(pid);
+      const q = inbox.questions.find((q) => q.reviewId === reviewId);
+      if (!q || !canRecheck(q)) throw new Error("找不到有效的重新回報項目。");
+      const original = await loadPublicCheckin(pid, q.checkinId, true);
+      if (!original) throw new Error("找不到原始回報。");
+      taskId = original.task_id;
+      previous = { id: q.checkinId, question: q.question, dueAt: q.recheckDueAt };
+    }
+  }
   const task = dashboard.tasks.find((item) => item.id === taskId);
   if (!task || !task.milestoneId) throw new Error("找不到你的生效任務，請返回個人頁面。");
-  const previous = reviewId ? pendingRereport(pid, reviewId, memberId, taskId) : null;
   if (task.progress === 100 && !previous) throw new Error("此任務已完工。");
   let member;
   if (isMilestoneDemo(pid)) {
@@ -50,11 +69,17 @@ export async function submitReport(
   progress: number,
   note: string,
   requestId: string,
+  forceFree = false,
 ) {
+  const recheck = data.previous ? RecheckInput.parse({ progress, note, requestId }) : null;
+  if (recheck && data.previous && !isMilestoneDemo(pid)) {
+    await postJson(`/api/checkins/${encodeURIComponent(data.previous.id)}/recheck`, recheck);
+    return;
+  }
   const input = SubmitCheckinInput.parse({
     taskId: data.task.id,
     progress,
-    kind: data.kind,
+    kind: forceFree ? "free" : data.kind,
     note: note.trim() || null,
     requestId,
   });
@@ -91,15 +116,12 @@ export async function submitReport(
     );
     return;
   }
-  const response = await fetch("/api/checkins", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) {
-    const body = z
-      .object({ error: z.object({ message: z.string() }) })
-      .safeParse(await response.json().catch(() => null));
-    throw new Error(body.success ? body.data.error.message : "回報失敗，請稍後重試。");
-  }
+  await postJson("/api/checkins", input);
+}
+export function canSwitchToFree(error: unknown) {
+  return (
+    error instanceof ApiClientError &&
+    error.status === 409 &&
+    ["ROUTINE_ALREADY_REPORTED", "FREQUENCY_NOT_SET"].includes(error.code)
+  );
 }

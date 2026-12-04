@@ -14,7 +14,7 @@ import {
   Textarea,
   progressLevel,
 } from "@/components/ui";
-import { loadReport, submitReport, type ReportData } from "./report-data";
+import { canSwitchToFree, loadReport, submitReport, type ReportData } from "./report-data";
 import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
 
 export function ProgressReport({
@@ -36,6 +36,7 @@ export function ProgressReport({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [offerFree, setOfferFree] = useState(false);
   const busy = useRef(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const back = personalHref(pid, memberId);
@@ -56,18 +57,20 @@ export function ProgressReport({
       cancelled = true;
     };
   }, [pid, taskId, memberId, kind, reviewId]);
-  async function submit() {
-    if (!data || busy.current) return;
+  async function submit(forceFree = false) {
+    if (!data || busy.current || (data.previous && !note.trim())) return;
     busy.current = true;
     setSaving(true);
     setError("");
-    const payload = JSON.stringify([progress, note.trim(), data.kind]);
+    setOfferFree(false);
+    const payload = JSON.stringify([progress, note.trim(), forceFree ? "free" : data.kind]);
     if (attempt.current?.payload !== payload)
       attempt.current = { payload, id: crypto.randomUUID() };
     try {
-      await submitReport(pid, data, progress, note, attempt.current.id);
+      await submitReport(pid, data, progress, note, attempt.current.id, forceFree);
       router.replace(back);
     } catch (err) {
+      setOfferFree(!data.previous && canSwitchToFree(err));
       setError(err instanceof Error ? err.message : "回報失敗，請重試。");
       busy.current = false;
       setSaving(false);
@@ -115,7 +118,7 @@ export function ProgressReport({
                   <p className="text-sm font-bold">Agent</p>
                   <Card className="space-y-2">
                     <p className="break-words text-sm">{data.previous.question}</p>
-                    <p className="text-xs text-ink-muted">請針對疑問重新回報（Mock）。</p>
+                    <p className="text-xs text-ink-muted">請針對疑問重新回報。</p>
                   </Card>
                 </div>
               </div>
@@ -161,7 +164,10 @@ export function ProgressReport({
                 <span>完工</span>
               </div>
             </Card>
-            <Field label="一句近況（選填）" htmlFor="report-note">
+            <Field
+              label={data.previous ? "重新回報說明（必填）" : "一句近況（選填）"}
+              htmlFor="report-note"
+            >
               <Textarea
                 id="report-note"
                 rows={2}
@@ -173,9 +179,20 @@ export function ProgressReport({
               />
             </Field>
             <p className="text-xs text-ink-muted">進度會公開給全組看。</p>
-            <Button block loading={saving} onClick={() => void submit()} className="min-h-11">
+            <Button
+              block
+              loading={saving}
+              disabled={Boolean(data.previous && !note.trim())}
+              onClick={() => void submit()}
+              className="min-h-11"
+            >
               送出回報
             </Button>
+            {offerFree && (
+              <Button block variant="ghost" disabled={saving} onClick={() => void submit(true)}>
+                改用自由回報（保留內容）
+              </Button>
+            )}
             <button
               type="button"
               disabled

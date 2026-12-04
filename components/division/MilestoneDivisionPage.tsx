@@ -15,6 +15,13 @@ import {
   preserveCompletedDeadlines,
 } from "./milestone-task-permissions";
 import { classifyMilestoneWarnings, type ActiveDeadline } from "./milestone-deadline-warnings";
+import { MilestoneTranscriptImport } from "./MilestoneTranscriptImport";
+import {
+  assertImportScope,
+  extractMilestoneTranscript,
+  mockImportedTasks,
+} from "./milestone-transcript";
+import type { ImportResult, SpeakerMappingInput } from "@/lib/schemas/api";
 import { type DraftTask } from "@/lib/schemas/division";
 import type { Week2Draft, Week2DraftWarning } from "@/lib/schemas/week2-division";
 import { DivisionEditor, type DivisionEditorProps } from "./DivisionEditor";
@@ -117,6 +124,7 @@ function LeaseSession({ context, ...props }: Props & { context: Context }) {
     null,
   );
   const [openError, setOpenError] = useState("");
+  const [imported, setImported] = useState(false);
   const held = state.kind === "held";
   useEffect(() => {
     if (!held) return;
@@ -142,7 +150,13 @@ function LeaseSession({ context, ...props }: Props & { context: Context }) {
   if (session)
     return (
       <DraftSession
+        key={imported ? session.draft.updatedAt : "initial"}
         {...props}
+        add={add && !imported}
+        onImported={(draft) => {
+          setImported(true);
+          setSession((current) => (current ? { ...current, draft } : current));
+        }}
         context={context}
         initial={session.draft}
         active={session.active}
@@ -189,6 +203,7 @@ function DraftSession({
   lockMessage,
   getToken,
   finish,
+  onImported,
   ...props
 }: Props & {
   context: Context;
@@ -198,14 +213,18 @@ function DraftSession({
   lockMessage: string;
   getToken: () => string | null;
   finish: () => void;
+  onImported: (draft: Week2Draft) => void;
 }) {
   const { pid, mid, mock, add } = props;
   const router = useRouter();
   const base = milestonePath(props);
-  const [stage, setStage] = useState<"source" | "manual" | "edit">(add ? "source" : "edit");
+  const [stage, setStage] = useState<"source" | "manual" | "transcript" | "edit">(
+    add ? "source" : "edit",
+  );
   const [tasks, setTasks] = useState(() => preserveCompletedDeadlines(initial.tasks, active));
   const revision = useRef(initial);
   const [busy, setBusy] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState("");
   const [reloadRequired, setReloadRequired] = useState(false);
@@ -283,20 +302,44 @@ function DraftSession({
   const autosave = useDraftAutosave({
     tasks,
     initialTasks: initial.tasks,
-    enabled: held && !busy && !reloadRequired,
+    enabled: held && !busy && !importBusy && !reloadRequired,
     save,
   });
   const readOnly = !held || busy || reloadRequired;
   const unsaved = autosave.hasUnsavedChanges || manualPending || editorPending;
   useEffect(() => {
-    if (!unsaved && !busy) return;
+    if (!unsaved && !busy && !importBusy) return;
     function beforeUnload(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [unsaved, busy]);
+  }, [unsaved, busy, importBusy]);
+
+  async function importExtract(result: ImportResult, mapping: SpeakerMappingInput) {
+    const token = getToken();
+    if (!token || !held || reloadRequired || autosave.hasUnsavedChanges)
+      throw new Error("請確認編輯權及草稿已儲存。");
+    try {
+      const before = revision.current;
+      const draft = mock
+        ? saveMockWeek2Draft(before, [
+            ...before.tasks,
+            ...mockImportedTasks(mapping, milestone.endDate, before.tasks),
+          ])
+        : assertImportScope(
+            before,
+            (await extractMilestoneTranscript(result.importId, token)).draft,
+            result.importId,
+          );
+      if (!getToken()) throw new Error("編輯權已失效，請重新進入確認草稿。");
+      onImported(draft);
+    } catch (cause) {
+      setReloadRequired(true);
+      throw cause;
+    }
+  }
 
   function resetManual() {
     setTitle("");
@@ -375,6 +418,7 @@ function DraftSession({
         onClick={(event) => {
           if (
             busy ||
+            importBusy ||
             autosave.saving ||
             (unsaved && !window.confirm("尚有未儲存的內容，確定離開？"))
           )
@@ -386,7 +430,13 @@ function DraftSession({
       <header className="flex items-center justify-between border-b border-line pb-3">
         <div>
           <h1 className="text-xl font-bold">
-            {stage === "source" ? "新增任務" : stage === "manual" ? "手動輸入" : "分工調整"}
+            {stage === "source"
+              ? "新增任務"
+              : stage === "manual"
+                ? "手動輸入"
+                : stage === "transcript"
+                  ? "逐字稿匯入"
+                  : "分工調整"}
           </h1>
           <p className="text-xs text-ink-muted">{milestone.name}</p>
         </div>
@@ -404,22 +454,41 @@ function DraftSession({
       )}
       {stage === "source" && (
         <div className="space-y-3">
-          {["現在討論", "聊天室匯入", "逐字稿匯入"].map((label, i) => (
+          {["現在討論", "聊天室匯入"].map((label) => (
             <button
               key={label}
               disabled
               className="flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted px-3 py-4 text-left text-sm font-medium"
             >
               <span>{label}</span>
-              <span className="text-xs text-ink-muted">
-                {i === 2 ? "等待新版 API" : "即將開放"}
-              </span>
+              <span className="text-xs text-ink-muted">即將開放</span>
             </button>
           ))}
+          <Button
+            block
+            variant="ghost"
+            disabled={readOnly || autosave.hasUnsavedChanges}
+            onClick={() => setStage("transcript")}
+          >
+            逐字稿匯入　›
+          </Button>
           <Button block variant="ghost" disabled={readOnly} onClick={() => setStage("manual")}>
             手動輸入　›
           </Button>
         </div>
+      )}
+      {stage === "transcript" && (
+        <MilestoneTranscriptImport
+          pid={pid}
+          mid={mid}
+          mock={mock}
+          members={project.members}
+          disabled={readOnly || autosave.hasUnsavedChanges}
+          getToken={getToken}
+          onExtract={importExtract}
+          onBack={() => setStage("source")}
+          onBusy={setImportBusy}
+        />
       )}
       {stage === "manual" && (
         <>

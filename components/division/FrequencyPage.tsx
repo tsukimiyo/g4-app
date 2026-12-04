@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
 
 import { Avatar } from "@/components/ui/Avatar";
 import { Banner } from "@/components/ui/Banner";
@@ -85,7 +86,7 @@ type TaskCardProps = {
   saved: boolean;
   error?: string;
   onChange: (selection: FrequencySelection) => void;
-  onSave: () => void;
+  onSave: (selection?: FrequencySelection) => void;
 };
 
 // ======================================================
@@ -256,7 +257,7 @@ function FrequencyTaskCard({
   const dirty = selection.mode !== "none" && !isSameFrequency(parsedSelection, stored);
 
   function selectPreset(days: 3 | 7 | 14) {
-    onChange({
+    onSave({
       mode: String(days) as FrequencyMode,
       days: String(days),
       time: DEFAULT_REPORT_TIME,
@@ -450,22 +451,34 @@ function FrequencyTaskCard({
             </Banner>
           )}
 
-          {/* 儲存按鈕 */}
-          <Button
-            block
-            variant="ghost"
-            loading={saving}
-            disabled={disabled || Boolean(selectionError) || (!dirty && saved)}
-            onClick={onSave}
-          >
-            {saving
-              ? "儲存中…"
-              : saved && !dirty
-                ? "已儲存"
-                : shared
-                  ? "儲存共同回報頻率"
-                  : "儲存此項頻率"}
-          </Button>
+          {/* 預設選項立即儲存；自訂輸入確認後儲存。 */}
+          {selection.mode === "custom" && (
+            <Button
+              block
+              variant="ghost"
+              loading={saving}
+              disabled={disabled || Boolean(selectionError) || (!dirty && saved)}
+              onClick={() => onSave()}
+            >
+              {saving
+                ? "儲存中…"
+                : saved && !dirty
+                  ? "已儲存"
+                  : shared
+                    ? "儲存共同回報頻率"
+                    : "儲存此項頻率"}
+            </Button>
+          )}
+          {saving && selection.mode !== "custom" && (
+            <p role="status" className="text-xs text-ink-muted">
+              儲存中…
+            </p>
+          )}
+          {saved && !dirty && selection.mode !== "custom" && (
+            <p role="status" className="text-xs text-ink-muted">
+              已儲存
+            </p>
+          )}
         </>
       )}
     </article>
@@ -496,6 +509,8 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   const [reloadRequired, setReloadRequired] = useState(false);
 
   const savingRef = useRef(false);
+  const [remoteChanged, setRemoteChanged] = useState(false);
+  useProjectReadRefresh(pid, "frequency", () => setRemoteChanged(true), pid !== "demo");
 
   const projectPath = `/p/${encodeURIComponent(pid)}${mid ? `/milestones/${encodeURIComponent(mid)}` : ""}`;
 
@@ -529,6 +544,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
         setTaskErrors({});
         setLoadError("");
         setReloadRequired(false);
+        setRemoteChanged(false);
       })
       .catch((error: unknown) => {
         if (cancelled) {
@@ -643,14 +659,14 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   // 儲存頻率
   // ====================================================
 
-  async function handleSave(taskKey: string) {
+  async function handleSave(taskKey: string, requested?: FrequencySelection) {
     if (!data || savingRef.current || reloadRequired) {
       return;
     }
 
     const task = data.tasks.find((item) => item.key === taskKey);
 
-    const selection = selections[taskKey];
+    const selection = requested ?? selections[taskKey];
 
     if (!task || !selection || !canEditFrequency(task, data.currentMemberId)) {
       return;
@@ -691,7 +707,13 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
       return;
     }
 
+    if (isSameFrequency(input, getStoredFrequency(task))) {
+      setSelections((previous) => ({ ...previous, [taskKey]: selection }));
+      return;
+    }
     savingRef.current = true;
+    setSelections((previous) => ({ ...previous, [taskKey]: selection }));
+    setSavedKeys((previous) => previous.filter((key) => key !== taskKey));
 
     setSavingKey(taskKey);
 
@@ -770,6 +792,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
       setSavedKeys((previous) => [...new Set([...previous, taskKey])]);
     } catch (error: unknown) {
+      setSelections((previous) => ({ ...previous, [taskKey]: getInitialSelection(task) }));
       setTaskErrors((previous) => ({
         ...previous,
 
@@ -955,6 +978,11 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
         </div>
       </header>
 
+      {remoteChanged && !reloadRequired && (
+        <Banner tone="warn" title="資料可能已更新">
+          為保留正在編輯的頻率，請使用上方重新整理取得最新設定。
+        </Banner>
+      )}
       {/* 重新整理提示 */}
       {reloadRequired && (
         <>
@@ -988,7 +1016,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
             saved={savedKeys.includes(task.key)}
             error={taskErrors[task.key]}
             onChange={(selection) => handleSelectionChange(task.key, selection)}
-            onSave={() => void handleSave(task.key)}
+            onSave={(selection) => void handleSave(task.key, selection)}
           />
         ))}
       </section>

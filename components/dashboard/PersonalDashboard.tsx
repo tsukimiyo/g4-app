@@ -14,11 +14,23 @@ import {
   Tag,
 } from "@/components/ui";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
+import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
+import { timeLabel } from "@/lib/format-time";
 import { todayInTaipei } from "@/lib/time";
-import { demoMembers, loadDashboard, type DashboardData } from "./dashboard-data";
+import {
+  demoMembers,
+  loadDashboard,
+  markDashboardRead,
+  type DashboardData,
+} from "./dashboard-data";
 import { deadlineLabel, nextReportLabel, type DashboardTask } from "./dashboard-model";
 
-import { readReviews, reviewHref, type Review } from "@/components/review/mock-review";
+import {
+  readMockQuestions,
+  readReviews,
+  reviewHref,
+  type Review,
+} from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
 
 function TaskCard({
@@ -40,11 +52,27 @@ function TaskCard({
           <p className="mt-1 text-sm text-ink-muted">{task.milestoneName}</p>
         </div>
         {task.progress !== 100 && (
-          <Link className={buttonClass()} href={reportHref(pid, task.id, memberId)}>
+          <Link
+            className={buttonClass()}
+            href={reportHref(
+              pid,
+              task.id,
+              memberId,
+              task.reportEveryDays !== null ? "routine" : "free",
+            )}
+          >
             回報
           </Link>
         )}
       </div>
+      {task.progress !== 100 && task.reportEveryDays !== null && (
+        <Link
+          className="text-xs text-ink-muted underline"
+          href={reportHref(pid, task.id, memberId, "free")}
+        >
+          自由回報
+        </Link>
+      )}
       <div className="flex items-center gap-2">
         <ProgressBar value={task.progress} className="flex-1" />
         <ProgressChip value={task.progress} />
@@ -60,7 +88,9 @@ function TaskCard({
           {deadlineLabel(task, today)}
         </span>
         {task.progress !== 100 && (
-          <span className="text-ink-muted">下次回報 {nextReportLabel(task)}</span>
+          <span className={task.reportOverdue ? "font-bold text-danger" : "text-ink-muted"}>
+            {task.reportOverdue ? "回報逾期・" : ""}下次回報 {nextReportLabel(task)}
+          </span>
         )}
       </div>
     </Card>
@@ -80,11 +110,15 @@ export function PersonalDashboard({
       ? initialMemberId
       : demoMembers[3]!.id,
   );
+  const [manualQuestions, setManualQuestions] = useState<ReturnType<typeof readMockQuestions>>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState("");
+  const [reading, setReading] = useState<string | null>(null);
+  useProjectReadRefresh(pid, "dashboard", () => setVersion((value) => value + 1));
   useEffect(() => {
     let cancelled = false;
     void loadDashboard(pid, memberId)
@@ -92,6 +126,7 @@ export function PersonalDashboard({
         if (!cancelled) {
           setData(result);
           setReviews(demo ? readReviews(pid) : []);
+          setManualQuestions(demo ? readMockQuestions(pid) : []);
           setError("");
         }
       })
@@ -116,14 +151,23 @@ export function PersonalDashboard({
     setError("");
     setVersion((value) => value + 1);
   }
+  async function markRead(notificationId: string) {
+    if (reading) return;
+    setReading(notificationId);
+    setReadError("");
+    try {
+      await markDashboardRead(notificationId);
+      setVersion((value) => value + 1);
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : "標記已讀失敗。");
+    } finally {
+      setReading(null);
+    }
+  }
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-surface text-ink">
       <header className="flex items-center gap-3 border-b border-line px-5 py-5">
-        <Link
-          href={`/p/${encodeURIComponent(pid)}`}
-          aria-label="返回專題首頁"
-          className="text-2xl leading-none"
-        >
+        <Link href="/" aria-label="返回首頁" className="text-2xl leading-none">
           ‹
         </Link>
         <h1 className="min-w-0 flex-1 break-words text-xl font-bold">{data?.title ?? "個人"}</h1>
@@ -196,6 +240,22 @@ export function PersonalDashboard({
                           </p>
                         </Link>
                       ))}
+                    {manualQuestions
+                      .filter((q) => q.memberId === memberId && !q.readAt)
+                      .map((q) => (
+                        <Link
+                          className="block"
+                          key={q.id}
+                          href={reviewHref(pid, memberId, "notice", q.id)}
+                        >
+                          <Card>
+                            <p className="text-xs text-warn">Agent・收到疑問</p>
+                            <p className="font-bold">
+                              {data.tasks.find((t) => t.id === q.taskId)?.title ?? "任務"}
+                            </p>
+                          </Card>
+                        </Link>
+                      ))}
                     {reviews
                       .filter((r) => r.status === "escalated")
                       .map((r) => (
@@ -206,7 +266,92 @@ export function PersonalDashboard({
                       ))}
                   </>
                 ) : (
-                  <p className="py-2 text-sm text-ink-muted">通知功能待串接。</p>
+                  <>
+                    {readError && (
+                      <Banner tone="danger" title="通知操作失敗">
+                        {readError}
+                      </Banner>
+                    )}
+                    {data.inbox?.toReview.map((review) => (
+                      <Link
+                        className="block"
+                        key={review.reviewId}
+                        href={reviewHref(pid, "", "check", review.reviewId)}
+                      >
+                        <Card>
+                          <p className="text-xs text-ink-muted">
+                            {review.round === 2 ? "第二次匿名檢查" : "匿名檢查"}
+                          </p>
+                          <p className="font-bold">{review.checkin.taskTitle}</p>
+                        </Card>
+                      </Link>
+                    ))}
+                    {data.inbox?.questions
+                      .filter((q) => !q.rechecked)
+                      .map((q) => (
+                        <Link
+                          className="block"
+                          key={q.reviewId}
+                          href={reviewHref(pid, "", "notice", q.reviewId)}
+                        >
+                          <Card>
+                            <p className="text-xs text-warn">
+                              Agent・{q.recheckDueAt ? "重新回報" : "收到疑問"}
+                            </p>
+                            <p className="font-bold">{q.taskTitle}</p>
+                            <p className="text-sm">{q.question}</p>
+                            {q.recheckDueAt && (
+                              <p className="text-xs text-ink-muted">
+                                期限 {timeLabel(q.recheckDueAt)}
+                              </p>
+                            )}
+                          </Card>
+                        </Link>
+                      ))}
+                    {openTasks
+                      .filter((task) => task.reportOverdue)
+                      .map((task) => (
+                        <Link
+                          key={task.id}
+                          href={reportHref(pid, task.id, "", "routine")}
+                          className="block rounded-card bg-warn-soft p-3"
+                        >
+                          <p className="text-xs font-bold text-warn">回報逾期</p>
+                          <p className="font-bold">{task.title}</p>
+                        </Link>
+                      ))}
+                    {data.notifications
+                      ?.filter((n) => !n.readAt)
+                      .map((n) => (
+                        <Card key={n.id} className="space-y-2">
+                          <p className="font-bold">{n.title}</p>
+                          {n.body && <p className="text-sm">{n.body}</p>}
+                          <p className="text-xs text-ink-muted">{timeLabel(n.createdAt)}</p>
+                          <div className="flex items-center justify-between gap-2">
+                            {n.kind === "division_activated" &&
+                              n.link?.startsWith(`/p/${encodeURIComponent(pid)}/milestones/`) && (
+                                <Link className="text-sm underline" href={n.link}>
+                                  查看分工
+                                </Link>
+                              )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={reading !== null}
+                              onClick={() => void markRead(n.id)}
+                            >
+                              標記已讀
+                            </Button>
+                          </div>
+                        </Card>
+                      ))}
+                    {!data.notifications?.some((n) => !n.readAt) &&
+                      !data.inbox?.toReview.length &&
+                      !data.inbox?.questions.some((q) => !q.rechecked) &&
+                      !openTasks.some((task) => task.reportOverdue) && (
+                        <p className="py-2 text-sm text-ink-muted">目前沒有待處理事項。</p>
+                      )}
+                  </>
                 )}
               </section>
               <section aria-label="我的任務" className="space-y-2">
@@ -237,9 +382,7 @@ export function PersonalDashboard({
                 )}
               </section>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-ink-muted">
-                  {demo ? "匿名檢查 Mock" : "匿名檢查待串接"}
-                </p>
+                <p className="text-xs text-ink-muted">{demo ? "匿名檢查 Mock" : "匿名檢查"}</p>
                 <Button variant="ghost" size="sm" onClick={refresh}>
                   重新整理
                 </Button>

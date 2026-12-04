@@ -47,4 +47,12 @@ describe("personal dashboard", () => {
     expect(nextReportLabel({ ...base, reportEveryDays: 7 })).toBe("待排程");
     expect(nextReportLabel({ ...base, progress: 100 })).toBe("已完工");
   });
+  it("uses the server schedule in Taipei time", () => {
+    const now = new Date("2026-12-04T01:00:00Z");
+    const task = { ...base, reportEveryDays: 3, nextReportAt: "2026-12-05T13:00:00Z" };
+    expect(nextReportLabel(task, now)).toBe("12/5 21:00");
+    expect(nextReportLabel({ ...task, nextReportAt: "2026-12-04T13:00:00Z" }, now)).toBe("21:00");
+    expect(nextReportLabel({ ...task, nextReportAt: "invalid" }, now)).toBe("待排程");
+    expect(nextReportLabel({ ...task, progress: 100 }, now)).toBe("已完工");
+  });
 });

@@ -4,6 +4,7 @@ import { Milestone, CreateMilestoneInput } from "@/lib/schemas/week2";
 import {
   milestoneStatus,
   milestoneSummary,
+  milestoneProgressColor,
   dateLabel,
   selectActiveTasks,
 } from "@/components/milestone/milestone-summary";
@@ -11,6 +12,17 @@ import mock from "@/mocks/milestones.json";
 import members from "@/mocks/members.json";
 
 describe("milestone presentation", () => {
+  it("uses the same task palette at exact progress levels", () => {
+    expect(milestoneProgressColor(100)).toBe("var(--color-progress-100)");
+    expect(milestoneProgressColor(25)).toBe("var(--color-progress-25)");
+  });
+  it("interpolates arbitrary completion ratios without rounding to a task stage", () => {
+    const summary = milestoneSummary([{ progress: 100 }, { progress: 0 }, { progress: 0 }]);
+    expect(summary.percent).toBeCloseTo(100 / 3);
+    expect(milestoneProgressColor(summary.percent)).toContain(
+      "color-mix(in srgb, var(--color-progress-25), var(--color-progress-50)",
+    );
+  });
   it("counts completed tasks only", () =>
     expect(
       milestoneSummary([{ progress: 100 }, { progress: 90 }, { progress: 100 }]),

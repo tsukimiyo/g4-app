@@ -5,12 +5,28 @@ import { MyTasksResult } from "@/lib/schemas/week2-chat";
 import { loadMilestones, isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { loadMockWeek2Active } from "@/components/division/week2-mock-division";
 import { projectTasks, sortDashboardTasks, type DashboardTask } from "./dashboard-model";
+import {
+  NotificationList,
+  MarkNotificationsReadResult,
+  type Notification,
+} from "@/lib/schemas/week2-notifications";
+import { ReviewInbox } from "@/lib/schemas/week2-reviews";
+import { pendingQuestions } from "@/components/review/question-read";
 import mockMembers from "@/mocks/members.json";
 
-export type DashboardData = { title: string; tasks: DashboardTask[] };
+export type DashboardData = {
+  title: string;
+  tasks: DashboardTask[];
+  notifications?: Notification[];
+  inbox?: ReviewInbox;
+};
 export const demoMembers = mockMembers.members;
 
-export async function loadDashboard(pid: string, demoMemberId: string): Promise<DashboardData> {
+export async function loadDashboard(
+  pid: string,
+  demoMemberId: string,
+  includeInbox = true,
+): Promise<DashboardData> {
   if (isMilestoneDemo(pid)) {
     const data = await loadMilestones(pid);
     const tasks = data.tasks.filter((task) => task.assigneeIds.includes(demoMemberId));
@@ -40,8 +56,44 @@ export async function loadDashboard(pid: string, demoMemberId: string): Promise<
     .eq("id", pid)
     .maybeSingle();
   if (error || !project) throw new Error("無法讀取專題，請確認組員權限。");
-  const response = await fetch("/api/tasks/mine", { cache: "no-store" });
+  const [response, notifications, inbox] = await Promise.all([
+    fetch("/api/tasks/mine", { cache: "no-store" }),
+    includeInbox
+      ? fetch(`/api/notifications?projectId=${encodeURIComponent(pid)}&limit=100`, {
+          cache: "no-store",
+        })
+      : null,
+    includeInbox
+      ? fetch(`/api/projects/${encodeURIComponent(pid)}/reviews`, { cache: "no-store" })
+      : null,
+  ]);
   if (!response.ok) throw new Error("無法讀取我的任務，請重新整理。");
   const result = MyTasksResult.parse(await response.json());
-  return { title: project.title, tasks: sortDashboardTasks(projectTasks(result.tasks, pid)) };
+  if ((notifications && !notifications.ok) || (inbox && !inbox.ok))
+    throw new Error("無法讀取待處理事項，請重新整理。");
+  const noticeRows = notifications
+    ? NotificationList.parse(await notifications.json()).notifications
+    : [];
+  const reviewInbox = inbox ? ReviewInbox.parse(await inbox.json()) : undefined;
+  return {
+    title: project.title,
+    tasks: sortDashboardTasks(projectTasks(result.tasks, pid)),
+    notifications: noticeRows,
+    inbox: reviewInbox
+      ? {
+          ...reviewInbox,
+          questions: pendingQuestions(pid, user.id, reviewInbox.questions, noticeRows),
+        }
+      : undefined,
+  };
+}
+
+export async function markDashboardRead(notificationId: string) {
+  const response = await fetch("/api/notifications/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids: [notificationId] }),
+  });
+  if (!response.ok) throw new Error("無法標記已讀，請再試一次。");
+  return MarkNotificationsReadResult.parse(await response.json());
 }

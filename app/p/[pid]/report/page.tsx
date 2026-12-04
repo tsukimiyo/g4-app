@@ -13,7 +13,7 @@ export default async function Page({
   const taskId = typeof query.task === "string" ? query.task : "";
   const memberId = pid === "demo" && typeof query.member === "string" ? query.member : "";
   const kind = query.kind === "routine" ? "routine" : "free";
-  const reviewId = pid === "demo" && typeof query.review === "string" ? query.review : "";
+  const reviewId = typeof query.review === "string" ? query.review : "";
   return (
     <ProgressReport
       key={`${pid}:${taskId}:${memberId}:${kind}:${reviewId}`}

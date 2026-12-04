@@ -188,7 +188,7 @@ export function DivisionEditor({
 
   // 新增任務。
   function addTask() {
-    if (readOnly || !newTask) return;
+    if (readOnly || milestoneScoped || !newTask) return;
 
     const title = newTask.title.trim();
 
@@ -717,7 +717,7 @@ export function DivisionEditor({
         </ul>
 
         {/* 新增任務按鈕 */}
-        {!readOnly && !newTask && (
+        {!readOnly && !milestoneScoped && !newTask && (
           <div className="border-t border-line py-3">
             <button
               type="button"
@@ -731,7 +731,7 @@ export function DivisionEditor({
       </div>
 
       {/* 新增任務表單 */}
-      {!readOnly && newTask && (
+      {!readOnly && !milestoneScoped && newTask && (
         <div className="space-y-4 rounded-xl border border-line bg-surface p-4">
           <h3 className="font-semibold text-ink">新增任務</h3>
 

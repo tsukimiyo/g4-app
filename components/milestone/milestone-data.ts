@@ -7,7 +7,10 @@ import { id } from "@/lib/schemas/common";
 import membersMock from "@/mocks/members.json";
 import mock from "@/mocks/milestones.json";
 import { selectActiveTasks } from "./milestone-summary";
-import { getSavedMockWeek2Tasks } from "@/components/division/week2-mock-division";
+import {
+  MOCK_WEEK2_CHANGED,
+  getSavedMockWeek2Tasks,
+} from "@/components/division/week2-mock-division";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -142,6 +145,7 @@ export async function createMilestone(
       updatedAt: now,
     });
     sessionStorage.setItem(storageKey, JSON.stringify([milestone, ...data.milestones]));
+    window.dispatchEvent(new Event(MOCK_WEEK2_CHANGED));
     return milestone;
   }
   const response = await fetch(`/api/projects/${encodeURIComponent(pid)}/milestones`, {
