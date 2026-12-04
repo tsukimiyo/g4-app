@@ -56,8 +56,8 @@ export function OtherView({ pid, project, members, isOwner, children }: OtherVie
           ))}
         </dl>
 
-        <Link href="/" className={`${buttonClass({ variant: "ghost", block: true })} mt-6`}>
-          返回首頁
+        <Link href="/projects" className={`${buttonClass({ variant: "ghost", block: true })} mt-6`}>
+          返回專題一覽
         </Link>
         {/* 只有建立者看得到，API 也會再檢查一次 */}
         {isOwner && <DeleteProject pid={pid} title={project.title} />}

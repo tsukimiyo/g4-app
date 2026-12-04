@@ -111,7 +111,7 @@ export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: b
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
       <Link
-        href={fromNew ? "/" : `/p/${pid}/other`}
+        href={fromNew ? "/projects" : `/p/${pid}/other`}
         className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
       >
         {fromNew ? "‹ 專題一覽" : "‹ 其他"}

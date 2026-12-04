@@ -35,7 +35,7 @@ export function HomeNav({ tab }: { tab: "tasks" | "projects" }) {
           badge: enabled ? urgent : 0,
           badgeText: "項緊急任務",
         },
-        { href: "/", label: "專題一覽", icon: <GridIcon />, active: tab === "projects" },
+        { href: "/projects", label: "專題一覽", icon: <GridIcon />, active: tab === "projects" },
       ]}
     />
   );

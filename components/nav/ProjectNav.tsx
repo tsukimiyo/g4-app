@@ -18,14 +18,14 @@ export function ProjectShell({ pid, children }: { pid: string; children: ReactNo
   const tab = projectTab(usePathname());
   if (!tab) return children;
 
-  // 個人頁（A）的返回鍵連到 /p/[pid]，那裡會轉回個人頁，等於回不去，所以在這裡改成回首頁。
-  // A 把 PersonalDashboard 的 href 改成 "/" 之後，這段就可以刪掉。
+  // 個人頁（A）的返回鍵連到 /p/[pid]，那裡會轉回個人頁，等於回不去，所以在這裡改成回專題一覽。
+  // A 把 PersonalDashboard 的 href 改成 "/projects" 之後，這段就可以刪掉。
   function personalBackToHome(e: MouseEvent<HTMLDivElement>) {
     if (tab !== "personal" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const link = e.target instanceof Element ? e.target.closest("a") : null;
     if (link?.getAttribute("href") !== `/p/${encodeURIComponent(pid)}`) return;
     e.preventDefault();
-    router.push("/");
+    router.push("/projects");
   }
 
   return (

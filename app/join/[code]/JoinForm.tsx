@@ -50,7 +50,7 @@ export function JoinForm({ code, initialName }: { code: string; initialName: str
   return (
     <main className="mx-auto w-full max-w-[480px] px-4 py-5">
       <Link
-        href="/"
+        href="/projects"
         className="-ml-1 inline-flex items-center gap-0.5 px-1 py-2 text-sm font-medium text-ink-muted hover:text-ink"
       >
         ‹ 專題一覽

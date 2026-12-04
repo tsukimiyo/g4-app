@@ -7,9 +7,9 @@ import { LockIcon, PlusIcon } from "@/components/nav/icons";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { Banner, Button, cx } from "@/components/ui";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
-import { loadChannels } from "./chat-data";
+import { loadChannels, type ChannelRow as Row } from "./chat-data";
 
-type Row = Awaited<ReturnType<typeof loadChannels>>[number];
+const EMPTY_PREVIEW = "還沒有訊息，來打聲招呼吧！";
 
 export function ChannelList({ pid }: { pid: string }) {
   const base = `/p/${encodeURIComponent(pid)}`;
@@ -59,17 +59,34 @@ export function ChannelList({ pid }: { pid: string }) {
       <ul className="flex-1 px-5">
         {channels?.map((c) => (
           <li key={c.id} className="border-b border-line">
-            <Link href={`${base}/chat/${c.id}`} className="flex items-center gap-2 py-4">
-              {c.isPrivate && (
-                <span className="flex-none text-ink-muted">
-                  <LockIcon />
-                  <span className="sr-only">私人聊天室</span>
+            <Link href={`${base}/chat/${c.id}`} className="flex items-center gap-3 py-3.5">
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  {c.isPrivate && (
+                    <span className="flex-none text-ink-muted">
+                      <LockIcon />
+                      <span className="sr-only">私人聊天室</span>
+                    </span>
+                  )}
+                  <span
+                    className={cx(
+                      "min-w-0 text-base break-words",
+                      c.unread > 0 ? "font-bold" : "font-semibold",
+                    )}
+                  >
+                    {c.name}
+                  </span>
                 </span>
-              )}
-              <span
-                className={cx("min-w-0 flex-1 text-sm break-words", c.unread > 0 && "font-bold")}
-              >
-                {c.name}
+                <span
+                  className={cx(
+                    "mt-0.5 line-clamp-2 text-sm break-words",
+                    c.unread > 0 ? "text-ink" : "text-ink-muted",
+                  )}
+                >
+                  {c.latest
+                    ? `${c.latest.fromMe ? "你" : c.latest.sender}：${c.latest.text}`
+                    : EMPTY_PREVIEW}
+                </span>
               </span>
               {c.unread > 0 && (
                 <span className="min-w-5 flex-none rounded-full bg-danger px-1.5 text-center text-[11px] leading-5 font-bold text-white">

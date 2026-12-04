@@ -36,10 +36,28 @@ export async function loadPeople(pid: string): Promise<ChatPeople> {
   return { me, members };
 }
 
-export async function loadChannels(pid: string): Promise<(ChatChannel & { unread: number })[]> {
+/** 聊天列表用的最新一則訊息；fromMe 時前端顯示「你」 */
+export type ChannelPreview = { sender: string; fromMe: boolean; text: string };
+export type ChannelRow = ChatChannel & { unread: number; latest: ChannelPreview | null };
+
+function preview(
+  m: Pick<ChatMessage, "senderId" | "content" | "file"> | undefined,
+  people: ChatPeople,
+): ChannelPreview | null {
+  if (!m) return null;
+  return {
+    sender: people.members.find((p) => p.id === m.senderId)?.displayName ?? "已退出的組員",
+    fromMe: m.senderId === people.me.id,
+    text: m.file ? `傳送了檔案：${m.file.name}` : m.content,
+  };
+}
+
+export async function loadChannels(pid: string): Promise<ChannelRow[]> {
   if (MOCK_MODE) {
+    const people = { me: mockMe, members: mockMembers };
     return sortChannels(mockChannels).map((c) => ({
       ...c,
+      latest: preview((mockMessages[c.id] ?? []).at(-1), people),
       unread: isMuted(c.id)
         ? 0
         : (mockMessages[c.id] ?? []).filter(
@@ -47,7 +65,8 @@ export async function loadChannels(pid: string): Promise<(ChatChannel & { unread
           ).length,
     }));
   }
-  const { me } = await loadPeople(pid);
+  const people = await loadPeople(pid);
+  const { me } = people;
   const db = createClient();
   const { data, error } = await db
     .from("channels")
@@ -65,14 +84,28 @@ export async function loadChannels(pid: string): Promise<(ChatChannel & { unread
   );
   return Promise.all(
     channels.map(async (channel) => {
-      if (isMuted(channel.id)) return { ...channel, unread: 0 };
-      const { count } = await db
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("channel_id", channel.id)
-        .neq("sender_id", me.id)
-        .gt("created_at", lastRead(channel.id));
-      return { ...channel, unread: count ?? 0 };
+      const [{ data: last }, unread] = await Promise.all([
+        db
+          .from("messages")
+          .select("sender_id, content")
+          .eq("channel_id", channel.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        isMuted(channel.id)
+          ? Promise.resolve({ count: 0 })
+          : db
+              .from("messages")
+              .select("id", { count: "exact", head: true })
+              .eq("channel_id", channel.id)
+              .neq("sender_id", me.id)
+              .gt("created_at", lastRead(channel.id)),
+      ]);
+      const latest = preview(
+        last ? { senderId: last.sender_id, content: last.content } : undefined,
+        people,
+      );
+      return { ...channel, unread: unread.count ?? 0, latest };
     }),
   );
 }

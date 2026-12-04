@@ -30,7 +30,7 @@ export function DeleteProject({ pid, title }: { pid: string; title: string }) {
           throw new Error(body?.error?.message ?? "刪除失敗，請稍後再試");
         }
       }
-      router.replace("/");
+      router.replace("/projects");
       router.refresh();
     } catch (err) {
       setError(
