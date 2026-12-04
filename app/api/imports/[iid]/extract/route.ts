@@ -168,6 +168,11 @@ async function extractIntoMilestone(
       messages,
       members: members.map((m) => ({ id: m.id, name: m.display_name })),
       finalDeadline: context.milestone.end_date,
+      milestone: {
+        name: context.milestone.name,
+        startDate: context.milestone.start_date,
+        endDate: context.milestone.end_date,
+      },
       meetingDate,
     });
   } catch (err) {
