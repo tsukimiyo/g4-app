@@ -411,7 +411,13 @@ function DraftSession({
   }
 
   return (
-    <main className="mx-auto max-w-[480px] space-y-4 px-4 py-5">
+    <main
+      className={
+        stage === "transcript"
+          ? "mx-auto flex min-h-dvh w-full max-w-[480px] flex-col gap-4 px-4 py-5"
+          : "mx-auto max-w-[480px] space-y-4 px-4 py-5"
+      }
+    >
       <Link
         href={base}
         className="text-sm text-ink-muted"
@@ -487,6 +493,7 @@ function DraftSession({
           getToken={getToken}
           onExtract={importExtract}
           onBack={() => setStage("source")}
+          onManual={() => setStage("manual")}
           onBusy={setImportBusy}
         />
       )}
