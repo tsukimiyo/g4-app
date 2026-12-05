@@ -115,8 +115,29 @@ try {
     assert.ok(draft.tasks.slice(1).some((t) => t.evidence.length > 0), "AI 任務帶有逐字稿依據");
     assert.notEqual(draft.updatedAt, manual.data.draft.updatedAt);
     assert.equal((await importRow(iid)).status, "done");
-    expect(await request(`/api/imports/${iid}/extract`, mate, { lockToken: token }), 409, "ALREADY_EXTRACTED");
     pass("Extracted tasks are appended to the open milestone draft (same draft, new revision)");
+
+    // 12/5 bug：前端沒收到回應 → 重送同一份 → 回傳同一份草稿，不再累加
+    const aiCount = draft.tasks.length - 1;
+    const retried = await request(`/api/imports/${iid}/extract`, mate, { lockToken: token });
+    expect(retried, 200);
+    assert.equal(retried.data.draft.tasks.length, draft.tasks.length, "重送不重複加入");
+    assert.equal(retried.data.draft.updatedAt, draft.updatedAt, "重送不改草稿");
+    expect(await request(`/api/imports/${iid}/extract`, mate, { lockToken: crypto.randomUUID() }), 409, "EDIT_LOCK_LOST");
+    // 12/5 bug：重新上傳同一份逐字稿再抽取 → 取代上一次的 AI 任務，手動任務保留
+    const again = await upload(pid, mate, demo, { milestoneId: mid, lockToken: token });
+    expect(again, 201);
+    const replaced = await request(`/api/imports/${again.data.importId}/extract`, mate, { lockToken: token });
+    expect(replaced, 201);
+    const titles = replaced.data.draft.tasks.map((t) => t.title);
+    assert.equal(replaced.data.draft.tasks.length, aiCount + 1, JSON.stringify(titles));
+    assert.equal(titles[0], "手動任務", "手動任務保留");
+    assert.equal(new Set(titles).size, titles.length, "沒有重複的任務名稱");
+    assert.ok(!replaced.data.warnings.some((w) => w.code === "DUPLICATE_TITLE"));
+    assert.equal(replaced.data.draft.importId, again.data.importId);
+    assert.ok(replaced.data.draft.tasks.slice(1).every((t) => t.confidence !== null), "新的 AI 任務");
+    draft = replaced.data.draft;
+    pass("Retry returns the merged draft; re-extracting replaces previous AI tasks instead of duplicating");
   }
 
   // ---------- 送出 → 通知全組（送出的人除外） ----------

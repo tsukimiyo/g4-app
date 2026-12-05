@@ -39,9 +39,12 @@ const ERROR_PREVIEW = 500;
  * W2（import 有 milestone_id，spec-changes #29 #31）：
  * - body = ExtractWeek2Input（lockToken）；呼叫 LLM 前先確認持有編輯鎖，免得白花 API 費用
  * - AI 的截止日上限用 Milestone 的結束日
- * - 第 4 步改成 merge_week2_extract：把任務「加在」這個 Milestone 目前的草稿後面
+ * - 第 4 步改成 merge_week2_extract：把任務加進這個 Milestone 目前的草稿
  *   （沒有開著的草稿就先複製生效中的任務），同一個 transaction 再檢查一次編輯鎖
+ *   - 草稿裡上一份逐字稿的 AI 任務（還沒生效的）會被這次的結果「取代」，不會重複累加；
+ *     手動新增的任務與已生效的任務保留（一份草稿只對應一份逐字稿的依據）
  * - 回傳 Week2DraftWithWarnings（201）
+ * - 重送（前端沒收到回應）：status = done 且已併入開著的草稿 → 直接回傳那份草稿（200），不再呼叫 LLM
  *
  * 已知限制：函式在 LLM 執行中被平台強制中止（超過 maxDuration）時，status 會停在 extracting，
  * 這份 import 就不能再 extract，要重新上傳。
@@ -59,7 +62,6 @@ export const POST = handle(async (req: Request, ctx: Ctx<"iid">) => {
   if (row.meeting_date === null) {
     throw new ApiError(409, "MEETING_DATE_MISSING", "請先在發言者對應頁補上討論日期");
   }
-  assertExtractable(row.status);
 
   if (row.milestone_id !== null && lockToken !== null) {
     await assertMilestoneLock(db, {
@@ -68,7 +70,16 @@ export const POST = handle(async (req: Request, ctx: Ctx<"iid">) => {
       memberId: member.id,
       lockToken,
     });
+    // 前端沒收到上一次的回應（逾時、斷線）而重送：已經併進開著的草稿 → 直接回傳那份草稿（200）
+    if (row.status === "done") {
+      const merged = await mergedDraft(db, row.id, row.milestone_id);
+      if (merged) {
+        const context = await week2Context(db, row.project_id, row.milestone_id);
+        return json(week2DraftResponse(merged, context));
+      }
+    }
   }
+  assertExtractable(row.status);
 
   const claimed = await db
     .from("transcript_imports")
@@ -195,6 +206,19 @@ async function extractIntoMilestone(
     failWeek2Draft(error);
   }
   return week2DraftResponse(data as DraftRow, context);
+}
+
+/** 這份逐字稿已經併入、仍在編輯中的 Milestone 草稿；沒有 = null */
+async function mergedDraft(db: Db, importId: string, milestoneId: string) {
+  const { data, error } = await db
+    .from("division_drafts")
+    .select("*")
+    .eq("milestone_id", milestoneId)
+    .eq("import_id", importId)
+    .eq("status", "draft")
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }
 
 function assertExtractable(status: string) {
