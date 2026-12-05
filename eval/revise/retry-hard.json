@@ -1,0 +1,51 @@
+{
+  "id": "retry-hard",
+  "transcript": "script-hard.txt",
+  "notes": "重試同一份逐字稿（LINE 匯出、跨兩天）。財報數據兩人合做（各有 part）。目前清單是上一次抽取的結果，標題措辭不同。應該什麼都不新增、不改負責人與截止日（全程沒提截止日，都要維持 null）。",
+  "members": ["李宗翰", "許雅婷", "鄭博文", "周品妤"],
+  "finalDeadline": "2027-01-08",
+  "milestone": { "name": "期末報告", "startDate": "2026-11-18", "endDate": "2027-01-08" },
+  "current": {
+    "tasks": [
+      {
+        "title": "抓統一與大成財報",
+        "keywords": ["數據", "資料", "蒐集", "收集", "抓", "財報"],
+        "owners": ["許雅婷", "周品妤"],
+        "parts": { "許雅婷": "統一", "周品妤": "大成" },
+        "deadline": null,
+        "deadlineText": null
+      },
+      {
+        "title": "做比率分析",
+        "keywords": ["比率"],
+        "owners": ["鄭博文"],
+        "deadline": null,
+        "deadlineText": null
+      },
+      {
+        "title": "寫產業分析",
+        "keywords": ["產業"],
+        "owners": ["李宗翰"],
+        "deadline": null,
+        "deadlineText": null
+      },
+      {
+        "title": "統整書面報告",
+        "keywords": ["書面", "統整", "整合", "彙整"],
+        "owners": ["李宗翰"],
+        "deadline": null,
+        "deadlineText": null
+      },
+      {
+        "title": "準備上台簡報",
+        "keywords": ["準備", "簡報", "投影片", "ppt", "上台"],
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null
+      }
+    ],
+    "openQuestions": ["上台報告還沒有人負責"]
+  },
+  "added": [],
+  "optional": []
+}

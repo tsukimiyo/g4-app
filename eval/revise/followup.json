@@ -1,0 +1,67 @@
+{
+  "id": "followup",
+  "transcript": "script-followup.txt",
+  "notes": "第二次討論：流程圖換人（柏翰→冠廷，截止日不變）、prototype 延到 12/12、影片原本沒人負責→育誠 12/18、新增訪談摘要（柏翰，下週一=12/7）。feedback 說做完了、說明文字照舊 → 不該改。冠廷開玩笑要全部給品妤 → 不該改任何負責人。海報沒結論 → 不能變成有人負責的任務（列成沒人負責的任務或 openQuestions 都可以）。「訂報告教室」是手動新增、討論完全沒提 → 原樣保留。",
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "finalDeadline": "2026-12-20",
+  "milestone": { "name": "期末專題", "startDate": "2026-11-30", "endDate": "2026-12-20" },
+  "current": {
+    "tasks": [
+      {
+        "title": "整理教授 feedback",
+        "keywords": ["feedback", "回饋"],
+        "owners": ["品妤"],
+        "deadline": "2026-12-04",
+        "deadlineText": "這週五前"
+      },
+      {
+        "title": "修改流程圖",
+        "keywords": ["流程圖"],
+        "owners": ["柏翰"],
+        "deadline": "2026-12-07",
+        "deadlineText": "下週一前",
+        "expect": { "owners": ["冠廷"], "deadline": "2026-12-07" }
+      },
+      {
+        "title": "做 prototype 畫面",
+        "keywords": ["prototype", "畫面"],
+        "owners": ["詩涵"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前",
+        "expect": { "owners": ["詩涵"], "deadline": "2026-12-12" }
+      },
+      {
+        "title": "寫說明文字",
+        "keywords": ["說明"],
+        "owners": ["育誠"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前"
+      },
+      {
+        "title": "錄 demo 影片",
+        "keywords": ["影片"],
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null,
+        "expect": { "owners": ["育誠"], "deadline": "2026-12-18" }
+      },
+      {
+        "title": "訂報告教室",
+        "keywords": ["教室"],
+        "owners": ["品妤"],
+        "deadline": "2026-12-15",
+        "deadlineText": null
+      }
+    ],
+    "openQuestions": ["影片還沒有人負責"]
+  },
+  "added": [
+    {
+      "title": "寫使用者訪談摘要",
+      "keywords": ["訪談"],
+      "owners": ["柏翰"],
+      "deadline": "2026-12-07"
+    }
+  ],
+  "optional": [{ "title": "做海報", "keywords": ["海報"] }]
+}

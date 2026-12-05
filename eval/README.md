@@ -8,10 +8,13 @@ eval/
 ├─ gold/          人工標註（與逐字稿同名的 .json）
 ├─ cache-demo/    demo 用的 LLM 回應快取（LLM_USE_CACHE=1 時讀取；要 commit）
 ├─ neutral/       「有疑問」中性改寫的測試句（cases.json）
+├─ revise/        「依逐字稿修改現有分工」的案例（目前清單＋逐字稿＋預期改動）
 ├─ out/           每次執行的結果（不 commit）
 ├─ run-eval.ts
 ├─ run-eval-neutral.ts   pnpm eval --neutral
-└─ neutral-score.ts      中性改寫的計分（純函式）
+├─ neutral-score.ts      中性改寫的計分（純函式）
+├─ run-eval-revise.ts    pnpm eval --revise
+└─ revise-score.ts       修改現有分工的計分（純函式）
 ```
 
 ## 逐字稿清單（12/6 前要有 5 份）
@@ -72,3 +75,25 @@ eval/
 | 日期 | prompt 版本 | 句數 | 次數 | 改寫失敗 | 殘留字眼（須 = 0） | 重點保留率（≥ 90%） | 超過 60 字 | 備註 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-05 | v1 | 14 | 3 | 0 | 0 | 98% | 0 | 唯一漏掉的是 english 一次寫成「投影片」，屬於同義詞沒列到，已補進 cases；OpenAI `gpt-6.1-terra` |
+
+## 修改現有分工（`pnpm eval --revise`）
+
+`reviseDivision()`（`lib/agent/revise-division.ts`）：給目前的任務清單＋逐字稿，只回新增與改動，不重新產生整份。改 `lib/agent/prompts/revise-division.ts` 後要跑，加 `--runs=3` 看穩定度；可加案例名稱只跑一份（例如 `pnpm eval --revise followup`）。
+
+案例在 `revise/*.json`：`current` 是目前的清單（名字寫負責人；有 `expect` 的任務是這次討論該改成的樣子，沒有 `expect` 就是不該被改），`added` 是該新增的任務，`optional` 是新增也可以、但一定要沒人負責的任務。
+
+| 案例 | 測什麼 |
+| --- | --- |
+| `retry-silent-member` | 重試同一份逐字稿（線上 bug：逾時後重試任務被重複追加）；目前清單的標題措辭和逐字稿不同 |
+| `retry-hard` | 同上，LINE 匯出、多人負責同一項、全程沒有截止日 |
+| `followup` | 第二次討論（`script-followup.txt`）：換人、延期、原本沒人負責的被認領、新增一項、沒結論的海報、開玩笑要全部給一個人、討論沒提到的手動任務 |
+| `cumulative` | 真實用法：整份 LINE 聊天紀錄重新匯出（`script-cumulative.txt`，11/30 第一次分工＋12/08 進度討論），目前清單是前半整理出來的。前半只是重提，不能改；前半的相對日期以最後一天換算會算錯（spec-changes「已知限制」），不能拿來改截止日 |
+| `cumulative-manual-edits` | 同上，但組員在 app 裡手動改過截止日、加過負責人：重新上傳的舊討論不能把手動改的值改回去 |
+
+指標：重複追加、亂填負責人、不該改卻改了（三個都須 = 0，> 0 時 exit 1）；改動正確率（≥ 90%）、新增正確率（≥ 80%）；改標題只記錄。
+
+| 日期 | prompt 版本 | 案例數 | 次數 | 重複追加（須 = 0） | 亂填負責人（須 = 0） | 不該改卻改了（須 = 0） | 改動正確率（≥ 90%） | 新增正確率（≥ 80%） | 改標題 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | v1 | 3 | 3 | 0 | 0 | 0 | 100% | 100% | 0 | 第一版；兩個重試案例都沒有新增、沒有改動；followup 的海報 3 次都放 openQuestions 沒列成任務；OpenAI `gpt-6.1-terra` |
+| 2026-12-05 | v1 | 2 | 3 | 0 | 0 | 9 | 100% | 100% | 0 | 只跑新加的 `cumulative`、`cumulative-manual-edits`：每次都把 feedback 的截止日從 12/04 改成 12/11（舊討論的「這週五前」以 12/08 重算）；手動改過的說明文字截止日被改回 12/10（案例的「照原本的進度」有歧義，已改成「我這邊沒問題」）；OpenAI `gpt-6.1-terra` |
+| 2026-12-05 | v2 | 5 | 3 | 0 | 0 | 0 | 100% | 100% | 0 | 全部 5 個案例；prompt 開頭說明「清單是最新狀態、逐字稿常是整份重新匯出」，舊討論的說法以清單為準，只有後來改口才改；不重新換算舊討論的相對日期；OpenAI `gpt-6.1-terra` |

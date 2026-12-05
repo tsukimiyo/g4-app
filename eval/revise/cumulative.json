@@ -1,0 +1,67 @@
+{
+  "id": "cumulative",
+  "transcript": "script-cumulative.txt",
+  "notes": "真實用法：LINE 整份聊天紀錄再匯出一次，前半是第一次分工（11/30，已經抽取成目前清單），後半是 12/08 的進度討論。前半只是重提，不該改任何東西；特別是相對日期目前都以最後一天（12/08）換算，前半的「這週五前」「下週一前」重算會變成 12/11、12/14（錯），不能拿來改截止日。後半：流程圖換冠廷、這週五前=12/11；prototype 延到 12/12；影片育誠 12/18；新增訪談摘要柏翰、下週一前=12/14。海報沒結論、開玩笑要全部給品妤不算。",
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "finalDeadline": "2026-12-20",
+  "milestone": { "name": "期末專題", "startDate": "2026-11-30", "endDate": "2026-12-20" },
+  "current": {
+    "tasks": [
+      {
+        "title": "整理教授 feedback",
+        "keywords": ["feedback", "回饋"],
+        "owners": ["品妤"],
+        "deadline": "2026-12-04",
+        "deadlineText": "這週五前"
+      },
+      {
+        "title": "修改流程圖",
+        "keywords": ["流程圖"],
+        "owners": ["柏翰"],
+        "deadline": "2026-12-07",
+        "deadlineText": "下週一前",
+        "expect": { "owners": ["冠廷"], "deadline": "2026-12-11" }
+      },
+      {
+        "title": "做 prototype 畫面",
+        "keywords": ["prototype", "畫面"],
+        "owners": ["詩涵"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前",
+        "expect": { "owners": ["詩涵"], "deadline": "2026-12-12" }
+      },
+      {
+        "title": "寫說明文字",
+        "keywords": ["說明"],
+        "owners": ["育誠"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前"
+      },
+      {
+        "title": "錄 demo 影片",
+        "keywords": ["影片"],
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null,
+        "expect": { "owners": ["育誠"], "deadline": "2026-12-18" }
+      },
+      {
+        "title": "訂報告教室",
+        "keywords": ["教室"],
+        "owners": ["品妤"],
+        "deadline": "2026-12-15",
+        "deadlineText": null
+      }
+    ],
+    "openQuestions": ["影片還沒有人負責"]
+  },
+  "added": [
+    {
+      "title": "寫使用者訪談摘要",
+      "keywords": ["訪談"],
+      "owners": ["柏翰"],
+      "deadline": "2026-12-14"
+    }
+  ],
+  "optional": [{ "title": "做海報", "keywords": ["海報"] }]
+}

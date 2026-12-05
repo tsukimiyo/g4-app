@@ -6,6 +6,7 @@
 //   pnpm eval --save-cache             順便把回應存進 eval/cache-demo/（demo 備案，要 commit）
 //   pnpm eval --runs=5                 每份逐字稿跑 5 次，看結果穩不穩定（費用 × 5）
 //   pnpm eval --neutral                改跑「有疑問」中性改寫的評估（見 run-eval-neutral.ts，可加 --runs=N）
+//   pnpm eval --revise                 改跑「依逐字稿修改現有分工」的評估（見 run-eval-revise.ts，可加 --runs=N、案例名稱）
 //
 // 流程：對 eval/gold/*.json 逐一
 //   1. parseTxt() → 用 gold 的 members 名字直接對應（不經過發言者對應頁）
@@ -159,6 +160,11 @@ async function main() {
     return;
   }
   const filters = args.filter((a) => !a.startsWith("--"));
+  if (args.includes("--revise")) {
+    const { runReviseEval } = await import("./run-eval-revise");
+    await runReviseEval(EVAL_DIR, runs, filters);
+    return;
+  }
 
   const { extractDivisionDetailed } = await import("@/lib/agent/extract-division");
   const { describeMembers, demoCacheKey, writeDemoCache } = await import("@/lib/agent/demo-cache");

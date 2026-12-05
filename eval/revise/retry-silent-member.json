@@ -1,0 +1,50 @@
+{
+  "id": "retry-silent-member",
+  "transcript": "script-silent-member.txt",
+  "notes": "重試同一份逐字稿（線上 bug：逾時後重試，任務被重複追加）。目前清單是上一次抽取的結果，標題措辭和 gold 略有不同。應該什麼都不新增、不改負責人與截止日。",
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "finalDeadline": "2026-12-20",
+  "milestone": { "name": "期末專題", "startDate": "2026-11-30", "endDate": "2026-12-20" },
+  "current": {
+    "tasks": [
+      {
+        "title": "整理教授回饋",
+        "keywords": ["feedback", "回饋"],
+        "owners": ["品妤"],
+        "deadline": "2026-12-04",
+        "deadlineText": "這週五前"
+      },
+      {
+        "title": "修改流程圖",
+        "keywords": ["流程圖"],
+        "owners": ["柏翰"],
+        "deadline": "2026-12-07",
+        "deadlineText": "下週一前"
+      },
+      {
+        "title": "製作 prototype",
+        "keywords": ["prototype", "畫面"],
+        "owners": ["詩涵"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前"
+      },
+      {
+        "title": "撰寫說明文字",
+        "keywords": ["說明"],
+        "owners": ["育誠"],
+        "deadline": "2026-12-10",
+        "deadlineText": "12/10 前"
+      },
+      {
+        "title": "錄製 demo 影片",
+        "keywords": ["影片"],
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null
+      }
+    ],
+    "openQuestions": ["影片還沒有人負責"]
+  },
+  "added": [],
+  "optional": []
+}
