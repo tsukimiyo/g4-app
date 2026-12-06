@@ -120,7 +120,8 @@ try {
   assert.equal(q.question, "進度和上次一樣嗎？");
   assert.equal(q.source, "assigned");
   assert.equal(q.rechecked, false);
-  assert.ok(!JSON.stringify(inboxA.data).includes(b), "回報人的收件匣不能出現檢查人 id");
+  // 只看「收到的疑問」：A 自己也可能被隨機分到檢查 B 的回報，那時 toReview 裡的 B 是回報人、不是檢查人
+  assert.ok(!JSON.stringify(inboxA.data.questions).includes(b), "回報人收到的疑問不能出現檢查人 id");
   const direct = await A.client.from("reviews").select("*");
   assert.ok(direct.error || direct.data.length === 0, "reviews 不能被前端直接讀");
   const qNote = (await notes(pid, "review_question")).find((n) => n.member_id === a);

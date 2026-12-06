@@ -9,6 +9,8 @@ export const TranscriptMessage = z.object({
   speakerRaw: z.string().min(1).max(20), // 逐字稿裡寫的名字
   memberId: id.nullable(), // 對應到的組員；非組員或未對應為 null
   text: z.string().min(1),
+  // 這句是哪一天說的（聊天室匯入會跨好幾天）；沒有 = 用 import 的 meetingDate（逐字稿上傳都是這樣）
+  date: ymd.optional(),
 });
 export type TranscriptMessage = z.infer<typeof TranscriptMessage>;
 

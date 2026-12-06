@@ -31,6 +31,19 @@ describe("formatMessageLines", () => {
     expect(line).toBe("[#0 11/16 13:05 助教（非組員）] 我來整理 feedback");
   });
 
+  it("訊息有自己的日期（聊天室匯入）就用它，沒有的用討論日期", () => {
+    const lines = formatMessageLines(
+      [msg({ idx: 0, date: "2026-11-14" }), msg({ idx: 1, time: null, date: "2026-11-15" }), msg({ idx: 2 })],
+      members,
+      "2026-11-16",
+    );
+    expect(lines).toEqual([
+      "[#0 11/14 13:05 品妤] 我來整理 feedback",
+      "[#1 11/15 品妤] 我來整理 feedback",
+      "[#2 11/16 13:05 品妤] 我來整理 feedback",
+    ]);
+  });
+
   it("沒有時間就只寫日期", () => {
     const [line] = formatMessageLines([msg({ time: null })], members, "2026-11-16");
     expect(line).toBe("[#0 11/16 品妤] 我來整理 feedback");

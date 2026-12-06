@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"channels": {
                   Row: {
-                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"is_private": boolean,"name": string,"project_id": string
+                    "allow_ai": boolean,"created_at": string,"created_by": string | null,"id": string,"is_default": boolean,"is_private": boolean,"milestone_id": string | null,"name": string,"project_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"name": string,"project_id": string
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"milestone_id"?: string | null,"name": string,"project_id": string
                   }
                   Update: {
-                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"name"?: string,"project_id"?: string
+                    "allow_ai"?: boolean,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_default"?: boolean,"is_private"?: boolean,"milestone_id"?: string | null,"name"?: string,"project_id"?: string
                   }
                   Relationships: [
                     {
@@ -66,6 +66,12 @@ isOneToOne: false
       columns: ["created_by","project_id"]
 isOneToOne: false
       referencedRelation: "members"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "channels_milestone_project_fkey"
+      columns: ["milestone_id","project_id"]
+isOneToOne: false
+      referencedRelation: "milestones"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "channels_project_id_fkey"
@@ -525,17 +531,23 @@ isOneToOne: false
                   ]
                 },"transcript_imports": {
                   Row: {
-                    "created_at": string,"created_by": string,"error": string | null,"id": string,"meeting_date": string | null,"message_count": number,"milestone_id": string | null,"project_id": string,"status": string,"title": string | null
+                    "channel_id": string | null,"created_at": string,"created_by": string,"error": string | null,"id": string,"meeting_date": string | null,"message_count": number,"messages_until": string | null,"milestone_id": string | null,"project_id": string,"status": string,"title": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count": number,"milestone_id"?: string | null,"project_id": string,"status": string,"title"?: string | null
+                    "channel_id"?: string | null,"created_at"?: string,"created_by": string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count": number,"messages_until"?: string | null,"milestone_id"?: string | null,"project_id": string,"status": string,"title"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count"?: number,"milestone_id"?: string | null,"project_id"?: string,"status"?: string,"title"?: string | null
+                    "channel_id"?: string | null,"created_at"?: string,"created_by"?: string,"error"?: string | null,"id"?: string,"meeting_date"?: string | null,"message_count"?: number,"messages_until"?: string | null,"milestone_id"?: string | null,"project_id"?: string,"status"?: string,"title"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "transcript_imports_channel_project_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "transcript_imports_created_by_fkey"
       columns: ["created_by"]
 isOneToOne: false
@@ -557,14 +569,14 @@ isOneToOne: false
                   ]
                 },"transcript_messages": {
                   Row: {
-                    "idx": number,"import_id": string,"member_id": string | null,"speaker_raw": string,"text": string,"time": string | null
+                    "date": string | null,"idx": number,"import_id": string,"member_id": string | null,"speaker_raw": string,"text": string,"time": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "idx": number,"import_id": string,"member_id"?: string | null,"speaker_raw": string,"text": string,"time"?: string | null
+                    "date"?: string | null,"idx": number,"import_id": string,"member_id"?: string | null,"speaker_raw": string,"text": string,"time"?: string | null
                   }
                   Update: {
-                    "idx"?: number,"import_id"?: string,"member_id"?: string | null,"speaker_raw"?: string,"text"?: string,"time"?: string | null
+                    "date"?: string | null,"idx"?: number,"import_id"?: string,"member_id"?: string | null,"speaker_raw"?: string,"text"?: string,"time"?: string | null
                   }
                   Relationships: [
                     {
@@ -613,6 +625,9 @@ isOneToOne: false
                            },
 "delete_week2_milestone":
 { Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
+                           },
+"ensure_week2_discussion_channel":
+{ Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
                            },
 "is_member":
 { Args: { "p_project_id": string }; Returns: boolean

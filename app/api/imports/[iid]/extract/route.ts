@@ -238,7 +238,7 @@ function assertExtractable(status: string) {
 async function loadMessages(db: Db, iid: string): Promise<TranscriptMessage[]> {
   const { data, error } = await db
     .from("transcript_messages")
-    .select("idx, time, speaker_raw, member_id, text")
+    .select("idx, time, speaker_raw, member_id, text, date")
     .eq("import_id", iid)
     .order("idx");
   if (error) throw error;
@@ -249,6 +249,7 @@ async function loadMessages(db: Db, iid: string): Promise<TranscriptMessage[]> {
       speaker_raw: string;
       member_id: string | null;
       text: string;
+      date: string | null;
     }[]
   ).map((m) => ({
     idx: m.idx,
@@ -256,6 +257,8 @@ async function loadMessages(db: Db, iid: string): Promise<TranscriptMessage[]> {
     speakerRaw: m.speaker_raw,
     memberId: m.member_id,
     text: m.text,
+    // 只有聊天室匯入有；逐字稿上傳沒有這個欄位，送給 AI 的內容與以前完全相同
+    ...(m.date ? { date: m.date } : {}),
   }));
 }
 

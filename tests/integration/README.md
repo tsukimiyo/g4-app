@@ -13,11 +13,12 @@ The suites use the existing SDK and create independent temporary accounts and pr
 
 ## D Week 2 suites
 
-Same setup. `test-week2-imports-notifications.mjs` hits the demo LLM cache only when the dev server runs with `LLM_USE_CACHE=1` (otherwise the extract-success part is skipped). `test-week2-reports-reviews.mjs` also calls `/api/cron/tick`, so the dev server and the suite must load the same `CRON_SECRET` (use one local env file for both).
+Same setup. `test-week2-imports-notifications.mjs` hits the demo LLM cache only when the dev server runs with `LLM_USE_CACHE=1` (otherwise the extract-success part is skipped). `test-week2-reports-reviews.mjs` also calls `/api/cron/tick`, so the dev server and the suite must load the same `CRON_SECRET` (use one local env file for both). `test-week2-chat-imports.mjs` needs no LLM: if the dev server has a working LLM key, its one extract call is real (a single short test message); otherwise that step only checks the failure path.
 
 ```powershell
 node --env-file=.env.local tests/integration/test-week2-imports-notifications.mjs
 node --env-file=.env.local tests/integration/test-week2-reports-reviews.mjs
+node --env-file=.env.local tests/integration/test-week2-chat-imports.mjs
 ```
 
 They cover milestone transcript import (edit lock, `autoMapped`, extract merged into the open draft), division notifications with RLS, routine report periods, anonymous review dispatch, questions, re-report, test-mode reminders, `nextReportAt` and the cron secret.
