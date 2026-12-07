@@ -29,7 +29,7 @@ export const POST = handle(async (req: Request) => {
       case "NOT_MEMBER": throw new ApiError(403, "NOT_MEMBER", "你不是這個專題的組員");
       case "NOT_ASSIGNEE": throw new ApiError(403, "NOT_ASSIGNEE", "你不是這項任務的負責人");
       case "TASK_INACTIVE": throw new ApiError(409, "TASK_INACTIVE", "此任務已不屬於生效的分工");
-      case "FREQUENCY_NOT_SET": throw new ApiError(409, "FREQUENCY_NOT_SET", "請先設定回報頻率，或使用自由回報");
+      case "FREQUENCY_NOT_SET": throw new ApiError(409, "FREQUENCY_NOT_SET", "請先設定回報頻率才能回報");
       case "CHECKIN_REQUEST_CONFLICT": throw new ApiError(409, "CHECKIN_REQUEST_CONFLICT", "這次回報識別碼已被使用");
       case "ROUTINE_ALREADY_REPORTED": throw new ApiError(409, "ROUTINE_ALREADY_REPORTED", "這一期和下一期都已經回報過了，可以改用自由回報");
       case "CHECKIN_INVALID": throw new ApiError(400, "VALIDATION_FAILED", "回報內容不正確");

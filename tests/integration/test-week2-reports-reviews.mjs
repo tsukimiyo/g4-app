@@ -80,6 +80,10 @@ try {
   assert.equal(await assignedFor(b2.data.checkin.id), null);
   assert.equal(check(await admin.from("checkin_review_jobs").select("processed_at").in("checkin_id", [a1.data.checkin.id, b1.data.checkin.id, b2.data.checkin.id])).filter((j) => !j.processed_at).length, 0);
   // C 的自由回報 → 從 b1、b2 中挑一筆（自由回報也分配）
+  // 12/8 決議：沒設頻率不能回報（自由回報也一樣）
+  expect(await report(C, tasks.TC, "free", 50, "畫面完成一半"), 409, "FREQUENCY_NOT_SET");
+  for (const [actor, tid] of [[C, tasks.TC], [A, tasks.TAB]])
+    expect(await request(`/api/tasks/${tid}/frequency`, actor, { reportEveryDays: 7, reportTime: "21:00" }, "PUT"), 200);
   const c1 = await report(C, tasks.TC, "free", 50, "畫面完成一半");
   expect(c1, 201);
   const rC = await assignedFor(c1.data.checkin.id);

@@ -10,9 +10,15 @@ import { id } from "./common";
  * - recheck_missed：被提出疑問後超過期限沒有重新回報（全組）
  * - report_due：例行回報時間到了（只有負責人）
  * - report_overdue：例行回報超過 2 小時沒有回報（只有負責人，私下提醒）
+ * - frequency_needed：分工生效後，你有任務還沒設定回報頻率（只有負責人；設定前不能回報）
+ * - milestone_updated：有人修改了 Milestone 的名稱或日期（全組，修改的人除外）
+ * - milestone_deleted：有人刪除了還沒有任務的 Milestone（全組，刪除的人除外）
  */
 export const NotificationKind = z.enum([
   "division_activated",
+  "frequency_needed",
+  "milestone_updated",
+  "milestone_deleted",
   "review_assigned",
   "review_question",
   "recheck_disputed",

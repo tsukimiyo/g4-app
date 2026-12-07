@@ -122,6 +122,7 @@ export function canSwitchToFree(error: unknown) {
   return (
     error instanceof ApiClientError &&
     error.status === 409 &&
-    ["ROUTINE_ALREADY_REPORTED", "FREQUENCY_NOT_SET"].includes(error.code)
+    // 沒設頻率時自由回報也不行（12/8 決議），所以只有「這期已回報」能改用自由回報
+    error.code === "ROUTINE_ALREADY_REPORTED"
   );
 }

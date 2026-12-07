@@ -4,6 +4,8 @@ import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { FrequencyInput } from "@/lib/schemas/api";
 import { id } from "@/lib/schemas/common";
+import { bestEffort } from "@/lib/notifications/notify";
+import { resolveFrequencyNeeded } from "@/lib/notifications/frequency-needed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { toHm } from "@/lib/time";
@@ -51,6 +53,8 @@ export const PUT = handle(async (req: Request, ctx: Ctx<"tid">) => {
   }
   if (!data) throw new ApiError(500, "INTERNAL", "設定回報頻率失敗");
   const task = data as Database["public"]["Tables"]["tasks"]["Row"];
+  // D：這個 Milestone 都設定好了 → 「請設定回報頻率」通知自動已讀
+  await bestEffort(() => resolveFrequencyNeeded(db, task.id));
   return json({
     id: task.id,
     projectId: task.project_id,

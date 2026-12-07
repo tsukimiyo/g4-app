@@ -686,6 +686,9 @@ isOneToOne: false
 "update_week2_draft":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
                            },
+"update_week2_milestone":
+{ Args: { "p_end_date": string,"p_member_id": string,"p_milestone_id": string,"p_name": string,"p_project_id": string,"p_start_date": string }; Returns: Json
+                           },
 "week2_milestone_lease":
 { Args: { "p_action": string,"p_idle_ms"?: number,"p_lock_token"?: string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
                            },

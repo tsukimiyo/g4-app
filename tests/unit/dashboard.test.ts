@@ -50,8 +50,11 @@ describe("personal dashboard", () => {
   it("uses the server schedule in Taipei time", () => {
     const now = new Date("2026-12-04T01:00:00Z");
     const task = { ...base, reportEveryDays: 3, nextReportAt: "2026-12-05T13:00:00Z" };
-    expect(nextReportLabel(task, now)).toBe("12/5 21:00");
-    expect(nextReportLabel({ ...task, nextReportAt: "2026-12-04T13:00:00Z" }, now)).toBe("21:00");
+    // 12/8 決議：一律帶日期，今天／明天另外標示
+    expect(nextReportLabel(task, now)).toBe("明天 12/5 21:00");
+    expect(nextReportLabel({ ...task, nextReportAt: "2026-12-04T13:00:00Z" }, now)).toBe(
+      "今天 12/4 21:00",
+    );
     expect(nextReportLabel({ ...task, nextReportAt: "invalid" }, now)).toBe("待排程");
     expect(nextReportLabel({ ...task, progress: 100 }, now)).toBe("已完工");
   });

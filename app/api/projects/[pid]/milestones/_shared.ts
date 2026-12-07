@@ -14,7 +14,8 @@ export function failMilestone(error: { code?: string; message: string }): never 
     case "MILESTONE_NOT_FOUND": throw new ApiError(404, "MILESTONE_NOT_FOUND", "找不到這個里程碑");
     case "NOT_MEMBER": throw new ApiError(403, "NOT_MEMBER", "你不是這個專題的組員");
     case "EDIT_LOCK_LOST": throw new ApiError(409, "EDIT_LOCK_LOST", "編輯權已失效，請重新進入");
-    case "MILESTONE_EDITING": throw new ApiError(409, "MILESTONE_EDITING", "有人正在編輯分工，暫時無法刪除");
+    case "MILESTONE_EDITING": throw new ApiError(409, "MILESTONE_EDITING", "有人正在編輯分工，請稍後再試");
+    case "MILESTONE_HAS_TASKS": throw new ApiError(409, "MILESTONE_HAS_TASKS", "這個 Milestone 已經有任務，不能刪除");
   }
   if (error.code === "23514") throw new ApiError(400, "VALIDATION_FAILED", "里程碑名稱或日期區間不正確");
   throw error;

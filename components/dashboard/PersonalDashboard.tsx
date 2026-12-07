@@ -1,8 +1,9 @@
 "use client";
 
-// owner: A | Week 2 personal dashboard. B owns project navigation.
+// owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
+// 四個區塊：需要你處理（顏色＝緊急程度）、我的任務、匿名檢查、其他通知。時間一律帶日期。
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Banner,
   Button,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
-import { timeLabel } from "@/lib/format-time";
 import { todayInTaipei } from "@/lib/time";
 import {
   demoMembers,
@@ -23,7 +23,18 @@ import {
   markDashboardRead,
   type DashboardData,
 } from "./dashboard-data";
-import { deadlineLabel, nextReportLabel, type DashboardTask } from "./dashboard-model";
+import {
+  REPRESENTED_KINDS,
+  actionItems,
+  dateTimeLabel,
+  deadlineLabel,
+  frequencyHref,
+  nextReportLabel,
+  otherNotifications,
+  type ActionItem,
+  type DashboardTask,
+  type Urgency,
+} from "./dashboard-model";
 
 import {
   readMockQuestions,
@@ -32,6 +43,72 @@ import {
   type Review,
 } from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
+
+const urgencyStyle: Record<Urgency, { row: string; label: string }> = {
+  danger: { row: "border-l-danger bg-danger-soft", label: "text-danger" },
+  warn: { row: "border-l-warn bg-warn-soft", label: "text-warn" },
+  info: { row: "border-l-info bg-info-soft", label: "text-info" },
+  neutral: { row: "border-l-line bg-surface-muted", label: "text-ink-muted" },
+};
+
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="space-y-2">
+      <SectionLabel className="flex items-center gap-1.5 text-sm font-bold text-ink">
+        {title}
+        {count ? (
+          <span className="rounded-full bg-ink px-1.5 text-xs leading-5 text-surface">{count}</span>
+        ) : null}
+      </SectionLabel>
+      {children}
+    </section>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="py-1 text-sm text-ink-muted">{children}</p>;
+}
+
+/** 一列：左邊色條＋短標籤＋標題（＋時間）；通知類可以按 ✕ 標記已讀 */
+function ActionRow({
+  item,
+  busy,
+  onDismiss,
+}: {
+  item: ActionItem;
+  busy: boolean;
+  onDismiss: (id: string) => void;
+}) {
+  const style = urgencyStyle[item.urgency];
+  return (
+    <div className={`flex items-stretch rounded-card border-l-4 ${style.row}`}>
+      <Link href={item.href} className="min-w-0 flex-1 px-3 py-2.5">
+        <p className={`text-xs font-bold ${style.label}`}>{item.label}</p>
+        <p className="break-words text-sm font-bold">{item.title}</p>
+        {item.when && <p className="text-xs text-ink-muted">{item.when}</p>}
+      </Link>
+      {item.notificationId && (
+        <button
+          type="button"
+          aria-label="標記已讀"
+          disabled={busy}
+          onClick={() => onDismiss(item.notificationId!)}
+          className="shrink-0 px-3 text-lg text-ink-muted disabled:opacity-40"
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
 
 function TaskCard({
   task,
@@ -44,53 +121,53 @@ function TaskCard({
   pid: string;
   memberId: string;
 }) {
+  const open = task.progress !== 100;
+  const needsFrequency = open && task.reportEveryDays === null;
   return (
-    <Card className="space-y-3 p-4">
+    <Card className="space-y-2 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-base font-bold">{task.title}</h3>
-          <p className="mt-1 text-sm text-ink-muted">{task.milestoneName}</p>
+          <p className="text-xs text-ink-muted">{task.milestoneName}</p>
         </div>
-        {task.progress !== 100 && (
+        {needsFrequency && task.milestoneId ? (
           <Link
-            className={buttonClass()}
-            href={reportHref(
-              pid,
-              task.id,
-              memberId,
-              task.reportEveryDays !== null ? "routine" : "free",
-            )}
+            className="shrink-0 rounded-lg border border-info bg-info-soft px-3 py-2 text-sm font-bold text-info"
+            href={frequencyHref(pid, task.milestoneId)}
           >
-            回報
+            設定頻率
           </Link>
+        ) : (
+          open && (
+            <Link className={buttonClass()} href={reportHref(pid, task.id, memberId, "routine")}>
+              回報
+            </Link>
+          )
         )}
       </div>
-      {task.progress !== 100 && task.reportEveryDays !== null && (
-        <Link
-          className="text-xs text-ink-muted underline"
-          href={reportHref(pid, task.id, memberId, "free")}
-        >
-          自由回報
-        </Link>
-      )}
       <div className="flex items-center gap-2">
         <ProgressBar value={task.progress} className="flex-1" />
         <ProgressChip value={task.progress} />
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span
-          className={
-            task.progress !== 100 && task.deadline <= today
-              ? "font-bold text-danger"
-              : "text-ink-muted"
-          }
+          className={open && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}
         >
           {deadlineLabel(task, today)}
         </span>
-        {task.progress !== 100 && (
+        {open && !needsFrequency && (
           <span className={task.reportOverdue ? "font-bold text-danger" : "text-ink-muted"}>
             {task.reportOverdue ? "回報逾期・" : ""}下次回報 {nextReportLabel(task)}
           </span>
+        )}
+        {needsFrequency && <span className="text-info">設定回報頻率後才能回報</span>}
+        {open && !needsFrequency && (
+          <Link
+            className="ml-auto text-ink-muted underline"
+            href={reportHref(pid, task.id, memberId, "free")}
+          >
+            自由回報
+          </Link>
         )}
       </div>
     </Card>
@@ -117,7 +194,9 @@ export function PersonalDashboard({
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState("");
-  const [reading, setReading] = useState<string | null>(null);
+  // 按了「已讀」就先從畫面拿掉，不等重新讀取（12/8 決議）
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const autoRead = useRef(new Set<string>());
   useProjectReadRefresh(pid, "dashboard", () => setVersion((value) => value + 1));
   useEffect(() => {
     let cancelled = false;
@@ -143,27 +222,58 @@ export function PersonalDashboard({
       cancelled = true;
     };
   }, [pid, memberId, version, demo]);
+
+  // 已經在「需要你處理」或「匿名檢查」以即時項目呈現的通知，看到就算讀過（導覽列的未讀數才會消失）
+  useEffect(() => {
+    if (demo || !data?.notifications) return;
+    const ids = data.notifications
+      .filter((n) => !n.readAt && REPRESENTED_KINDS.includes(n.kind) && !autoRead.current.has(n.id))
+      .map((n) => n.id);
+    for (const nid of ids) {
+      autoRead.current.add(nid);
+      void markDashboardRead(nid).catch(() => autoRead.current.delete(nid));
+    }
+  }, [data, demo]);
+
   const today = todayInTaipei();
   const openTasks = data?.tasks.filter((task) => task.progress !== 100) ?? [];
   const completed = data?.tasks.filter((task) => task.progress === 100) ?? [];
+  const notifications = (data?.notifications ?? []).filter((n) => !dismissed.has(n.id));
+  const actions = data
+    ? actionItems({
+        pid,
+        tasks: data.tasks,
+        inbox: data.inbox,
+        notifications,
+        links: {
+          report: (taskId) => reportHref(pid, taskId, "", "routine"),
+          question: (reviewId) => reviewHref(pid, "", "notice", reviewId),
+        },
+      })
+    : [];
+  const others = otherNotifications(notifications);
+  const toReview = data?.inbox?.toReview ?? [];
+
   function refresh() {
     setLoading(true);
     setError("");
     setVersion((value) => value + 1);
   }
   async function markRead(notificationId: string) {
-    if (reading) return;
-    setReading(notificationId);
     setReadError("");
+    setDismissed((old) => new Set(old).add(notificationId));
     try {
       await markDashboardRead(notificationId);
-      setVersion((value) => value + 1);
     } catch (err) {
+      setDismissed((old) => {
+        const next = new Set(old);
+        next.delete(notificationId);
+        return next;
+      });
       setReadError(err instanceof Error ? err.message : "標記已讀失敗。");
-    } finally {
-      setReading(null);
     }
   }
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col bg-surface text-ink">
       <header className="flex items-center gap-3 border-b border-line px-5 py-5">
@@ -173,7 +283,7 @@ export function PersonalDashboard({
         <h1 className="min-w-0 flex-1 break-words text-xl font-bold">{data?.title ?? "個人"}</h1>
         {demo && <Tag>Mock 模式</Tag>}
       </header>
-      <div className="space-y-4 px-5 pb-6">
+      <div className="space-y-5 px-5 pb-6">
         {loading ? (
           <p role="status" className="py-5 text-sm text-ink-muted">
             讀取中…
@@ -190,9 +300,8 @@ export function PersonalDashboard({
         ) : (
           data && (
             <>
-              <section aria-label="待處理" className="space-y-2">
-                <SectionLabel>待處理</SectionLabel>
-                {demo ? (
+              {demo ? (
+                <Section title="需要你處理">
                   <>
                     <div className="rounded-card bg-warn-soft p-3">
                       <p className="text-xs font-bold text-warn">分工通知（示意）</p>
@@ -265,108 +374,30 @@ export function PersonalDashboard({
                         </Card>
                       ))}
                   </>
-                ) : (
-                  <>
+                </Section>
+              ) : (
+                <>
+                  <Section title="需要你處理" count={actions.length}>
                     {readError && (
                       <Banner tone="danger" title="通知操作失敗">
                         {readError}
                       </Banner>
                     )}
-                    {data.inbox?.toReview.map((review) => (
-                      <Link
-                        className="block"
-                        key={review.reviewId}
-                        href={reviewHref(pid, "", "check", review.reviewId)}
-                      >
-                        <Card>
-                          <p className="text-xs text-ink-muted">
-                            {review.round === 2 ? "第二次匿名檢查" : "匿名檢查"}
-                          </p>
-                          <p className="font-bold">{review.checkin.taskTitle}</p>
-                        </Card>
-                      </Link>
+                    {actions.length === 0 && <Empty>目前沒有要處理的事。</Empty>}
+                    {actions.map((item) => (
+                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                     ))}
-                    {data.inbox?.questions
-                      .filter((q) => !q.rechecked)
-                      .map((q) => (
-                        <Link
-                          className="block"
-                          key={q.reviewId}
-                          href={reviewHref(pid, "", "notice", q.reviewId)}
-                        >
-                          <Card>
-                            <p className="text-xs text-warn">
-                              Agent・{q.recheckDueAt ? "重新回報" : "收到疑問"}
-                            </p>
-                            <p className="font-bold">{q.taskTitle}</p>
-                            <p className="text-sm">{q.question}</p>
-                            {q.recheckDueAt && (
-                              <p className="text-xs text-ink-muted">
-                                期限 {timeLabel(q.recheckDueAt)}
-                              </p>
-                            )}
-                          </Card>
-                        </Link>
-                      ))}
-                    {openTasks
-                      .filter((task) => task.reportOverdue)
-                      .map((task) => (
-                        <Link
-                          key={task.id}
-                          href={reportHref(pid, task.id, "", "routine")}
-                          className="block rounded-card bg-warn-soft p-3"
-                        >
-                          <p className="text-xs font-bold text-warn">回報逾期</p>
-                          <p className="font-bold">{task.title}</p>
-                        </Link>
-                      ))}
-                    {data.notifications
-                      ?.filter((n) => !n.readAt)
-                      .map((n) => (
-                        <Card key={n.id} className="space-y-2">
-                          <p className="font-bold">{n.title}</p>
-                          {n.body && <p className="text-sm">{n.body}</p>}
-                          <p className="text-xs text-ink-muted">{timeLabel(n.createdAt)}</p>
-                          <div className="flex items-center justify-between gap-2">
-                            {n.kind === "division_activated" &&
-                              n.link?.startsWith(`/p/${encodeURIComponent(pid)}/milestones/`) && (
-                                <Link className="text-sm underline" href={n.link}>
-                                  查看分工
-                                </Link>
-                              )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={reading !== null}
-                              onClick={() => void markRead(n.id)}
-                            >
-                              標記已讀
-                            </Button>
-                          </div>
-                        </Card>
-                      ))}
-                    {!data.notifications?.some((n) => !n.readAt) &&
-                      !data.inbox?.toReview.length &&
-                      !data.inbox?.questions.some((q) => !q.rechecked) &&
-                      !openTasks.some((task) => task.reportOverdue) && (
-                        <p className="py-2 text-sm text-ink-muted">目前沒有待處理事項。</p>
-                      )}
-                  </>
-                )}
-              </section>
-              <section aria-label="我的任務" className="space-y-2">
-                <SectionLabel>我的任務</SectionLabel>
-                {data.tasks.length === 0 && (
-                  <Card>
-                    <p className="text-sm text-ink-muted">目前沒有分配給你的任務。</p>
-                  </Card>
-                )}
+                  </Section>
+                </>
+              )}
+              <Section title="我的任務" count={openTasks.length}>
+                {data.tasks.length === 0 && <Empty>目前沒有分配給你的任務。</Empty>}
                 {openTasks.map((task) => (
                   <TaskCard key={task.id} task={task} today={today} pid={pid} memberId={memberId} />
                 ))}
                 {completed.length > 0 && (
                   <details className="space-y-2">
-                    <summary className="cursor-pointer py-2 text-sm text-ink-muted">
+                    <summary className="cursor-pointer py-1 text-sm text-ink-muted">
                       已完工（{completed.length} 項）
                     </summary>
                     {completed.map((task) => (
@@ -380,9 +411,63 @@ export function PersonalDashboard({
                     ))}
                   </details>
                 )}
-              </section>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-ink-muted">{demo ? "匿名檢查 Mock" : "匿名檢查"}</p>
+              </Section>
+              {!demo && (
+                <>
+                  <Section title="匿名檢查" count={toReview.length}>
+                    {toReview.length === 0 && <Empty>目前沒有要檢查的回報。</Empty>}
+                    {toReview.map((review) => (
+                      <Link
+                        key={review.reviewId}
+                        href={reviewHref(pid, "", "check", review.reviewId)}
+                        className="flex items-center justify-between gap-3 rounded-card border border-line px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs text-ink-muted">
+                            {review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報"}
+                          </p>
+                          <p className="break-words text-sm font-bold">
+                            {review.checkin.taskTitle}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-xs text-ink-muted">
+                          {dateTimeLabel(review.createdAt)}
+                        </span>
+                      </Link>
+                    ))}
+                  </Section>
+                  {others.length > 0 && (
+                    <Section title="其他通知" count={others.length}>
+                      {others.map((n) => (
+                        <div
+                          key={n.id}
+                          className="flex items-center gap-2 border-b border-line py-2 last:border-b-0"
+                        >
+                          <div className="min-w-0 flex-1">
+                            {n.link ? (
+                              <Link href={n.link} className="break-words text-sm">
+                                {n.title}
+                              </Link>
+                            ) : (
+                              <p className="break-words text-sm">{n.title}</p>
+                            )}
+                            <p className="text-xs text-ink-muted">{dateTimeLabel(n.createdAt)}</p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="標記已讀"
+                            onClick={() => void markRead(n.id)}
+                            className="shrink-0 px-2 text-lg text-ink-muted"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </Section>
+                  )}
+                </>
+              )}
+              <div className="flex justify-end">
                 <Button variant="ghost" size="sm" onClick={refresh}>
                   重新整理
                 </Button>

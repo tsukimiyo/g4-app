@@ -146,8 +146,14 @@ try {
   expect(saved, 200);
   const submitted = await request(`/api/drafts/${draft.id}/submit`, mate, { lockToken: token, expectedUpdatedAt: saved.data.draft.updatedAt });
   expect(submitted, 200);
-  const rows = check(await admin.from("notifications").select("member_id, kind, title, link").eq("project_id", pid));
+  const all = check(await admin.from("notifications").select("member_id, kind, title, link").eq("project_id", pid));
+  const rows = all.filter((r) => r.kind === "division_activated");
   assert.deepEqual(rows.map((r) => r.member_id).sort(), memberIds.filter((m) => m !== memberIds[1]).sort());
+  // 12/8：每位有任務、還沒設定頻率的負責人（包含送出的人）都收到「請設定回報頻率」
+  const freq = all.filter((r) => r.kind === "frequency_needed");
+  assert.deepEqual(freq.map((r) => r.member_id).sort(), [...memberIds].sort());
+  assert.equal(freq[0].link, `/p/${pid}/milestones/${mid}/division/frequency`);
+  assert.equal(all.length, rows.length + freq.length);
   for (const r of rows) {
     assert.equal(r.kind, "division_activated");
     assert.ok(r.title.includes("柏翰") && r.title.includes("期中"), r.title);
@@ -155,26 +161,33 @@ try {
   }
   pass("Submit notifies every other member");
 
+  // 12/8：設定好頻率 → 自己的「請設定回報頻率」自動已讀；別人的不受影響
+  const mateTask = check(await admin.from("task_assignees").select("task_id, tasks!inner(milestone_id)").eq("member_id", memberIds[1]).eq("tasks.milestone_id", mid))[0].task_id;
+  expect(await request(`/api/tasks/${mateTask}/frequency`, mate, { reportEveryDays: 7, reportTime: "21:00" }, "PUT"), 200);
+  const freqAfter = check(await admin.from("notifications").select("member_id, read_at").eq("project_id", pid).eq("kind", "frequency_needed"));
+  for (const r of freqAfter) assert.equal(r.read_at !== null, r.member_id === memberIds[1], JSON.stringify(r));
+  pass("Setting the frequency marks that member's frequency reminder as read");
+
   // ---------- 讀取、RLS、已讀 ----------
   const mine = await get(`/api/notifications?projectId=${pid}`, owner);
   expect(mine, 200);
-  assert.equal(mine.data.notifications.length, 1);
-  assert.equal(mine.data.unreadCount, 1);
-  assert.equal((await get("/api/notifications", mate)).data.notifications.length, 0);
+  assert.equal(mine.data.notifications.length, 2); // 分工通知＋請設定回報頻率
+  assert.equal(mine.data.unreadCount, 2);
+  assert.equal((await get("/api/notifications", mate)).data.notifications.length, 1); // 自己的頻率提醒（已讀）
   expect(await get(`/api/notifications?projectId=${pid}`, outsider), 403, "NOT_MEMBER");
   expect(await get("/api/notifications", null), 401, "UNAUTHENTICATED");
   const direct = check(await owner.client.from("notifications").select("member_id"));
-  assert.deepEqual(direct.map((r) => r.member_id), [memberIds[0]], "RLS 只回自己的通知");
+  assert.deepEqual(direct.map((r) => r.member_id), [memberIds[0], memberIds[0]], "RLS 只回自己的通知");
   const anonInsert = await owner.client.from("notifications").insert({ project_id: pid, member_id: memberIds[0], kind: "report_due", title: "x" });
   assert.ok(anonInsert.error, "前端不能直接寫通知");
   // 別人的通知 id 不會被標成已讀
-  const othersId = rows.length && check(await admin.from("notifications").select("id").eq("member_id", memberIds[2]).single()).id;
+  const othersId = rows.length && check(await admin.from("notifications").select("id").eq("member_id", memberIds[2]).eq("kind", "division_activated").single()).id;
   expect(await request("/api/notifications/read", owner, { ids: [othersId] }), 200);
   assert.equal(check(await admin.from("notifications").select("read_at").eq("id", othersId).single()).read_at, null);
   expect(await request("/api/notifications/read", owner, { ids: [] }), 400, "VALIDATION_FAILED");
   const read = await request("/api/notifications/read", owner, { all: true, projectId: pid });
   expect(read, 200);
-  assert.equal(read.data.updated, 1);
+  assert.equal(read.data.updated, 2);
   assert.equal((await get(`/api/notifications?projectId=${pid}`, owner)).data.unreadCount, 0);
   pass("List/unread count via RLS; mark-read only touches the caller's rows");
 

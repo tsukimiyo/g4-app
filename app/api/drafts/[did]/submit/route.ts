@@ -5,6 +5,7 @@ import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { SubmitWeek2DraftInput, Week2SubmitResult } from "@/lib/schemas/week2-division";
 import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2BlockingWarnings } from "@/app/api/drafts/_week2";
 import { notifyProject, bestEffort } from "@/lib/notifications/notify";
+import { notifyFrequencyNeeded } from "@/lib/notifications/frequency-needed";
 import { ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -47,6 +48,14 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
         body: `目前共 ${result.taskCount} 項任務，請查看自己負責的部分。`,
         link: `/p/${row.project_id}/milestones/${result.milestoneId}`,
         excludeMemberId: member.id,
+      }),
+    );
+    await bestEffort(() =>
+      notifyFrequencyNeeded(db, {
+        projectId: row.project_id,
+        milestoneId: result.milestoneId,
+        milestoneName: context.milestone.name,
+        draftId: result.draftId,
       }),
     );
     return json(result);

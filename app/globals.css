@@ -23,6 +23,9 @@
   --color-changed: #fff4cc;
   --color-ok: #2e7d45;
   --color-ok-soft: #ddf0e0;
+  /* 提示（藍）：要你做但不緊急的事，例如分工生效後去設定回報頻率 */
+  --color-info: #2f6bc9;
+  --color-info-soft: #dde8f8;
 
   /* 進度七階段（tasks.progress 的 0/10/25/50/75/90/100），用 ProgressChip / ProgressBar */
   --color-progress-0: #a7acb2;

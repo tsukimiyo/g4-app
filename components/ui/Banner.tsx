@@ -4,12 +4,13 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
 
-export type BannerTone = "warn" | "danger" | "ok";
+export type BannerTone = "warn" | "danger" | "ok" | "info";
 
 const tones: Record<BannerTone, { box: string; title: string; icon: string }> = {
   warn: { box: "border-warn bg-warn-soft", title: "text-warn", icon: "⚠" },
   danger: { box: "border-danger bg-danger-soft", title: "text-danger", icon: "!" },
   ok: { box: "border-ok bg-ok-soft", title: "text-ok", icon: "✓" },
+  info: { box: "border-info bg-info-soft", title: "text-info", icon: "i" },
 };
 
 export type BannerProps = {

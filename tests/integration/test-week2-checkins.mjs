@@ -38,6 +38,7 @@ try {
   expect(await submit(owner,a.current,25,{memberId:mid}),400,"VALIDATION_FAILED");
   expect(await submit(owner,a.current,25,{note:"a".repeat(501)}),400,"VALIDATION_FAILED");
   expect(await submit(owner,a.unset,25,{kind:"routine"}),409,"FREQUENCY_NOT_SET");
+  expect(await submit(owner,a.unset,25),409,"FREQUENCY_NOT_SET"); // 12/8 決議：沒設頻率，自由回報也不行
   assert.equal(await progress(a.current),0);
   assert.equal((await read(admin,"checkins","project_id",pid)).length,0);
   pass("Authentication, membership, assignment, active tasks and valid seven stages");
@@ -53,6 +54,7 @@ try {
   expect(await submit(owner,a.current,75,{requestId,note:"completed part"}),409,"CHECKIN_REQUEST_CONFLICT");
   assert.equal((await read(admin,"checkins","task_id",a.current)).length,2);
   for(const id of [c1.id,c2.id]) assert.equal((await read(admin,"checkin_review_jobs","checkin_id",id)).length,1);
+  check(await admin.from("tasks").update({report_every_days:7}).eq("id",a.unset)); // 設定頻率後才能回報
   const zero=await submit(owner,a.unset,0,{note:"   "});expect(zero,201);assert.equal(zero.data.checkin.note,null);
   pass("Free/routine recording, shared assignee progress, no-progress reports, idempotency and transactional review jobs");
   const pair=await Promise.all([submit(owner,a.current,75),submit(mate,a.current,90)]);

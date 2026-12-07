@@ -1,0 +1,144 @@
+// owner：D（12/8 個人頁改版）
+import { describe, expect, it } from "vitest";
+import {
+  actionItems,
+  dateTimeLabel,
+  otherNotifications,
+  type DashboardTask,
+} from "@/components/dashboard/dashboard-model";
+import type { Notification } from "@/lib/schemas/week2-notifications";
+import type { ReviewInbox } from "@/lib/schemas/week2-reviews";
+
+const now = new Date("2026-12-08T04:00:00Z"); // 台北 12/8 12:00
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const task = (o: Partial<DashboardTask>): DashboardTask => ({
+  id: id(1),
+  title: "任務",
+  milestoneId: id(90),
+  milestoneName: "期中",
+  deadline: "2026-12-20",
+  progress: 25,
+  reportEveryDays: 7,
+  nextReportAt: "2026-12-12T13:00:00Z",
+  reportOverdue: false,
+  ...o,
+});
+const note = (o: Partial<Notification>): Notification => ({
+  id: id(50),
+  projectId: id(70),
+  kind: "division_activated",
+  title: "小華 更新了「期中」的分工",
+  body: null,
+  link: "/p/x/milestones/m",
+  createdAt: "2026-12-08T02:00:00Z",
+  readAt: null,
+  ...o,
+});
+const links = { report: (t: string) => `/report/${t}`, question: (r: string) => `/q/${r}` };
+const run = (o: { tasks?: DashboardTask[]; inbox?: ReviewInbox; notifications?: Notification[] }) =>
+  actionItems({
+    pid: "p",
+    tasks: o.tasks ?? [],
+    inbox: o.inbox,
+    notifications: o.notifications ?? [],
+    links,
+    now,
+  });
+
+describe("dateTimeLabel", () => {
+  it("always includes the date (Taipei), marking today and tomorrow", () => {
+    expect(dateTimeLabel("2026-12-08T13:00:00Z", now)).toBe("今天 12/8 21:00");
+    expect(dateTimeLabel("2026-12-09T13:00:00Z", now)).toBe("明天 12/9 21:00");
+    expect(dateTimeLabel("2026-12-11T01:05:00Z", now)).toBe("12/11 09:05");
+    expect(dateTimeLabel("2026-12-07T16:30:00Z", now)).toBe("今天 12/8 00:30");
+  });
+});
+
+describe("actionItems", () => {
+  it("nothing to do → empty", () => {
+    expect(run({ tasks: [task({})] })).toEqual([]);
+  });
+
+  it("orders by urgency: questioned/overdue (red) → due soon (orange) → frequency (blue) → new division", () => {
+    const inbox: ReviewInbox = {
+      toReview: [],
+      questions: [
+        {
+          reviewId: id(10),
+          checkinId: id(11),
+          taskTitle: "畫流程圖",
+          source: "assigned",
+          round: 1,
+          question: "進度一樣嗎？",
+          reviewedAt: "2026-12-08T01:00:00Z",
+          recheckDueAt: "2026-12-10T01:00:00Z",
+          rechecked: false,
+        },
+        {
+          reviewId: id(12),
+          checkinId: id(13),
+          taskTitle: "已重新回報",
+          source: "assigned",
+          round: 1,
+          question: "?",
+          reviewedAt: "2026-12-08T01:00:00Z",
+          recheckDueAt: "2026-12-10T01:00:00Z",
+          rechecked: true,
+        },
+      ],
+    };
+    const items = run({
+      inbox,
+      tasks: [
+        task({ id: id(2), title: "逾期回報", reportOverdue: true }),
+        task({ id: id(3), title: "快要回報", nextReportAt: "2026-12-08T13:00:00Z" }),
+        task({ id: id(4), title: "沒設頻率A", reportEveryDays: null, nextReportAt: null }),
+        task({ id: id(5), title: "沒設頻率B", reportEveryDays: null, nextReportAt: null }),
+        task({ id: id(6), title: "完工", progress: 100, reportEveryDays: null }),
+      ],
+      notifications: [note({}), note({ id: id(51), readAt: "2026-12-08T03:00:00Z" })],
+    });
+    expect(items.map((i) => [i.urgency, i.label, i.title])).toEqual([
+      ["danger", "回報逾期", "逾期回報"],
+      ["danger", "被質疑・請重新回報", "畫流程圖"],
+      ["warn", "該回報了", "快要回報"],
+      ["info", "設定回報頻率", "「期中」2 項任務還沒設定，設定後才能回報"],
+      ["neutral", "新分工", "小華 更新了「期中」的分工"],
+    ]);
+    expect(items[1]!.when).toBe("期限 12/10 09:00");
+    expect(items[2]!.when).toBe("今天 12/8 21:00");
+    expect(items[3]!.href).toBe(`/p/p/milestones/${id(90)}/division/frequency`);
+    expect(items[4]!.notificationId).toBe(id(50));
+    expect(items.every((i) => !("at" in i))).toBe(true);
+  });
+
+  it("deadline today/tomorrow is orange, past deadline is red", () => {
+    const items = run({
+      tasks: [
+        task({ id: id(7), title: "明天", deadline: "2026-12-09" }),
+        task({ id: id(8), title: "過了", deadline: "2026-12-07" }),
+      ],
+    });
+    expect(items.map((i) => [i.urgency, i.label])).toEqual([
+      ["danger", "已過截止日"],
+      ["warn", "明天截止"],
+    ]);
+  });
+});
+
+describe("otherNotifications", () => {
+  it("keeps unread notices not shown elsewhere", () => {
+    const list = [
+      note({ id: id(1), kind: "milestone_updated" }),
+      note({ id: id(2), kind: "review_assigned" }),
+      note({ id: id(3), kind: "frequency_needed" }),
+      note({ id: id(4), kind: "division_activated" }),
+      note({ id: id(5), kind: "recheck_disputed", readAt: "2026-12-08T00:00:00Z" }),
+      note({ id: id(6), kind: "recheck_missed" }),
+    ];
+    expect(otherNotifications(list).map((n) => n.kind)).toEqual([
+      "milestone_updated",
+      "recheck_missed",
+    ]);
+  });
+});

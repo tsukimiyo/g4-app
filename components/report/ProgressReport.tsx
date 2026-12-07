@@ -16,6 +16,8 @@ import {
 } from "@/components/ui";
 import { canSwitchToFree, loadReport, submitReport, type ReportData } from "./report-data";
 import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
+import { frequencyHref } from "@/components/dashboard/dashboard-model";
+import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 
 export function ProgressReport({
   pid,
@@ -76,6 +78,8 @@ export function ProgressReport({
       setSaving(false);
     }
   }
+  const needsFrequency =
+    !!data && !data.previous && data.task.reportEveryDays === null && !isMilestoneDemo(pid);
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[480px] bg-surface text-ink">
       <header className="flex items-center gap-3 border-b border-line px-5 py-4">
@@ -122,6 +126,15 @@ export function ProgressReport({
                   </Card>
                 </div>
               </div>
+            )}
+            {needsFrequency && data.task.milestoneId && (
+              // 12/8 決議：還沒設定回報頻率的任務不能回報（伺服器也會擋）
+              <Banner tone="info" title="請先設定回報頻率">
+                <Link className="underline" href={frequencyHref(pid, data.task.milestoneId)}>
+                  前往設定回報頻率
+                </Link>
+                ，設定後就能回報。
+              </Banner>
             )}
             <Card className="space-y-3 p-4">
               <p className="text-sm text-ink-muted">目前進度（自己選）</p>
@@ -182,7 +195,7 @@ export function ProgressReport({
             <Button
               block
               loading={saving}
-              disabled={Boolean(data.previous && !note.trim())}
+              disabled={needsFrequency || Boolean(data.previous && !note.trim())}
               onClick={() => void submit()}
               className="min-h-11"
             >
