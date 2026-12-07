@@ -28,6 +28,8 @@ export type DivisionEditorProps = {
   canDeleteMilestoneTask?: (task: DraftTask) => boolean;
   getMilestoneTaskProgress?: (task: DraftTask) => number | undefined;
   onPendingChange?: (pending: boolean) => void;
+  /** Milestone 模式：清單底下的「＋ 新增任務」交給外層（選來源：討論、聊天室、逐字稿、手動） */
+  onAdd?: () => void;
   messagesByIdx?: Map<
     number,
     {
@@ -113,6 +115,7 @@ export function DivisionEditor({
   onPendingChange,
   taskNote,
   coverageTasks = tasks,
+  onAdd,
 }: DivisionEditorProps) {
   const editorId = useId();
   const deadlineRangeClosed = Boolean(deadlineRange && deadlineRange.min > deadlineRange.max);
@@ -734,12 +737,12 @@ export function DivisionEditor({
           })}
         </ul>
 
-        {/* 新增任務按鈕 */}
-        {!readOnly && !milestoneScoped && !newTask && (
+        {/* 新增任務按鈕：Milestone 模式交給外層選來源，其他直接在這裡填 */}
+        {!readOnly && (milestoneScoped ? onAdd !== undefined : !newTask) && (
           <div className="border-t border-line py-3">
             <button
               type="button"
-              onClick={() => setNewTask(createTask())}
+              onClick={() => (milestoneScoped ? onAdd?.() : setNewTask(createTask()))}
               className="rounded-lg border border-dashed border-line px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
             >
               ＋ 新增任務
