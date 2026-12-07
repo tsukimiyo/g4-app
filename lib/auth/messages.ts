@@ -12,10 +12,12 @@ export function passwordProblem(password: string, confirm: string): string | nul
   return null;
 }
 
+export const ALREADY_REGISTERED = "這個 Email 已經註冊過，請直接登入";
+
 const MESSAGES: Record<string, string> = {
   invalid_credentials: "Email 或密碼不正確",
-  user_already_exists: "這個 Email 已經註冊過，請直接登入",
-  email_exists: "這個 Email 已經註冊過，請直接登入",
+  user_already_exists: ALREADY_REGISTERED,
+  email_exists: ALREADY_REGISTERED,
   email_not_confirmed: "這個 Email 還沒完成驗證，請到信箱收驗證信",
   email_address_invalid: "Email 格式不正確",
   weak_password: "密碼太簡單，請換一個長一點的密碼",
