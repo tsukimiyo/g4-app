@@ -134,11 +134,12 @@ describe("otherNotifications", () => {
       note({ id: id(3), kind: "frequency_needed" }),
       note({ id: id(4), kind: "division_activated" }),
       note({ id: id(5), kind: "recheck_disputed", readAt: "2026-12-08T00:00:00Z" }),
-      note({ id: id(6), kind: "recheck_missed" }),
+      note({ id: id(6), kind: "recheck_missed" }), // 由「需要協調」區塊呈現
+      note({ id: id(7), kind: "milestone_deleted" }),
     ];
     expect(otherNotifications(list).map((n) => n.kind)).toEqual([
       "milestone_updated",
-      "recheck_missed",
+      "milestone_deleted",
     ]);
   });
 });

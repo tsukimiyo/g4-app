@@ -11,6 +11,7 @@ import {
   type Notification,
 } from "@/lib/schemas/week2-notifications";
 import { ReviewInbox } from "@/lib/schemas/week2-reviews";
+import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { pendingQuestions } from "@/components/review/question-read";
 import mockMembers from "@/mocks/members.json";
 
@@ -19,6 +20,8 @@ export type DashboardData = {
   tasks: DashboardTask[];
   notifications?: Notification[];
   inbox?: ReviewInbox;
+  /** 「需要協調」事件（全組） */
+  coordination?: CoordinationEvent[];
 };
 export const demoMembers = mockMembers.members;
 
@@ -56,7 +59,7 @@ export async function loadDashboard(
     .eq("id", pid)
     .maybeSingle();
   if (error || !project) throw new Error("無法讀取專題，請確認組員權限。");
-  const [response, notifications, inbox] = await Promise.all([
+  const [response, notifications, inbox, coordination] = await Promise.all([
     fetch("/api/tasks/mine", { cache: "no-store" }),
     includeInbox
       ? fetch(`/api/notifications?projectId=${encodeURIComponent(pid)}&limit=100`, {
@@ -66,19 +69,28 @@ export async function loadDashboard(
     includeInbox
       ? fetch(`/api/projects/${encodeURIComponent(pid)}/reviews`, { cache: "no-store" })
       : null,
+    includeInbox
+      ? fetch(`/api/projects/${encodeURIComponent(pid)}/coordination`, { cache: "no-store" })
+      : null,
   ]);
   if (!response.ok) throw new Error("無法讀取我的任務，請重新整理。");
   const result = MyTasksResult.parse(await response.json());
-  if ((notifications && !notifications.ok) || (inbox && !inbox.ok))
+  if (
+    (notifications && !notifications.ok) ||
+    (inbox && !inbox.ok) ||
+    (coordination && !coordination.ok)
+  )
     throw new Error("無法讀取待處理事項，請重新整理。");
   const noticeRows = notifications
     ? NotificationList.parse(await notifications.json()).notifications
     : [];
   const reviewInbox = inbox ? ReviewInbox.parse(await inbox.json()) : undefined;
+  const events = coordination ? CoordinationList.parse(await coordination.json()).events : [];
   return {
     title: project.title,
     tasks: sortDashboardTasks(projectTasks(result.tasks, pid)),
     notifications: noticeRows,
+    coordination: events,
     inbox: reviewInbox
       ? {
           ...reviewInbox,

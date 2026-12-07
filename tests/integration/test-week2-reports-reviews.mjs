@@ -159,7 +159,19 @@ try {
   const disputed = await notes(pid, "recheck_disputed");
   assert.deepEqual(disputed.map((n) => n.member_id).sort(), [b, c].sort(), "第二輪仍有疑問 → 通知全組（回報人另收疑問通知）");
   assert.equal((await get(`/api/projects/${pid}/reviews`, A)).data.questions.find((x) => x.reviewId === rB.id).rechecked, true);
-  pass("Re-report goes to a different reviewer; a second question notifies everyone");
+  assert.ok(disputed.every((n) => n.title.startsWith("需要協調：") && n.link === `/p/${pid}/personal`));
+  // 12/8：個人頁最上方「需要協調」—全組（包含負責人）都看得到，12 小時倒數；不透露檢查人
+  const coordA = await get(`/api/projects/${pid}/coordination`, A);
+  expect(coordA, 200);
+  const ev = coordA.data.events.find((e) => e.reason === "disputed");
+  assert.ok(ev, JSON.stringify(coordA.data));
+  assert.equal(ev.taskId, check(await admin.from("checkins").select("task_id").eq("id", re.data.checkin.id).single()).task_id);
+  assert.equal(Date.parse(ev.deadlineAt) - Date.parse(ev.startedAt), 12 * 3600_000);
+  assert.deepEqual((await get(`/api/projects/${pid}/coordination`, B)).data, coordA.data);
+  const withoutOwners = coordA.data.events.map((e) => ({ ...e, assignees: [] }));
+  for (const reviewer of [b, c]) assert.ok(!JSON.stringify(withoutOwners).includes(reviewer), "不透露檢查人");
+  expect(await get(`/api/projects/${pid}/coordination`, outsider), 403, "NOT_MEMBER");
+  pass("Re-report goes to a different reviewer; a second question notifies everyone and opens a coordination event");
 
   // ---------- 匿名提問 ----------
   expect(await request(`/api/checkins/${c1.data.checkin.id}/questions`, A, { question: "需要幫忙嗎？" }), 201);
@@ -193,6 +205,10 @@ try {
   expect(run3, 200);
   const missed = await notes(pid, "recheck_missed");
   assert.deepEqual(missed.map((n) => n.member_id).sort(), [a, b, c].sort());
+  // 需要協調以真實時間判斷：把期限調到 1 小時前
+  check(await admin.from("reviews").update({ recheck_due_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", rC.id));
+  const missedEvent = (await get(`/api/projects/${pid}/coordination`, C)).data.events.find((e) => e.reason === "missed");
+  assert.equal(missedEvent?.key, `missed:${rC.checkin_id}`);
   pass("Test-mode reminders: due + 2h overdue to assignees only, deduplicated; missed re-report notifies everyone");
 
   // ---------- 下次回報時間 ----------

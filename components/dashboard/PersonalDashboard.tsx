@@ -1,7 +1,7 @@
 "use client";
 
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
-// 四個區塊：需要你處理（顏色＝緊急程度）、我的任務、匿名檢查、其他通知。時間一律帶日期。
+// 區塊：需要協調（有事件才出現，最上方）、需要你處理（顏色＝緊急程度）、我的任務、匿名檢查、其他通知。時間一律帶日期。
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -43,6 +43,7 @@ import {
   type Review,
 } from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
+import { CoordinationSection } from "./CoordinationSection";
 
 const urgencyStyle: Record<Urgency, { row: string; label: string }> = {
   danger: { row: "border-l-danger bg-danger-soft", label: "text-danger" },
@@ -377,6 +378,7 @@ export function PersonalDashboard({
                 </Section>
               ) : (
                 <>
+                  <CoordinationSection pid={pid} events={data.coordination ?? []} />
                   <Section title="需要你處理" count={actions.length}>
                     {readError && (
                       <Banner tone="danger" title="通知操作失敗">

@@ -2,7 +2,7 @@
 // owner: D（W2）｜spec-changes #37
 // - 只有被分配的檢查人能送；別人（包含回報人）一律 404，不透露這筆檢查存在
 // - 第一輪有疑問 → 私下通知回報人，2 天內重新回報（重新回報會分給另一位檢查人）
-// - 第二輪（重新回報後）仍有疑問 → 通知全組（Week 3 改成「需要協調」事件）
+// - 第二輪（重新回報後）仍有疑問 → 通知全組；個人頁最上方顯示「需要協調」（12 小時倒數，Week 3 開放按鈕）
 import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
@@ -78,9 +78,9 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
         });
         await notifyProject(db, pid, {
           kind: "recheck_disputed",
-          title: `「${title}」重新回報後仍有疑問`,
-          body: "兩位組員檢查後都有疑問，請大家一起確認這項任務的進度。",
-          link: `/p/${pid}`,
+          title: `需要協調：「${title}」重新回報後仍有疑問`,
+          body: "兩位組員檢查後都有疑問，需要有人出來協調。詳情在個人頁最上方。",
+          link: `/p/${pid}/personal`,
           excludeMemberId: review.checkin_member_id,
         });
       }

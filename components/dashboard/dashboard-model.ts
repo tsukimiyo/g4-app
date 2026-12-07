@@ -88,6 +88,8 @@ export const REPRESENTED_KINDS: readonly Notification["kind"][] = [
   "report_due",
   "report_overdue",
   "frequency_needed",
+  "recheck_disputed",
+  "recheck_missed",
 ];
 
 const RANK: Record<Urgency, number> = { danger: 0, warn: 1, info: 2, neutral: 3 };
@@ -230,4 +232,28 @@ export function otherNotifications(notifications: readonly Notification[]): Noti
   return notifications.filter(
     (n) => !n.readAt && n.kind !== "division_activated" && !REPRESENTED_KINDS.includes(n.kind),
   );
+}
+
+// ---------- 「需要協調」倒數（12/8 決議：個人頁最上方，橘色倒數 12 小時 → 紅色） ----------
+
+export type CoordinationStage = { escalated: boolean; label: string };
+
+/** 還沒到期：「剩 11:42:05」；到期：「已超過 3 小時」（不足 1 小時顯示分鐘） */
+export function coordinationStage(deadlineAt: string, now: Date = new Date()): CoordinationStage {
+  const left = Date.parse(deadlineAt) - now.getTime();
+  if (left > 0) {
+    const s = Math.floor(left / 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      escalated: false,
+      label: `剩 ${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`,
+    };
+  }
+  const over = -left;
+  const hours = Math.floor(over / 3_600_000);
+  return {
+    escalated: true,
+    label:
+      hours >= 1 ? `已超過 ${hours} 小時` : `已超過 ${Math.max(1, Math.floor(over / 60_000))} 分鐘`,
+  };
 }

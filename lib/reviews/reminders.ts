@@ -161,9 +161,9 @@ async function remindMissedRechecks(db: Db, now: number, projectId?: string): Pr
     const title = r.checkins?.tasks?.title ?? "任務";
     sent += await notifyProject(db, r.project_id, {
       kind: "recheck_missed",
-      title: `「${title}」被提出疑問後沒有在期限內重新回報`,
-      body: "請大家一起確認這項任務的進度。",
-      link: `/p/${r.project_id}`,
+      title: `需要協調：「${title}」沒有在期限內重新回報`,
+      body: "被提出疑問後超過期限沒有重新回報，需要有人出來協調。詳情在個人頁最上方。",
+      link: `/p/${r.project_id}/personal`,
       dedupeKey: `recheck_missed:${r.checkin_id}`,
     });
   }
