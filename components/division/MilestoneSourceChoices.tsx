@@ -9,14 +9,13 @@ import { errorMessage, openMilestoneDiscussion } from "./week2-milestone-api";
 
 export type NewTaskSource = "manual" | "transcript" | "chat";
 
-export function MilestoneSourceChoices({
+/** 「現在討論」：開啟這個 Milestone 的討論分工聊天室，不需要編輯權 */
+export function DiscussionButton({
   pid,
   mid,
   milestoneName,
   mock,
   disabled = false,
-  unsaved = false,
-  onSelect,
   onBusy,
 }: {
   pid: string;
@@ -24,8 +23,6 @@ export function MilestoneSourceChoices({
   milestoneName: string;
   mock: boolean;
   disabled?: boolean;
-  unsaved?: boolean;
-  onSelect: (source: NewTaskSource) => void;
   onBusy?: (busy: boolean) => void;
 }) {
   const router = useRouter();
@@ -41,7 +38,7 @@ export function MilestoneSourceChoices({
   }, []);
 
   async function openDiscussion() {
-    if (disabled || unsaved || running.current) return;
+    if (disabled || running.current) return;
     running.current = true;
     setOpening(true);
     setError("");
@@ -64,16 +61,58 @@ export function MilestoneSourceChoices({
   }
 
   return (
-    <div className="space-y-3">
+    <>
       <Button
         block
         variant="ghost"
         loading={opening}
-        disabled={disabled || unsaved}
+        disabled={disabled}
         onClick={() => void openDiscussion()}
       >
         {opening ? "正在開啟討論聊天室…" : "現在討論　›"}
       </Button>
+      {error && (
+        <Banner tone="danger" title="無法開啟討論聊天室">
+          {error}
+        </Banner>
+      )}
+    </>
+  );
+}
+
+export function MilestoneSourceChoices({
+  pid,
+  mid,
+  milestoneName,
+  mock,
+  disabled = false,
+  unsaved = false,
+  onSelect,
+  onBusy,
+}: {
+  pid: string;
+  mid: string;
+  milestoneName: string;
+  mock: boolean;
+  disabled?: boolean;
+  unsaved?: boolean;
+  onSelect: (source: NewTaskSource) => void;
+  onBusy?: (busy: boolean) => void;
+}) {
+  const [opening, setOpening] = useState(false);
+  return (
+    <div className="space-y-3">
+      <DiscussionButton
+        pid={pid}
+        mid={mid}
+        milestoneName={milestoneName}
+        mock={mock}
+        disabled={disabled || unsaved}
+        onBusy={(busy) => {
+          setOpening(busy);
+          onBusy?.(busy);
+        }}
+      />
       <Button
         block
         variant="ghost"
@@ -98,11 +137,6 @@ export function MilestoneSourceChoices({
       >
         手動輸入　›
       </Button>
-      {error && (
-        <Banner tone="danger" title="無法開啟討論聊天室">
-          {error}
-        </Banner>
-      )}
     </div>
   );
 }
