@@ -43,6 +43,30 @@ export async function notifyMembers(
   return data?.length ?? 0;
 }
 
+/**
+ * 發給全組，但每個人的內文可以不同（例如「你有 2 項新任務」）。
+ * 內文相同的人合併成一次寫入。回傳新增筆數。
+ */
+export async function notifyProjectEach(
+  db: Db,
+  projectId: string,
+  content: Omit<NotificationContent, "body"> & { excludeMemberId?: string | null },
+  bodyFor: (memberId: string) => string | null,
+): Promise<number> {
+  const { data, error } = await db.from("members").select("id").eq("project_id", projectId);
+  if (error) throw error;
+  const groups = new Map<string | null, string[]>();
+  for (const { id: memberId } of data ?? []) {
+    if (memberId === content.excludeMemberId) continue;
+    const body = bodyFor(memberId);
+    groups.set(body, [...(groups.get(body) ?? []), memberId]);
+  }
+  let sent = 0;
+  for (const [body, ids] of groups)
+    sent += await notifyMembers(db, projectId, ids, { ...content, body });
+  return sent;
+}
+
 /** 發給全組（可排除某位，例如觸發通知的本人） */
 export async function notifyProject(
   db: Db,

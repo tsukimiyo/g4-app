@@ -63,9 +63,11 @@ export function dateTimeLabel(iso: string, now: Date = new Date()): string {
   return `${prefix}${shortDate(day)} ${hm}`;
 }
 
-// ---------- 個人頁「需要你處理」（12/8 決議：被質疑＋時間快到＋新分工；顏色＝緊急程度） ----------
+// ---------- 個人頁「需要你處理」與「最新動態」（12/8 決議；顏色＝緊急程度） ----------
+// 需要你處理：從任務／檢查的「狀態」算出來，做完才會消失，不能按掉。
+// 最新動態：發生過的事（新分工、Milestone 修改…），一律灰底，按「知道了」就消失。
 
-/** danger 紅＝已經逾期或被質疑；warn 橘＝快到了；info 藍＝要你做但不急；neutral 灰＝通知 */
+/** danger 紅＝已經逾期或被質疑；warn 橘＝快到了；info 藍＝要你做但不急；neutral 灰＝動態 */
 export type Urgency = "danger" | "warn" | "info" | "neutral";
 
 export type ActionItem = {
@@ -74,14 +76,16 @@ export type ActionItem = {
   /** 短標籤，例如「被質疑」 */
   label: string;
   title: string;
-  /** 已經帶日期的時間文字 */
-  when: string | null;
+  /** 通知內文（只有最新動態有） */
+  body?: string | null;
+  /** 每一列都有的第三行：期限或時間（帶日期），或一句補充 */
+  detail: string;
   href: string;
   /** 通知類的項目可以按掉（標記已讀） */
   notificationId?: string;
 };
 
-/** 這些通知已經由「需要你處理」或「匿名檢查」的即時項目呈現，不再重複列在「其他通知」 */
+/** 這些通知已經由「需要協調」「需要你處理」「匿名檢查」的即時項目呈現，不再重複列在「最新動態」 */
 export const REPRESENTED_KINDS: readonly Notification["kind"][] = [
   "review_assigned",
   "review_question",
@@ -103,14 +107,12 @@ export function actionItems({
   pid,
   tasks,
   inbox,
-  notifications,
   links,
   now = new Date(),
 }: {
   pid: string;
   tasks: readonly DashboardTask[];
   inbox?: ReviewInbox;
-  notifications: readonly Notification[];
   links: { report: (taskId: string) => string; question: (reviewId: string) => string };
   now?: Date;
 }): ActionItem[] {
@@ -127,7 +129,9 @@ export function actionItems({
       urgency: q.recheckDueAt ? "danger" : "warn",
       label: q.recheckDueAt ? "被質疑・請重新回報" : "收到疑問",
       title: q.taskTitle,
-      when: q.recheckDueAt ? `期限 ${dateTimeLabel(q.recheckDueAt, now)}` : null,
+      detail: q.recheckDueAt
+        ? `期限 ${dateTimeLabel(q.recheckDueAt, now)}`
+        : `提問於 ${dateTimeLabel(q.reviewedAt, now)}`,
       href: links.question(q.reviewId),
       at,
     });
@@ -135,22 +139,24 @@ export function actionItems({
 
   const needFrequency = new Map<string, { name: string; count: number }>();
   for (const t of open) {
-    if (t.reportEveryDays === null) {
-      if (!t.milestoneId) continue;
-      const entry = needFrequency.get(t.milestoneId) ?? { name: t.milestoneName ?? "", count: 0 };
-      entry.count += 1;
-      needFrequency.set(t.milestoneId, entry);
-      continue;
-    }
     const deadlineIn = daysBetween(today, t.deadline);
     const next = t.nextReportAt ? Date.parse(t.nextReportAt) : NaN;
-    if (t.reportOverdue) {
+    if (t.reportEveryDays === null) {
+      // 沒設頻率：回報相關的提醒換成「設定回報頻率」，但截止日照樣提醒
+      if (t.milestoneId) {
+        const entry = needFrequency.get(t.milestoneId) ?? { name: t.milestoneName ?? "", count: 0 };
+        entry.count += 1;
+        needFrequency.set(t.milestoneId, entry);
+      }
+    } else if (t.reportOverdue) {
       items.push({
         key: `overdue:${t.id}`,
         urgency: "danger",
         label: "回報逾期",
         title: t.title,
-        when: null,
+        detail: Number.isFinite(next)
+          ? `原本 ${dateTimeLabel(new Date(next).toISOString(), now)} 要回報`
+          : "請盡快回報",
         href: links.report(t.id),
         at: 0,
       });
@@ -160,7 +166,7 @@ export function actionItems({
         urgency: "warn",
         label: "該回報了",
         title: t.title,
-        when: dateTimeLabel(new Date(next).toISOString(), now),
+        detail: `${dateTimeLabel(new Date(next).toISOString(), now)} 回報`,
         href: links.report(t.id),
         at: next,
       });
@@ -171,7 +177,7 @@ export function actionItems({
         urgency: "danger",
         label: "已過截止日",
         title: t.title,
-        when: `截止 ${shortDate(t.deadline)}`,
+        detail: `截止 ${shortDate(t.deadline)}`,
         href: links.report(t.id),
         at: 0,
       });
@@ -181,7 +187,7 @@ export function actionItems({
         urgency: "warn",
         label: deadlineIn === 0 ? "今天截止" : "明天截止",
         title: t.title,
-        when: `截止 ${shortDate(t.deadline)}`,
+        detail: `截止 ${shortDate(t.deadline)}`,
         href: links.report(t.id),
         at: Date.parse(`${t.deadline}T23:59:00+08:00`),
       });
@@ -192,24 +198,10 @@ export function actionItems({
       key: `freq:${milestoneId}`,
       urgency: "info",
       label: "設定回報頻率",
-      title: `${name ? `「${name}」` : ""}${count} 項任務還沒設定，設定後才能回報`,
-      when: null,
+      title: `${name ? `「${name}」` : ""}${count} 項任務還沒設定回報頻率`,
+      detail: "設定後才能回報",
       href: frequencyHref(pid, milestoneId),
       at: 0,
-    });
-  }
-
-  for (const n of notifications) {
-    if (n.readAt || n.kind !== "division_activated") continue;
-    items.push({
-      key: `n:${n.id}`,
-      urgency: "neutral",
-      label: "新分工",
-      title: n.title,
-      when: dateTimeLabel(n.createdAt, now),
-      href: n.link ?? `/p/${encodeURIComponent(pid)}/milestones`,
-      notificationId: n.id,
-      at: -Date.parse(n.createdAt),
     });
   }
 
@@ -221,17 +213,36 @@ export function actionItems({
     urgency: item.urgency,
     label: item.label,
     title: item.title,
-    when: item.when,
+    detail: item.detail,
     href: item.href,
-    ...(item.notificationId ? { notificationId: item.notificationId } : {}),
   }));
 }
 
-/** 「其他通知」：還沒讀、也沒有在上面以即時項目呈現的通知（新到舊） */
-export function otherNotifications(notifications: readonly Notification[]): Notification[] {
-  return notifications.filter(
-    (n) => !n.readAt && n.kind !== "division_activated" && !REPRESENTED_KINDS.includes(n.kind),
-  );
+const UPDATE_LABEL: Partial<Record<Notification["kind"], string>> = {
+  division_activated: "新分工",
+  milestone_updated: "Milestone 修改",
+  milestone_deleted: "Milestone 刪除",
+};
+
+/** 「最新動態」：還沒讀、也沒有在上面以即時項目呈現的通知；新到舊，一律灰底、可以按「知道了」 */
+export function updateItems(
+  pid: string,
+  notifications: readonly Notification[],
+  now: Date = new Date(),
+): ActionItem[] {
+  return notifications
+    .filter((n) => !n.readAt && !REPRESENTED_KINDS.includes(n.kind))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map((n) => ({
+      key: `n:${n.id}`,
+      urgency: "neutral",
+      label: UPDATE_LABEL[n.kind] ?? "通知",
+      title: n.title,
+      body: n.body,
+      detail: dateTimeLabel(n.createdAt, now),
+      href: n.link ?? `/p/${encodeURIComponent(pid)}/personal`,
+      notificationId: n.id,
+    }));
 }
 
 // ---------- 「需要協調」倒數（12/8 決議：個人頁最上方，橘色倒數 12 小時 → 紅色） ----------

@@ -1,7 +1,7 @@
 "use client";
 
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
-// 區塊：需要協調（有事件才出現，最上方）、需要你處理（顏色＝緊急程度）、我的任務、匿名檢查、其他通知。時間一律帶日期。
+// 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -30,7 +30,7 @@ import {
   deadlineLabel,
   frequencyHref,
   nextReportLabel,
-  otherNotifications,
+  updateItems,
   type ActionItem,
   type DashboardTask,
   type Urgency,
@@ -78,7 +78,7 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="py-1 text-sm text-ink-muted">{children}</p>;
 }
 
-/** 一列：左邊色條＋短標籤＋標題（＋時間）；通知類可以按 ✕ 標記已讀 */
+/** 一列（所有區塊共用）：左邊色條＋標籤＋標題（＋內文）＋時間或補充；動態可以按「知道了」 */
 function ActionRow({
   item,
   busy,
@@ -94,17 +94,19 @@ function ActionRow({
       <Link href={item.href} className="min-w-0 flex-1 px-3 py-2.5">
         <p className={`text-xs font-bold ${style.label}`}>{item.label}</p>
         <p className="break-words text-sm font-bold">{item.title}</p>
-        {item.when && <p className="text-xs text-ink-muted">{item.when}</p>}
+        {item.body && (
+          <p className="whitespace-pre-line break-words text-sm text-ink">{item.body}</p>
+        )}
+        <p className="text-xs text-ink-muted">{item.detail}</p>
       </Link>
       {item.notificationId && (
         <button
           type="button"
-          aria-label="標記已讀"
           disabled={busy}
           onClick={() => onDismiss(item.notificationId!)}
-          className="shrink-0 px-3 text-lg text-ink-muted disabled:opacity-40"
+          className="my-2 mr-2 shrink-0 self-center rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-muted disabled:opacity-40"
         >
-          ×
+          知道了
         </button>
       )}
     </div>
@@ -245,14 +247,13 @@ export function PersonalDashboard({
         pid,
         tasks: data.tasks,
         inbox: data.inbox,
-        notifications,
         links: {
           report: (taskId) => reportHref(pid, taskId, "", "routine"),
           question: (reviewId) => reviewHref(pid, "", "notice", reviewId),
         },
       })
     : [];
-  const others = otherNotifications(notifications);
+  const updates = updateItems(pid, notifications);
   const toReview = data?.inbox?.toReview ?? [];
 
   function refresh() {
@@ -390,6 +391,13 @@ export function PersonalDashboard({
                       <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                     ))}
                   </Section>
+                  {updates.length > 0 && (
+                    <Section title="最新動態" count={updates.length}>
+                      {updates.map((item) => (
+                        <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                      ))}
+                    </Section>
+                  )}
                 </>
               )}
               <Section title="我的任務" count={openTasks.length}>
@@ -419,54 +427,21 @@ export function PersonalDashboard({
                   <Section title="匿名檢查" count={toReview.length}>
                     {toReview.length === 0 && <Empty>目前沒有要檢查的回報。</Empty>}
                     {toReview.map((review) => (
-                      <Link
+                      <ActionRow
                         key={review.reviewId}
-                        href={reviewHref(pid, "", "check", review.reviewId)}
-                        className="flex items-center justify-between gap-3 rounded-card border border-line px-3 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs text-ink-muted">
-                            {review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報"}
-                          </p>
-                          <p className="break-words text-sm font-bold">
-                            {review.checkin.taskTitle}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-xs text-ink-muted">
-                          {dateTimeLabel(review.createdAt)}
-                        </span>
-                      </Link>
+                        busy={false}
+                        onDismiss={markRead}
+                        item={{
+                          key: review.reviewId,
+                          urgency: "neutral",
+                          label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
+                          title: review.checkin.taskTitle,
+                          detail: `分配於 ${dateTimeLabel(review.createdAt)}`,
+                          href: reviewHref(pid, "", "check", review.reviewId),
+                        }}
+                      />
                     ))}
                   </Section>
-                  {others.length > 0 && (
-                    <Section title="其他通知" count={others.length}>
-                      {others.map((n) => (
-                        <div
-                          key={n.id}
-                          className="flex items-center gap-2 border-b border-line py-2 last:border-b-0"
-                        >
-                          <div className="min-w-0 flex-1">
-                            {n.link ? (
-                              <Link href={n.link} className="break-words text-sm">
-                                {n.title}
-                              </Link>
-                            ) : (
-                              <p className="break-words text-sm">{n.title}</p>
-                            )}
-                            <p className="text-xs text-ink-muted">{dateTimeLabel(n.createdAt)}</p>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label="標記已讀"
-                            onClick={() => void markRead(n.id)}
-                            className="shrink-0 px-2 text-lg text-ink-muted"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </Section>
-                  )}
                 </>
               )}
               <div className="flex justify-end">

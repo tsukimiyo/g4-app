@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { SubmitWeek2DraftInput, Week2SubmitResult } from "@/lib/schemas/week2-division";
 import { checkWeek2Tasks, failWeek2Draft, readDraftForDispatch, week2Context, week2BlockingWarnings } from "@/app/api/drafts/_week2";
-import { notifyProject, bestEffort } from "@/lib/notifications/notify";
+import { notifyProjectEach, bestEffort } from "@/lib/notifications/notify";
+import { loadAssignments } from "@/lib/notifications/assignments";
+import { divisionBody, myTaskChanges, type Assignments } from "@/lib/notifications/task-changes";
 import { notifyFrequencyNeeded } from "@/lib/notifications/frequency-needed";
 import { ConfirmResult } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,6 +34,11 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     const warnings = week2BlockingWarnings(draft.tasks, context);
     if (warnings.length || !draft.tasks.length)
       throw new ApiError(409, "DRAFT_HAS_WARNINGS", "請先處理必須修正的分工警告並新增任務", { warnings });
+    // 通知內文要寫出每個人多了／少了哪些任務：先記下生效前的分配（讀取失敗就當作沒有）
+    let before: Assignments = new Map();
+    await bestEffort(async () => {
+      before = await loadAssignments(db, row.milestone_id!);
+    });
     const { data, error } = await db.rpc("activate_week2_draft", {
       p_draft_id: did, p_member_id: member.id, p_lock_token: input.lockToken,
       p_expected_updated_at: input.expectedUpdatedAt,
@@ -41,15 +48,20 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     if (error) failWeek2Draft(error);
     const result = Week2SubmitResult.parse(data);
     // Activation is committed; a notification failure must not turn this into an error response.
-    await bestEffort(() =>
-      notifyProject(db, row.project_id, {
-        kind: "division_activated",
-        title: `${member.display_name} 更新了「${context.milestone.name}」的分工`,
-        body: `目前共 ${result.taskCount} 項任務，請查看自己負責的部分。`,
-        link: `/p/${row.project_id}/milestones/${result.milestoneId}`,
-        excludeMemberId: member.id,
-      }),
-    );
+    await bestEffort(async () => {
+      const after = await loadAssignments(db, result.milestoneId);
+      await notifyProjectEach(
+        db,
+        row.project_id,
+        {
+          kind: "division_activated",
+          title: `${member.display_name} 更新了「${context.milestone.name}」的分工`,
+          link: `/p/${row.project_id}/milestones/${result.milestoneId}`,
+          excludeMemberId: member.id,
+        },
+        (memberId) => divisionBody(myTaskChanges(before, after, memberId)),
+      );
+    });
     await bestEffort(() =>
       notifyFrequencyNeeded(db, {
         projectId: row.project_id,

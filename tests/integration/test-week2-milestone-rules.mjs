@@ -47,6 +47,9 @@ try {
   const saved = await request(`/api/drafts/${opened.data.draft.id}`, A, { lockToken: token, expectedUpdatedAt: opened.data.draft.updatedAt, tasks: [t("早", taipei(5), a), t("中", taipei(20), b), t("晚", endDate, b)] }, "PATCH");
   expect(saved, 200);
   expect(await request(`/api/drafts/${saved.data.draft.id}/submit`, A, { lockToken: token, expectedUpdatedAt: saved.data.draft.updatedAt }), 200);
+  // 最新動態：分工通知寫出「你」多了哪些任務（送出的人 A 不收）
+  const division = await notes(pid, "division_activated");
+  assert.deepEqual(division.map((n) => [n.member_id, n.body]), [[b, "你有 2 項新任務：「中」「晚」。"]]);
   // 送出分工時編輯權已釋放
   expect(await request(`/api/projects/${pid}/milestones/${mid}`, B, undefined, "DELETE"), 409, "MILESTONE_HAS_TASKS");
   assert.equal(check(await admin.from("milestones").select("id").eq("id", mid)).length, 1);
@@ -74,7 +77,12 @@ try {
   assert.equal(updated.length, 3);
   assert.ok(updated.every((n) => n.member_id === a), "通知全組（修改的人除外）");
   assert.ok(updated.some((n) => n.body?.includes("2 項任務的截止日跟著提前")));
-  pass("Edit name/dates: later end keeps tasks, earlier end pulls task deadlines back; group notified");
+  // 被改到的人看到自己的任務（A 改，B 收）
+  expect(await request(`/api/projects/${pid}/milestones/${mid}`, A, { endDate: taipei(8) }, "PATCH"), 200);
+  const mine = (await notes(pid, "milestone_updated")).filter((n) => n.member_id === b);
+  assert.equal(mine.length, 1);
+  assert.ok(mine[0].body.startsWith(`你負責的「中」「晚」截止日改成 ${Number(taipei(8).slice(5, 7))}/${Number(taipei(8).slice(8))}。`), mine[0].body);
+  pass("Edit name/dates: later end keeps tasks, earlier end pulls task deadlines back; group notified, affected members see their tasks");
 
   expect(await patch(B, { startDate: taipei(20) }), 400, "VALIDATION_FAILED"); // 開始日晚於截止日
   expect(await patch(B, {}), 400, "VALIDATION_FAILED");

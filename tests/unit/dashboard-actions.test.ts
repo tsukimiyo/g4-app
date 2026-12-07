@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionItems,
   dateTimeLabel,
-  otherNotifications,
+  updateItems,
   type DashboardTask,
 } from "@/components/dashboard/dashboard-model";
 import type { Notification } from "@/lib/schemas/week2-notifications";
@@ -35,15 +35,8 @@ const note = (o: Partial<Notification>): Notification => ({
   ...o,
 });
 const links = { report: (t: string) => `/report/${t}`, question: (r: string) => `/q/${r}` };
-const run = (o: { tasks?: DashboardTask[]; inbox?: ReviewInbox; notifications?: Notification[] }) =>
-  actionItems({
-    pid: "p",
-    tasks: o.tasks ?? [],
-    inbox: o.inbox,
-    notifications: o.notifications ?? [],
-    links,
-    now,
-  });
+const run = (o: { tasks?: DashboardTask[]; inbox?: ReviewInbox }) =>
+  actionItems({ pid: "p", tasks: o.tasks ?? [], inbox: o.inbox, links, now });
 
 describe("dateTimeLabel", () => {
   it("always includes the date (Taipei), marking today and tomorrow", () => {
@@ -59,7 +52,7 @@ describe("actionItems", () => {
     expect(run({ tasks: [task({})] })).toEqual([]);
   });
 
-  it("orders by urgency: questioned/overdue (red) → due soon (orange) → frequency (blue) → new division", () => {
+  it("orders by urgency: questioned/overdue (red) → due soon (orange) → frequency (blue)", () => {
     const inbox: ReviewInbox = {
       toReview: [],
       questions: [
@@ -96,50 +89,72 @@ describe("actionItems", () => {
         task({ id: id(5), title: "沒設頻率B", reportEveryDays: null, nextReportAt: null }),
         task({ id: id(6), title: "完工", progress: 100, reportEveryDays: null }),
       ],
-      notifications: [note({}), note({ id: id(51), readAt: "2026-12-08T03:00:00Z" })],
     });
     expect(items.map((i) => [i.urgency, i.label, i.title])).toEqual([
       ["danger", "回報逾期", "逾期回報"],
       ["danger", "被質疑・請重新回報", "畫流程圖"],
       ["warn", "該回報了", "快要回報"],
-      ["info", "設定回報頻率", "「期中」2 項任務還沒設定，設定後才能回報"],
-      ["neutral", "新分工", "小華 更新了「期中」的分工"],
+      ["info", "設定回報頻率", "「期中」2 項任務還沒設定回報頻率"],
     ]);
-    expect(items[1]!.when).toBe("期限 12/10 09:00");
-    expect(items[2]!.when).toBe("今天 12/8 21:00");
+    // 每一列都有第三行（期限、時間或補充），不會只有標題
+    expect(items.map((i) => i.detail)).toEqual([
+      "原本 12/12 21:00 要回報",
+      "期限 12/10 09:00",
+      "今天 12/8 21:00 回報",
+      "設定後才能回報",
+    ]);
     expect(items[3]!.href).toBe(`/p/p/milestones/${id(90)}/division/frequency`);
-    expect(items[4]!.notificationId).toBe(id(50));
-    expect(items.every((i) => !("at" in i))).toBe(true);
+    expect(items.every((i) => !("at" in i) && !i.notificationId)).toBe(true);
   });
 
-  it("deadline today/tomorrow is orange, past deadline is red", () => {
+  it("deadline today/tomorrow is orange, past deadline is red — also without a frequency", () => {
     const items = run({
       tasks: [
         task({ id: id(7), title: "明天", deadline: "2026-12-09" }),
         task({ id: id(8), title: "過了", deadline: "2026-12-07" }),
+        task({
+          id: id(9),
+          title: "沒頻率",
+          deadline: "2026-12-09",
+          reportEveryDays: null,
+          nextReportAt: null,
+        }),
       ],
     });
-    expect(items.map((i) => [i.urgency, i.label])).toEqual([
-      ["danger", "已過截止日"],
-      ["warn", "明天截止"],
+    expect(items.map((i) => [i.urgency, i.label, i.title])).toEqual([
+      ["danger", "已過截止日", "過了"],
+      ["warn", "明天截止", "明天"],
+      ["warn", "明天截止", "沒頻率"],
+      ["info", "設定回報頻率", "「期中」1 項任務還沒設定回報頻率"],
     ]);
   });
 });
 
-describe("otherNotifications", () => {
-  it("keeps unread notices not shown elsewhere", () => {
+describe("updateItems（最新動態）", () => {
+  it("keeps unread notices not shown elsewhere, newest first, all gray and dismissible", () => {
     const list = [
       note({ id: id(1), kind: "milestone_updated" }),
       note({ id: id(2), kind: "review_assigned" }),
       note({ id: id(3), kind: "frequency_needed" }),
-      note({ id: id(4), kind: "division_activated" }),
+      note({
+        id: id(4),
+        kind: "division_activated",
+        body: "你有 1 項新任務：「畫流程圖」。",
+        createdAt: "2026-12-08T03:00:00Z",
+      }),
       note({ id: id(5), kind: "recheck_disputed", readAt: "2026-12-08T00:00:00Z" }),
       note({ id: id(6), kind: "recheck_missed" }), // 由「需要協調」區塊呈現
       note({ id: id(7), kind: "milestone_deleted" }),
     ];
-    expect(otherNotifications(list).map((n) => n.kind)).toEqual([
-      "milestone_updated",
-      "milestone_deleted",
+    const items = updateItems("p", list, now);
+    expect(items.map((i) => [i.label, i.notificationId])).toEqual([
+      ["新分工", id(4)],
+      ["Milestone 修改", id(1)],
+      ["Milestone 刪除", id(7)],
     ]);
+    expect(items.every((i) => i.urgency === "neutral" && i.detail.startsWith("今天 12/8"))).toBe(
+      true,
+    );
+    expect(items[0]!.body).toBe("你有 1 項新任務：「畫流程圖」。");
   });
 });

@@ -1,7 +1,10 @@
 // PATCH / DELETE — owner: C（12/8 組上決議由 D 補規則與通知）| spec-changes #29, #31
 import { requireMember } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
-import { bestEffort, notifyProject } from "@/lib/notifications/notify";
+import { bestEffort, notifyProject, notifyProjectEach } from "@/lib/notifications/notify";
+import { loadAssignments } from "@/lib/notifications/assignments";
+import { milestoneBody, myTaskChanges, type Assignments } from "@/lib/notifications/task-changes";
+import { shortDate } from "@/lib/format-time";
 import { id } from "@/lib/schemas/common";
 import { UpdateMilestoneInput } from "@/lib/schemas/week2";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -33,6 +36,12 @@ export const PATCH = handle(async (req: Request, ctx: Ctx<"pid" | "mid">) => {
     p_start_date: input.startDate ?? null,
     p_end_date: input.endDate ?? null,
   } as unknown as UpdateArgs;
+  // 截止日可能提前：先記下任務原本的截止日，通知才能寫出「你負責的…改成…」
+  let before: Assignments = new Map();
+  if (input.endDate !== undefined)
+    await bestEffort(async () => {
+      before = await loadAssignments(db, mid);
+    });
   const { data, error } = await db.rpc("update_week2_milestone", args);
   if (error) failMilestone(error);
   const result = data as unknown as { milestone: MilestoneRow; clampedTasks: number };
@@ -40,18 +49,24 @@ export const PATCH = handle(async (req: Request, ctx: Ctx<"pid" | "mid">) => {
   const changes = [
     input.name !== undefined && `名稱改為「${milestone.name}」`,
     (input.startDate !== undefined || input.endDate !== undefined) &&
-      `期間改為 ${milestone.startDate} ～ ${milestone.endDate}`,
+      `期間改為 ${shortDate(milestone.startDate)} ～ ${shortDate(milestone.endDate)}`,
     result.clampedTasks > 0 && `${result.clampedTasks} 項任務的截止日跟著提前`,
   ].filter(Boolean);
-  await bestEffort(() =>
-    notifyProject(db, pid, {
-      kind: "milestone_updated",
-      title: `${member.display_name} 修改了 Milestone「${milestone.name}」`,
-      body: changes.join("，") || null,
-      link: `/p/${pid}/milestones/${mid}`,
-      excludeMemberId: member.id,
-    }),
-  );
+  const general = changes.join("，") || null;
+  await bestEffort(async () => {
+    const after = result.clampedTasks > 0 ? await loadAssignments(db, mid) : before;
+    await notifyProjectEach(
+      db,
+      pid,
+      {
+        kind: "milestone_updated",
+        title: `${member.display_name} 修改了 Milestone「${milestone.name}」`,
+        link: `/p/${pid}/milestones/${mid}`,
+        excludeMemberId: member.id,
+      },
+      (memberId) => milestoneBody(myTaskChanges(before, after, memberId), general),
+    );
+  });
   return json({ milestone, clampedTasks: result.clampedTasks });
 });
 
