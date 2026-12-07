@@ -94,6 +94,7 @@ export const REPRESENTED_KINDS: readonly Notification["kind"][] = [
   "frequency_needed",
   "recheck_disputed",
   "recheck_missed",
+  "report_missed",
 ];
 
 const RANK: Record<Urgency, number> = { danger: 0, warn: 1, info: 2, neutral: 3 };

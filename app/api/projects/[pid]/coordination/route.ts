@@ -5,6 +5,8 @@ import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember } from "@/lib/api/auth";
 import { handle, json, type Ctx } from "@/lib/api/http";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
+import { findMissedReports } from "@/lib/reviews/reminders";
+import { REPORT_GRACE_MS } from "@/lib/rules/report-schedule";
 import { CoordinationList } from "@/lib/schemas/week2-coordination";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -23,9 +25,13 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     .eq("result", "question");
   if (reviews.error) throw reviews.error;
   const rows = (reviews.data ?? []).filter((r) => r.checkins);
-  if (rows.length === 0) return json(CoordinationList.parse({ events: [] }));
+  const now = new Date();
+  const missed = await findMissedReports(db, now.getTime(), pid);
+  if (rows.length === 0 && missed.length === 0) return json(CoordinationList.parse({ events: [] }));
 
-  const taskIds = [...new Set(rows.map((r) => r.checkins!.task_id))];
+  const taskIds = [
+    ...new Set([...rows.map((r) => r.checkins!.task_id), ...missed.map((m) => m.taskId)]),
+  ];
   const [rechecks, tasks] = await Promise.all([
     db
       .from("checkins")
@@ -72,7 +78,12 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     })),
     new Set((rechecks.data ?? []).map((c) => c.parent_checkin_id).filter((x) => x !== null)),
     taskMap,
-    new Date(),
+    now,
+    missed.map((m) => ({
+      taskId: m.taskId,
+      key: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
+      startedAt: m.period + REPORT_GRACE_MS,
+    })),
   );
   return json(CoordinationList.parse({ events }));
 });

@@ -7,6 +7,7 @@
 // - 例行回報屬於哪一期：最近一個已過的截止還沒人回報 → 補那一期（遲交）；否則算下一期（提早）
 // - 共同負責的任務一期只要一個人回報
 // - 截止時提醒、超過 2 小時仍沒回報再私下提醒一次；已完工的任務不再排程
+// - 私下提醒後再 24 小時（截止 + 26 小時）還是沒有任何回報 → 需要協調（12/8 組上決議）
 // - 測試專題用時光機快轉過（shiftMs）：起算點已被往前推，算台北日期時先加回去、結果再減掉，
 //   期次才會跟著前進（每天幾點的對齊不變）。一般專題 shiftMs = 0
 
@@ -97,4 +98,30 @@ export function remindersDue(
   const out: ReportReminder[] = [{ kind: "report_due", period: last }];
   if (now >= last + OVERDUE_REMINDER_MS) out.push({ kind: "report_overdue", period: last });
   return out;
+}
+
+/** 補回報期限：私下提醒（截止 + 2 小時）之後再 24 小時 */
+export const REPORT_GRACE_MS = OVERDUE_REMINDER_MS + DAY_MS;
+
+/**
+ * 一直沒有補回報 → 需要協調。
+ * 從「最後一次回報（任何種類、任何負責人）之後」第一個沒人回報的期次算起；
+ * 那一期截止 + 26 小時還沒有新的回報，就回傳那一期（epoch ms），否則 null。
+ * 只要再回報一次（例行、自由都算），起點就移到那次之後，事件自然結束。
+ */
+export function missedReportPeriod(
+  task: ScheduleTask,
+  now: number,
+  filled: ReadonlySet<number>,
+  lastReportAt: number | null,
+): number | null {
+  if (task.reportEveryDays === null || task.progress >= 100) return null;
+  const step = task.reportEveryDays * DAY_MS;
+  const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, task.shiftMs);
+  let due =
+    lastReportAt === null || lastReportAt < first
+      ? first
+      : first + (Math.floor((lastReportAt - first) / step) + 1) * step;
+  while (filled.has(due)) due += step;
+  return due + REPORT_GRACE_MS <= now ? due : null;
 }

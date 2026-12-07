@@ -6,8 +6,9 @@ import { id } from "./common";
 /**
  * - disputed：重新回報後，第二位檢查人仍有疑問
  * - missed：被提出疑問後，超過期限沒有重新回報
+ * - report_missed：例行回報私下提醒後 24 小時，還是沒有補回報（截止 + 26 小時）
  */
-export const CoordinationReason = z.enum(["disputed", "missed"]);
+export const CoordinationReason = z.enum(["disputed", "missed", "report_missed"]);
 export type CoordinationReason = z.infer<typeof CoordinationReason>;
 
 /** 事件開始後多久沒人協調就轉紅色（Agent 介入） */

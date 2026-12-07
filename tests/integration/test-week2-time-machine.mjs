@@ -116,6 +116,31 @@ try {
   assert.ok(age >= toDay * MIN && age < (toDay + 5) * MIN, `回報時間也往前推：${age / MIN} 分鐘`);
   pass("Every full 24 hours moves dates back one day (project, milestone, tasks, active draft)");
 
+  // ---------- 一直沒補回報 → 需要協調（私下提醒後 24 小時＝截止 + 26 小時） ----------
+  const coordination = async (actor) => (await get(`/api/projects/${pid}/coordination`, actor)).data.events.filter((e) => e.reason === "report_missed");
+  const next = Date.parse((await mine()).nextReportAt);
+  const toAlmost = Math.ceil((next + 25 * 3600_000 - Date.now()) / MIN);
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: toAlmost }), 200);
+  assert.equal((await coordination(A)).length, 0, "截止 + 25 小時：還沒到");
+  const t4 = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 70 });
+  expect(t4, 200);
+  assert.equal(t4.data.reminders.reportMissed, 2, "通知全組（兩位組員）");
+  const [ev] = await coordination(A);
+  assert.equal(ev?.taskId, tid);
+  assert.ok(Date.now() - Date.parse(ev.startedAt) < 15 * MIN, "從截止 + 26 小時開始倒數");
+  assert.deepEqual(await coordination(B), await coordination(A), "負責人自己也看得到");
+  const missedNotes = check(await admin.from("notifications").select("member_id, title, link").eq("project_id", pid).eq("kind", "report_missed"));
+  assert.deepEqual(missedNotes.map((n) => n.member_id).sort(), [a, b].sort());
+  assert.ok(missedNotes.every((n) => n.title.startsWith("需要協調：") && n.link === `/p/${pid}/personal`));
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 1440 }), 200);
+  assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "report_missed")).length, 2, "同一件事不重複通知");
+  // 快轉 24 小時＝開始時間往前推 24 小時（沒有重新計時；重新計時會變成剛剛才開始）
+  assert.equal(Date.parse((await coordination(A))[0].startedAt), Date.parse(ev.startedAt) - DAY, "倒數不會每天重新開始");
+  // 補一次回報（自由回報也算）→ 事件結束
+  expect(await request("/api/checkins", B, { taskId: tid, progress: 50, kind: "free" }), 201);
+  assert.equal((await coordination(A)).length, 0);
+  pass("No report 24h after the private reminder → coordination for everyone; one notice; any report ends it");
+
   console.log("ALL WEEK 2 TIME MACHINE TESTS PASSED");
 } finally {
   await cleanup();

@@ -26,13 +26,13 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
     throw error;
   }
   const shifted = data as { timeShiftMinutes: number; shiftedDays: number };
-  const { reviewJobs, reportReminders, recheckMissed } = await runReminderPass(db, {
+  const { reviewJobs, reportReminders, recheckMissed, reportMissed } = await runReminderPass(db, {
     projectId: pid,
   });
   return json(
     TimeTravelResult.parse({
       ...shifted,
-      reminders: { reviewJobs, reportReminders, recheckMissed },
+      reminders: { reviewJobs, reportReminders, recheckMissed, reportMissed },
     }),
   );
 });

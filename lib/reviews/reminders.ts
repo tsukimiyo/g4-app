@@ -5,11 +5,12 @@
 // 1. 補做還沒處理的檢查分配（送出回報時分配失敗的）
 // 2. 例行回報：最近一期截止了還沒人回報 → 提醒負責人；超過 2 小時 → 再私下提醒一次
 // 3. 被提出疑問後 2 天內沒有重新回報 → 通知全組
+// 4. 私下提醒後 24 小時（截止 + 26 小時）還是沒有任何回報 → 通知全組（需要協調，12/8 決議）
 // 通知都有 dedupeKey，同一期重跑不會重複發。
 import "server-only";
 import { notifyMembers, notifyProject } from "@/lib/notifications/notify";
 import { processPendingReviewJobs } from "@/lib/reviews/dispatch";
-import { remindersDue, type ScheduleTask } from "@/lib/rules/report-schedule";
+import { missedReportPeriod, remindersDue, type ScheduleTask } from "@/lib/rules/report-schedule";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { toHm } from "@/lib/time";
 
@@ -25,6 +26,7 @@ export type ReminderPassResult = {
   reviewJobs: number;
   reportReminders: number;
   recheckMissed: number;
+  reportMissed: number;
 };
 
 export async function runReminderPass(
@@ -34,7 +36,8 @@ export async function runReminderPass(
   const reviewJobs = await processPendingReviewJobs(db, { now, projectId });
   const reportReminders = await remindReports(db, now, projectId);
   const recheckMissed = await remindMissedRechecks(db, now, projectId);
-  return { reviewJobs, reportReminders, recheckMissed };
+  const reportMissed = await remindMissedReports(db, now, projectId);
+  return { reviewJobs, reportReminders, recheckMissed, reportMissed };
 }
 
 export type TaskScheduleRow = {
@@ -83,14 +86,13 @@ export async function filledPeriods(
   return filled;
 }
 
-async function remindReports(db: Db, now: number, projectId?: string): Promise<number> {
+/** 生效中、有設回報頻率、還沒完工的任務（一次最多 100 份分工一批） */
+async function* scheduledTaskBatches(db: Db, projectId?: string) {
   let drafts = db.from("division_drafts").select("id").eq("status", "active");
   if (projectId) drafts = drafts.eq("project_id", projectId);
   const active = await drafts;
   if (active.error) throw active.error;
   const draftIds = (active.data ?? []).map((d) => d.id);
-
-  let sent = 0;
   for (let i = 0; i < draftIds.length; i += 100) {
     const { data: tasks, error } = await db
       .from("tasks")
@@ -101,7 +103,13 @@ async function remindReports(db: Db, now: number, projectId?: string): Promise<n
       .not("report_every_days", "is", null)
       .lt("progress", 100);
     if (error) throw error;
-    const list = tasks ?? [];
+    yield tasks ?? [];
+  }
+}
+
+async function remindReports(db: Db, now: number, projectId?: string): Promise<number> {
+  let sent = 0;
+  for await (const list of scheduledTaskBatches(db, projectId)) {
     const filled = await filledPeriods(
       db,
       list.map((t) => t.id),
@@ -121,7 +129,7 @@ async function remindReports(db: Db, now: number, projectId?: string): Promise<n
           body:
             r.kind === "report_due"
               ? "花一分鐘更新進度，讓組員知道目前做到哪裡。"
-              : "還沒有人回報這一期的進度，記得補上。這則提醒只有負責人看得到。",
+              : "還沒有人回報這一期的進度，記得補上。24 小時內沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
           link: `/p/${t.project_id}/report`,
           dedupeKey: `${r.kind}:${t.id}:${period}`,
         });
@@ -168,6 +176,81 @@ async function remindMissedRechecks(db: Db, now: number, projectId?: string): Pr
       body: "被提出疑問後超過期限沒有重新回報，需要有人出來協調。詳情在個人頁最上方。",
       link: `/p/${r.project_id}/personal`,
       dedupeKey: `recheck_missed:${r.checkin_id}`,
+    });
+  }
+  return sent;
+}
+
+export type MissedReport = {
+  taskId: string;
+  projectId: string;
+  title: string;
+  /** 第一個沒補上的期次（epoch ms）；需要協調從這期截止 + 26 小時開始 */
+  period: number;
+  /** 最後一次回報的 id（沒有 = null）；再回報一次就換一個 key，事件結束 */
+  lastCheckinId: string | null;
+};
+
+/** 這些任務最後一次回報（任何種類、任何負責人） */
+async function lastReports(
+  db: Db,
+  taskIds: readonly string[],
+): Promise<Map<string, { id: string; at: number }>> {
+  const last = new Map<string, { id: string; at: number }>();
+  for (let i = 0; i < taskIds.length; i += 100) {
+    const { data, error } = await db
+      .from("checkins")
+      .select("id, task_id, created_at")
+      .in("task_id", taskIds.slice(i, i + 100))
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    for (const c of data ?? [])
+      if (!last.has(c.task_id)) last.set(c.task_id, { id: c.id, at: Date.parse(c.created_at) });
+  }
+  return last;
+}
+
+/** 私下提醒後 24 小時仍沒有補回報的任務（需要協調；排程與 /coordination 共用） */
+export async function findMissedReports(
+  db: Db,
+  now: number,
+  projectId?: string,
+): Promise<MissedReport[]> {
+  const out: MissedReport[] = [];
+  for await (const list of scheduledTaskBatches(db, projectId)) {
+    const ids = list.map((t) => t.id);
+    const [filled, last] = await Promise.all([filledPeriods(db, ids, now), lastReports(db, ids)]);
+    for (const t of list) {
+      const report = last.get(t.id) ?? null;
+      const period = missedReportPeriod(
+        scheduleTask(t),
+        now,
+        filled.get(t.id) ?? new Set(),
+        report?.at ?? null,
+      );
+      if (period === null) continue;
+      out.push({
+        taskId: t.id,
+        projectId: t.project_id,
+        title: t.title,
+        period,
+        lastCheckinId: report?.id ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+async function remindMissedReports(db: Db, now: number, projectId?: string): Promise<number> {
+  let sent = 0;
+  for (const m of await findMissedReports(db, now, projectId)) {
+    sent += await notifyProject(db, m.projectId, {
+      kind: "report_missed",
+      title: `需要協調：「${m.title}」一直沒有補回報`,
+      body: "超過回報時間又過了 24 小時，還是沒有人回報，需要有人出來協調。詳情在個人頁最上方。",
+      link: `/p/${m.projectId}/personal`,
+      // 不含時間：時光機快轉不會讓同一件事再通知一次；再回報一次之後才會有新的 key
+      dedupeKey: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
     });
   }
   return sent;

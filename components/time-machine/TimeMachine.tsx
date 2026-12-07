@@ -25,7 +25,7 @@ export function TimeMachine({ pid }: { pid: string }) {
       const r = result.reminders;
       const sent = [
         r.reportReminders && `${r.reportReminders} 則回報提醒`,
-        r.recheckMissed && `${r.recheckMissed} 則需要協調`,
+        r.recheckMissed + r.reportMissed && `${r.recheckMissed + r.reportMissed} 則需要協調`,
         r.reviewJobs && `${r.reviewJobs} 份檢查分配`,
       ].filter(Boolean);
       setDone(

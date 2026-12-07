@@ -35,8 +35,28 @@ export function buildCoordinationEvents(
   rechecked: ReadonlySet<string>,
   tasks: ReadonlyMap<string, CoordinationTask>,
   now: Date,
+  /** 一直沒補回報（startedAt＝截止 + 26 小時；判斷見 report-schedule 的 missedReportPeriod） */
+  missedReports: readonly { taskId: string; key: string; startedAt: number }[] = [],
 ): CoordinationEvent[] {
   const latest = new Map<string, CoordinationEvent>();
+  const keep = (taskId: string, key: string, reason: CoordinationReason, start: number) => {
+    const task = tasks.get(taskId);
+    if (!task || task.progress >= 100) return;
+    const prev = latest.get(task.id);
+    if (prev && Date.parse(prev.startedAt) >= start) return;
+    latest.set(task.id, {
+      key,
+      reason,
+      taskId: task.id,
+      taskTitle: task.title,
+      milestoneId: task.milestoneId,
+      milestoneName: task.milestoneName,
+      assignees: task.assignees,
+      startedAt: new Date(start).toISOString(),
+      deadlineAt: new Date(start + COORDINATION_WINDOW_HOURS * HOUR).toISOString(),
+    });
+  };
+  for (const m of missedReports) keep(m.taskId, m.key, "report_missed", m.startedAt);
   for (const r of reviews) {
     let reason: CoordinationReason;
     let startedAt: string | null;
@@ -49,22 +69,8 @@ export function buildCoordinationEvents(
       reason = "missed";
       startedAt = r.recheckDueAt;
     }
-    const task = tasks.get(r.taskId);
-    if (!startedAt || !task || task.progress >= 100) continue;
-    const start = Date.parse(startedAt);
-    const event: CoordinationEvent = {
-      key: `${reason}:${r.checkinId}`,
-      reason,
-      taskId: task.id,
-      taskTitle: task.title,
-      milestoneId: task.milestoneId,
-      milestoneName: task.milestoneName,
-      assignees: task.assignees,
-      startedAt: new Date(start).toISOString(),
-      deadlineAt: new Date(start + COORDINATION_WINDOW_HOURS * HOUR).toISOString(),
-    };
-    const prev = latest.get(task.id);
-    if (!prev || Date.parse(prev.startedAt) < start) latest.set(task.id, event);
+    if (!startedAt) continue;
+    keep(r.taskId, `${reason}:${r.checkinId}`, reason, Date.parse(startedAt));
   }
   return [...latest.values()].sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));
 }

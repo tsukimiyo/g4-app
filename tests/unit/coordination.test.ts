@@ -126,3 +126,31 @@ describe("coordinationStage", () => {
     });
   });
 });
+
+describe("buildCoordinationEvents — report_missed", () => {
+  it("adds missed reports and keeps only the latest event per task", () => {
+    const events = buildCoordinationEvents(
+      [
+        {
+          checkinId: id(30),
+          round: 2,
+          reviewedAt: "2026-12-08T02:00:00Z",
+          recheckDueAt: null,
+          taskId: id(1),
+        },
+      ],
+      new Set(),
+      tasks,
+      now,
+      [
+        { taskId: id(2), key: "report_missed:a", startedAt: Date.parse("2026-12-08T01:00:00Z") },
+        { taskId: id(1), key: "report_missed:b", startedAt: Date.parse("2026-12-07T20:00:00Z") },
+        { taskId: id(5), key: "report_missed:c", startedAt: Date.parse("2026-12-08T01:00:00Z") },
+      ],
+    );
+    expect(events.map((e) => [e.reason, e.taskId, e.deadlineAt])).toEqual([
+      ["report_missed", id(2), "2026-12-08T13:00:00.000Z"],
+      ["disputed", id(1), "2026-12-08T14:00:00.000Z"],
+    ]);
+  });
+});
