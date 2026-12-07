@@ -1,6 +1,7 @@
 // owner: A | Week 2 scoped division and lease client. Tokens stay in memory.
 import { z } from "zod";
 import { ApiErrorBody } from "@/lib/schemas/api";
+import { DiscussionInput, DiscussionResult } from "@/lib/schemas/week2-imports";
 import {
   MilestoneLeaseResult,
   RenewMilestoneLockInput,
@@ -84,6 +85,24 @@ async function request<T>(
       response.status,
     );
   return parsed.data;
+}
+
+// Discussion is intentionally independent of the milestone editing lease.
+export async function openMilestoneDiscussion(
+  { pid, mid }: MilestoneScope,
+  fetcher: typeof fetch = fetch,
+) {
+  const input = DiscussionInput.parse({ milestoneId: mid });
+  const result = await request(
+    `/api/projects/${encodeURIComponent(pid)}/discussions`,
+    "POST",
+    DiscussionResult,
+    input,
+    fetcher,
+  );
+  if (result.channel.milestoneId !== mid)
+    throw new Week2ApiError("INVALID_RESPONSE", "討論聊天室不屬於此 Milestone。", 0);
+  return result;
 }
 
 export function leaseIdleMs(lastActivity: number, now: number) {

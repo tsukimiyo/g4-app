@@ -72,6 +72,15 @@ describe("Milestone transcript import", () => {
       assertImportScope(before, { ...after, updatedAt: before.updatedAt }, iid),
     ).toThrow();
   });
+  it("allows replacement of unactivated AI suggestions but preserves manual tasks", () => {
+    const manual = mockImportedTasks(mapping, "2026-12-04", [])[0]!;
+    const ai = { ...manual, key: crypto.randomUUID(), confidence: "high" as const };
+    const before = { ...initial, importId: crypto.randomUUID(), tasks: [manual, ai] };
+    const after = { ...before, importId: iid, updatedAt: "2026-12-04T00:00:01Z", tasks: [manual] };
+    expect(assertImportScope(before, after, iid)).toEqual(after);
+    expect(() => assertImportScope(before, { ...after, tasks: [] }, iid)).toThrow();
+    expect(assertImportScope(after, after, iid)).toEqual(after);
+  });
   it("uploads multipart with the current milestone and lock token", async () => {
     const file = new File(["育誠：整理報告"], "test.txt");
     const fetcher: typeof fetch = async (url, init) => {

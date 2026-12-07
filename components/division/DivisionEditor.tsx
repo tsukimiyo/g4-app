@@ -22,6 +22,7 @@ export type DivisionEditorProps = {
   }[];
   warnings: Week2DraftWarning[];
   milestoneScoped?: boolean;
+  deadlineRange?: { min: string; max: string };
   canDeleteMilestoneTask?: (task: DraftTask) => boolean;
   getMilestoneTaskProgress?: (task: DraftTask) => number | undefined;
   onPendingChange?: (pending: boolean) => void;
@@ -99,11 +100,13 @@ export function DivisionEditor({
   onChange,
   readOnly = false,
   milestoneScoped = false,
+  deadlineRange,
   canDeleteMilestoneTask,
   getMilestoneTaskProgress,
   onPendingChange,
 }: DivisionEditorProps) {
   const editorId = useId();
+  const deadlineRangeClosed = Boolean(deadlineRange && deadlineRange.min > deadlineRange.max);
   const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
 
   // 目前正在指派負責人的任務。
@@ -462,6 +465,10 @@ export function DivisionEditor({
                       <input
                         id={deadlineId}
                         type="date"
+                        min={deadlineRange?.min}
+                        max={deadlineRange?.max}
+                        disabled={deadlineRangeClosed}
+                        title={deadlineRangeClosed ? "Milestone 已結束，無可選截止日" : undefined}
                         value={task.deadline ?? ""}
                         aria-label={`${task.title} 的截止日`}
                         aria-invalid={hasDeadlineWarning}
@@ -473,7 +480,7 @@ export function DivisionEditor({
                         className={[
                           "min-w-0 max-w-full rounded-lg border",
                           "px-2 py-1.5 bg-surface text-sm text-ink",
-                          "focus:border-brand focus:outline-none",
+                          "focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
                           hasDeadlineWarning ? "border-warn" : "border-line",
                         ].join(" ")}
                       />

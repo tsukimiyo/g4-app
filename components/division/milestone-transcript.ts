@@ -71,8 +71,16 @@ export function assertImportScope(before: Week2Draft, after: Week2Draft, iid: st
     before.milestoneId !== after.milestoneId ||
     after.importId !== iid ||
     after.status !== "draft" ||
-    before.updatedAt === after.updatedAt ||
-    before.tasks.some((task, i) => after.tasks[i]?.key !== task.key)
+    (before.importId !== iid && before.updatedAt === after.updatedAt) ||
+    before.tasks
+      .filter(
+        (task) =>
+          before.importId === null ||
+          task.taskId !== null ||
+          task.confidence === null ||
+          before.importId === iid,
+      )
+      .some((task) => !after.tasks.some((candidate) => candidate.key === task.key))
   ) {
     throw new Error("匯入後草稿範圍或版本不符，請重新進入確認資料。");
   }

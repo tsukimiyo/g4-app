@@ -1,6 +1,6 @@
 "use client";
 
-// owner: A | Single mounted flow keeps the lease across source selection, manual entry and edit.
+// owner: A | Choose a source before acquiring a lease; keep it across draft editing.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,7 +15,9 @@ import {
   preserveCompletedDeadlines,
 } from "./milestone-task-permissions";
 import { classifyMilestoneWarnings, type ActiveDeadline } from "./milestone-deadline-warnings";
+import { MilestoneChatImport } from "./MilestoneChatImport";
 import { MilestoneTranscriptImport } from "./MilestoneTranscriptImport";
+import { MilestoneSourceChoices, type NewTaskSource } from "./MilestoneSourceChoices";
 import {
   assertImportScope,
   extractMilestoneTranscript,
@@ -49,7 +51,7 @@ import {
   saveMockWeek2Draft,
 } from "./week2-mock-division";
 
-type Props = { pid: string; mid: string; mock: boolean; add: boolean };
+type Props = { pid: string; mid: string; mock: boolean; add: boolean; initialChannelId?: string };
 type Context = { milestone: MockMilestoneInfo; project: ManualProject };
 const inputClass = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
@@ -81,6 +83,9 @@ async function loadContext(pid: string, mid: string, mock: boolean): Promise<Con
 export default function MilestoneDivisionPage(props: Props) {
   const { pid, mid, mock } = props;
   const [context, setContext] = useState<Context | null>(null);
+  const [source, setSource] = useState<NewTaskSource | null>(
+    props.add && props.initialChannelId ? "chat" : null,
+  );
   const [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false;
@@ -112,10 +117,49 @@ export default function MilestoneDivisionPage(props: Props) {
         )}
       </main>
     );
-  return <LeaseSession {...props} context={context} />;
+  // Do not acquire a lease or open a draft just to enter a discussion.
+  if (props.add && !source)
+    return (
+      <main className="mx-auto max-w-[480px] space-y-4 px-4 py-5">
+        <Link href={milestonePath(props)} className="text-sm text-ink-muted">
+          ‹ 返回 Milestone
+        </Link>
+        <header className="flex items-center justify-between border-b border-line pb-3">
+          <div>
+            <h1 className="text-xl font-bold">新增任務</h1>
+            <p className="text-xs text-ink-muted">{context.milestone.name}</p>
+          </div>
+          {mock && <Tag>Mock 模式</Tag>}
+        </header>
+        <MilestoneSourceChoices
+          pid={pid}
+          mid={mid}
+          milestoneName={context.milestone.name}
+          mock={mock}
+          onSelect={setSource}
+        />
+      </main>
+    );
+  return (
+    <LeaseSession
+      {...props}
+      context={context}
+      source={source}
+      onBackToSources={() => setSource(null)}
+    />
+  );
 }
 
-function LeaseSession({ context, ...props }: Props & { context: Context }) {
+function LeaseSession({
+  context,
+  source,
+  onBackToSources,
+  ...props
+}: Props & {
+  context: Context;
+  source: NewTaskSource | null;
+  onBackToSources: () => void;
+}) {
   const { pid, mid, mock, add } = props;
   const base = milestonePath(props);
   const lease = useMilestoneLease(pid, mid, mock, context.project.members[0]?.id ?? "");
@@ -153,6 +197,7 @@ function LeaseSession({ context, ...props }: Props & { context: Context }) {
         key={imported ? session.draft.updatedAt : "initial"}
         {...props}
         add={add && !imported}
+        source={imported ? null : source}
         onImported={(draft) => {
           setImported(true);
           setSession((current) => (current ? { ...current, draft } : current));
@@ -172,6 +217,11 @@ function LeaseSession({ context, ...props }: Props & { context: Context }) {
         ‹ 返回 Milestone
       </Link>
       <h1 className="text-xl font-bold">{add ? "新增任務" : "分工調整"}</h1>
+      {add && (
+        <Button block variant="ghost" onClick={onBackToSources}>
+          ← 返回來源選擇
+        </Button>
+      )}
       {state.kind === "blocked" ? (
         <Card className="space-y-2 py-8 text-center">
           <p className="font-bold">{state.editorName} 正在編輯</p>
@@ -204,6 +254,7 @@ function DraftSession({
   getToken,
   finish,
   onImported,
+  source,
   ...props
 }: Props & {
   context: Context;
@@ -214,12 +265,13 @@ function DraftSession({
   getToken: () => string | null;
   finish: () => void;
   onImported: (draft: Week2Draft) => void;
+  source: NewTaskSource | null;
 }) {
   const { pid, mid, mock, add } = props;
   const router = useRouter();
   const base = milestonePath(props);
-  const [stage, setStage] = useState<"source" | "manual" | "transcript" | "edit">(
-    add ? "source" : "edit",
+  const [stage, setStage] = useState<"source" | NewTaskSource | "edit">(
+    add ? (source ?? "source") : "edit",
   );
   const [tasks, setTasks] = useState(() => preserveCompletedDeadlines(initial.tasks, active));
   const revision = useRef(initial);
@@ -413,7 +465,7 @@ function DraftSession({
   return (
     <main
       className={
-        stage === "transcript"
+        stage === "transcript" || stage === "chat"
           ? "mx-auto flex min-h-dvh w-full max-w-[480px] flex-col gap-4 px-4 py-5"
           : "mx-auto max-w-[480px] space-y-4 px-4 py-5"
       }
@@ -442,7 +494,9 @@ function DraftSession({
                 ? "手動輸入"
                 : stage === "transcript"
                   ? "逐字稿匯入"
-                  : "分工調整"}
+                  : stage === "chat"
+                    ? "聊天室匯入"
+                    : "分工調整"}
           </h1>
           <p className="text-xs text-ink-muted">{milestone.name}</p>
         </div>
@@ -459,29 +513,30 @@ function DraftSession({
         </>
       )}
       {stage === "source" && (
-        <div className="space-y-3">
-          {["現在討論", "聊天室匯入"].map((label) => (
-            <button
-              key={label}
-              disabled
-              className="flex w-full items-center justify-between rounded-lg border border-line bg-surface-muted px-3 py-4 text-left text-sm font-medium"
-            >
-              <span>{label}</span>
-              <span className="text-xs text-ink-muted">即將開放</span>
-            </button>
-          ))}
-          <Button
-            block
-            variant="ghost"
-            disabled={readOnly || autosave.hasUnsavedChanges}
-            onClick={() => setStage("transcript")}
-          >
-            逐字稿匯入　›
-          </Button>
-          <Button block variant="ghost" disabled={readOnly} onClick={() => setStage("manual")}>
-            手動輸入　›
-          </Button>
-        </div>
+        <MilestoneSourceChoices
+          pid={pid}
+          mid={mid}
+          milestoneName={milestone.name}
+          mock={mock}
+          disabled={readOnly}
+          unsaved={unsaved}
+          onSelect={setStage}
+          onBusy={setImportBusy}
+        />
+      )}
+      {stage === "chat" && (
+        <MilestoneChatImport
+          initialChannelId={props.initialChannelId}
+          pid={pid}
+          mid={mid}
+          mock={mock}
+          members={project.members}
+          disabled={readOnly || unsaved || autosave.saving}
+          getToken={getToken}
+          onExtract={importExtract}
+          onBack={() => setStage("source")}
+          onBusy={setImportBusy}
+        />
       )}
       {stage === "transcript" && (
         <MilestoneTranscriptImport
@@ -642,6 +697,10 @@ function DraftSession({
             warnings={warnings}
             messagesByIdx={messages}
             milestoneScoped
+            deadlineRange={{
+              min: today > milestone.startDate ? today : milestone.startDate,
+              max: milestone.endDate,
+            }}
             getMilestoneTaskProgress={(task) =>
               task.taskId === null ? 0 : active.find((item) => item.id === task.taskId)?.progress
             }
