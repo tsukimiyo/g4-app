@@ -7,6 +7,8 @@
 // - 例行回報屬於哪一期：最近一個已過的截止還沒人回報 → 補那一期（遲交）；否則算下一期（提早）
 // - 共同負責的任務一期只要一個人回報
 // - 截止時提醒、超過 2 小時仍沒回報再私下提醒一次；已完工的任務不再排程
+// - 測試專題用時光機快轉過（shiftMs）：起算點已被往前推，算台北日期時先加回去、結果再減掉，
+//   期次才會跟著前進（每天幾點的對齊不變）。一般專題 shiftMs = 0
 
 /** 台灣沒有日光節約，固定 UTC+8 */
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -20,24 +22,32 @@ export type ScheduleTask = {
   reportTime: string; // HH:MM
   anchorAt: string; // ISO timestamp
   progress: number;
+  /** 時光機累計快轉（毫秒）；一般專題 0 */
+  shiftMs?: number;
 };
 
 /** 第 1 期截止時間（epoch ms） */
-export function firstDueAt(anchorAt: string, everyDays: number, reportTime: string): number {
-  const local = new Date(Date.parse(anchorAt) + TAIPEI_OFFSET_MS);
+export function firstDueAt(
+  anchorAt: string,
+  everyDays: number,
+  reportTime: string,
+  shiftMs = 0,
+): number {
+  const local = new Date(Date.parse(anchorAt) + shiftMs + TAIPEI_OFFSET_MS);
   const [h, m] = reportTime.split(":").map(Number);
   return (
     Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + everyDays, h, m) -
-    TAIPEI_OFFSET_MS
+    TAIPEI_OFFSET_MS -
+    shiftMs
   );
 }
 
 /** now 之前（含）最近一期的截止（還沒到第 1 期 = null）與 now 之後的下一期截止 */
 export function duesAround(
-  task: Pick<ScheduleTask, "reportTime" | "anchorAt"> & { reportEveryDays: number },
+  task: Pick<ScheduleTask, "reportTime" | "anchorAt" | "shiftMs"> & { reportEveryDays: number },
   now: number,
 ): { last: number | null; next: number } {
-  const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime);
+  const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, task.shiftMs);
   const step = task.reportEveryDays * DAY_MS;
   if (now < first) return { last: null, next: first };
   const last = first + Math.floor((now - first) / step) * step;

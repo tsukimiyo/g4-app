@@ -24,7 +24,9 @@ export const GET = handle(async () => {
   for (let i = 0; i < ids.length; i += 100) {
     const r = await admin
       .from("tasks")
-      .select("id, report_every_days, report_time, report_anchor_at, created_at, progress")
+      .select(
+        "id, report_every_days, report_time, report_anchor_at, created_at, progress, projects!tasks_project_id_fkey(time_shift_minutes)",
+      )
       .in("id", ids.slice(i, i + 100));
     if (r.error) throw r.error;
     rows.push(...(r.data ?? []));

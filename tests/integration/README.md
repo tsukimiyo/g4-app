@@ -19,6 +19,8 @@ Same setup. `test-week2-imports-notifications.mjs` hits the demo LLM cache only 
 node --env-file=.env.local tests/integration/test-week2-imports-notifications.mjs
 node --env-file=.env.local tests/integration/test-week2-reports-reviews.mjs
 node --env-file=.env.local tests/integration/test-week2-chat-imports.mjs
+node --env-file=.env.local tests/integration/test-week2-milestone-rules.mjs
+node --env-file=.env.local tests/integration/test-week2-time-machine.mjs
 ```
 
 They cover milestone transcript import (edit lock, `autoMapped`, extract merged into the open draft), division notifications with RLS, routine report periods, anonymous review dispatch, questions, re-report, test-mode reminders, `nextReportAt` and the cron secret.

@@ -44,6 +44,7 @@ const messages: Record<keyof FormInput, string> = {
   finalDeadline: "請選擇最終截止日",
   taEmails: "助教信箱格式不正確（最多 5 個）",
   displayName: "請填你的顯示名稱（20 字以內）",
+  isTest: "測試專題設定有誤",
 };
 
 export function NewProjectForm({ displayName }: { displayName: string }) {
@@ -55,7 +56,7 @@ export function NewProjectForm({ displayName }: { displayName: string }) {
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(FormSchema),
-    defaultValues: { taEmails: [], displayName },
+    defaultValues: { taEmails: [], displayName, isTest: false },
   });
 
   const errorOf = (name: keyof FormInput) => {
@@ -137,6 +138,16 @@ export function NewProjectForm({ displayName }: { displayName: string }) {
             {...register("displayName")}
           />
         </Field>
+        {/* D（12/8 決議）：測試專題才有時光機；建立後不能改 */}
+        <label className="mb-4 flex items-start gap-2 rounded-card border border-line p-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-4" {...register("isTest")} />
+          <span>
+            <span className="font-bold">這是測試專題</span>
+            <span className="block text-xs text-ink-muted">
+              可以用時光機快轉時間，給 demo 和測試用。不要給受試者使用；建立後不能修改。
+            </span>
+          </span>
+        </label>
         <Button type="submit" block loading={isSubmitting} className="mt-2">
           建立專題
         </Button>

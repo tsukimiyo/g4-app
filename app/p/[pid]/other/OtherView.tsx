@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/nav/PageHeader";
 import { SectionLabel } from "@/components/nav/labels";
 import { AvatarList, buttonClass } from "@/components/ui";
 import { DeleteProject } from "../DeleteProject";
+import { TimeMachine } from "@/components/time-machine/TimeMachine";
 
 export type OtherViewProps = {
   pid: string;
@@ -55,6 +56,9 @@ export function OtherView({ pid, project, members, isOwner, children }: OtherVie
             </div>
           ))}
         </dl>
+
+        {/* D（12/8 決議）：只有測試專題會出現 */}
+        <TimeMachine pid={pid} />
 
         <Link href="/projects" className={`${buttonClass({ variant: "ghost", block: true })} mt-6`}>
           返回專題一覽

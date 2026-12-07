@@ -25,6 +25,8 @@ export const CreateProjectInput = z.object({
   finalDeadline: ymd,
   taEmails: z.array(z.email()).max(5).default([]),
   displayName: z.string().min(1).max(20), // 建立者自己的顯示名稱
+  // 測試專題：可以使用時光機（12/8 決議）。只能在建立時設定，之後不能改
+  isTest: z.boolean().default(false),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
 

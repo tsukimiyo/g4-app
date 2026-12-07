@@ -9,6 +9,7 @@ import {
   rememberPersonalSeen,
 } from "@/components/notifications/notification-data";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
+import { TestProjectBanner } from "@/components/time-machine/TestProjectBanner";
 import { BottomNav } from "./BottomNav";
 import { ChatIcon, FlagIcon, MoreIcon, PersonIcon } from "./icons";
 import { projectTab, type ProjectTab } from "./project-tabs";
@@ -30,6 +31,8 @@ export function ProjectShell({ pid, children }: { pid: string; children: ReactNo
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* D（12/8 決議）：測試專題才會出現「已快轉…」提示 */}
+      <TestProjectBanner pid={pid} />
       {/* 各頁的 main 自己設了 min-h-dvh，加上導覽列會多出一段捲動，所以在這裡取消 */}
       <div
         className="flex flex-1 flex-col [&>main]:min-h-0! [&>main]:flex-1"

@@ -389,14 +389,14 @@ isOneToOne: false
                   ]
                 },"projects": {
                   Row: {
-                    "countdown_hours": number,"course": string,"created_at": string,"created_by": string,"final_deadline": string,"id": string,"member_count": number,"ta_emails": (string)[],"team_name": string,"title": string,"weekly_report_dow": number,"weekly_report_time": string
+                    "countdown_hours": number,"course": string,"created_at": string,"created_by": string,"final_deadline": string,"id": string,"is_test": boolean,"member_count": number,"ta_emails": (string)[],"team_name": string,"time_shift_minutes": number,"title": string,"weekly_report_dow": number,"weekly_report_time": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "countdown_hours"?: number,"course": string,"created_at"?: string,"created_by": string,"final_deadline": string,"id"?: string,"member_count": number,"ta_emails"?: (string)[],"team_name": string,"title": string,"weekly_report_dow"?: number,"weekly_report_time"?: string
+                    "countdown_hours"?: number,"course": string,"created_at"?: string,"created_by": string,"final_deadline": string,"id"?: string,"is_test"?: boolean,"member_count": number,"ta_emails"?: (string)[],"team_name": string,"time_shift_minutes"?: number,"title": string,"weekly_report_dow"?: number,"weekly_report_time"?: string
                   }
                   Update: {
-                    "countdown_hours"?: number,"course"?: string,"created_at"?: string,"created_by"?: string,"final_deadline"?: string,"id"?: string,"member_count"?: number,"ta_emails"?: (string)[],"team_name"?: string,"title"?: string,"weekly_report_dow"?: number,"weekly_report_time"?: string
+                    "countdown_hours"?: number,"course"?: string,"created_at"?: string,"created_by"?: string,"final_deadline"?: string,"id"?: string,"is_test"?: boolean,"member_count"?: number,"ta_emails"?: (string)[],"team_name"?: string,"time_shift_minutes"?: number,"title"?: string,"weekly_report_dow"?: number,"weekly_report_time"?: string
                   }
                   Relationships: [
                     
@@ -697,6 +697,9 @@ isOneToOne: false
                            },
 "week2_routine_period":
 { Args: { "p_at": string,"p_task_id": string }; Returns: string
+                           },
+"week2_time_travel":
+{ Args: { "p_member_id": string,"p_minutes": number,"p_project_id": string }; Returns: Json
                            }
           }
           Enums: {

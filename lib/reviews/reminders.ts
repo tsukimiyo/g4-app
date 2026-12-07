@@ -44,6 +44,8 @@ export type TaskScheduleRow = {
   report_anchor_at: string | null;
   created_at: string;
   progress: number;
+  /** 測試專題的時光機（select 時 embed projects(time_shift_minutes)） */
+  projects?: { time_shift_minutes: number } | null;
 };
 
 export function scheduleTask(row: TaskScheduleRow): ScheduleTask {
@@ -52,6 +54,7 @@ export function scheduleTask(row: TaskScheduleRow): ScheduleTask {
     reportTime: toHm(row.report_time),
     anchorAt: row.report_anchor_at ?? row.created_at,
     progress: row.progress,
+    shiftMs: (row.projects?.time_shift_minutes ?? 0) * 60_000,
   };
 }
 
@@ -92,7 +95,7 @@ async function remindReports(db: Db, now: number, projectId?: string): Promise<n
     const { data: tasks, error } = await db
       .from("tasks")
       .select(
-        "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, progress, task_assignees(member_id)",
+        "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
       )
       .in("draft_id", draftIds.slice(i, i + 100))
       .not("report_every_days", "is", null)

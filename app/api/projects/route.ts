@@ -56,6 +56,12 @@ export const POST = handle(async (req: Request) => {
     member: Database["public"]["Tables"]["members"]["Row"];
   };
 
+  // 6-1. 測試專題（D，12/8 決議）：只在建立時設定；之後沒有 API 可以修改
+  if (input.isTest) {
+    const marked = await db.from("projects").update({ is_test: true }).eq("id", project.id);
+    if (marked.error) throw marked.error;
+  }
+
   // 7. 依照團隊規範轉成 camelCase
   return json(
     {
@@ -72,6 +78,7 @@ export const POST = handle(async (req: Request) => {
         countdownHours: project.countdown_hours,
         createdBy: project.created_by,
         createdAt: project.created_at,
+        isTest: input.isTest,
       },
       member: {
         id: member.id,

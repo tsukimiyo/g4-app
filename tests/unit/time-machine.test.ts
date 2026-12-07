@@ -1,0 +1,55 @@
+// owner：D（時光機）
+import { describe, expect, it } from "vitest";
+import { duesAround, firstDueAt, nextReportAt } from "@/lib/rules/report-schedule";
+import { shiftLabel } from "@/lib/schemas/week2-time-machine";
+
+const H = 3_600_000;
+
+describe("report schedule with time shift", () => {
+  it("shifting the anchor back by Δ and passing shiftMs = Δ moves every due back by exactly Δ", () => {
+    const anchor = "2026-12-07T14:30:00Z"; // 台北 12/7 22:30
+    const base = firstDueAt(anchor, 1, "21:00");
+    expect(new Date(base).toISOString()).toBe("2026-12-08T13:00:00.000Z");
+    for (const hours of [1, 2, 3, 12, 25]) {
+      const shift = hours * H;
+      const moved = new Date(Date.parse(anchor) - shift).toISOString();
+      expect(firstDueAt(moved, 1, "21:00", shift)).toBe(base - shift);
+      // 不加 shiftMs 的話，起算日沒變就不會前進（這就是需要 shiftMs 的原因）
+      if (hours < 8) expect(firstDueAt(moved, 1, "21:00")).toBe(base);
+    }
+  });
+
+  it("after fast-forwarding past the due time, the report becomes overdue", () => {
+    const now = Date.parse("2026-12-08T12:00:00Z"); // 台北 20:00，21:00 要回報
+    const task = {
+      reportEveryDays: 1,
+      reportTime: "21:00",
+      anchorAt: "2026-12-07T14:30:00Z",
+      progress: 25,
+    };
+    expect(nextReportAt(task, now, new Set())).toEqual({
+      dueAt: Date.parse("2026-12-08T13:00:00Z"),
+      overdue: false,
+    });
+    const shift = 2 * H; // 快轉 2 小時
+    const shifted = {
+      ...task,
+      anchorAt: new Date(Date.parse(task.anchorAt) - shift).toISOString(),
+      shiftMs: shift,
+    };
+    expect(nextReportAt(shifted, now, new Set())).toEqual({
+      dueAt: Date.parse("2026-12-08T11:00:00Z"),
+      overdue: true,
+    });
+    expect(duesAround({ ...shifted }, now).last).toBe(Date.parse("2026-12-08T11:00:00Z"));
+  });
+});
+
+describe("shiftLabel", () => {
+  it("formats accumulated minutes", () => {
+    expect(shiftLabel(0)).toBe("0 小時");
+    expect(shiftLabel(120)).toBe("2 小時");
+    expect(shiftLabel(1440 + 120)).toBe("1 天 2 小時");
+    expect(shiftLabel(2 * 1440 + 30)).toBe("2 天 30 分鐘");
+  });
+});
