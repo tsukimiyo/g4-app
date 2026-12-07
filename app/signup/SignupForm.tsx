@@ -80,12 +80,9 @@ export function SignupForm({ next }: { next: string }) {
         {error && (
           <Banner tone="danger" title={error} className="mb-3">
             {registered && (
-              <p>
-                如果當初是用 Google 註冊，請按上面的 Google 按鈕。
-                <Link href={login} className="ml-1 font-bold underline">
-                  前往登入
-                </Link>
-              </p>
+              <Link href={login} className="font-bold underline">
+                前往登入
+              </Link>
             )}
           </Banner>
         )}
