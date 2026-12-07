@@ -357,7 +357,8 @@ function MilestoneDetail({
           </article>
         ))}
       </div>
-      <footer className="border-t border-line bg-surface px-5 py-4">
+      {/* 12/9：固定在畫面下方（有專題導覽列時停在它上方），不用滑到底 */}
+      <footer className="sticky bottom-[var(--project-nav-h,0px)] z-10 border-t border-line bg-surface px-5 py-3">
         <Week2DivisionActions pid={pid} mid={milestone.id} mockMilestone={milestone} />
       </footer>
     </>

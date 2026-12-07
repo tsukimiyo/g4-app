@@ -49,9 +49,12 @@ describe("projectTab", () => {
     expect(projectTab("/p/1/milestones")).toBe("milestones");
     expect(projectTab("/p/1/other/")).toBe("other");
     expect(projectTab("/p/1/contrib")).toBe("other");
+    // 12/9：Milestone 詳細頁也顯示導覽列（新增 milestone 的表單不顯示）
+    expect(projectTab("/p/1/milestones/2")).toBe("milestones");
     for (const path of [
       "/p/1",
-      "/p/1/milestones/2",
+      "/p/1/milestones/new",
+      "/p/1/milestones/2/division/edit",
       "/p/1/chat/3",
       "/p/1/invite",
       "/p/1/report",

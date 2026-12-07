@@ -29,7 +29,7 @@ import {
   dateTimeLabel,
   deadlineLabel,
   frequencyHref,
-  nextReportLabel,
+  reportStatusLabel,
   updateItems,
   type ActionItem,
   type DashboardTask,
@@ -152,25 +152,23 @@ function TaskCard({
         <ProgressBar value={task.progress} className="flex-1" />
         <ProgressChip value={task.progress} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span
-          className={open && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}
-        >
+      {/* 12/9：任務截止日和回報期限分成兩行 */}
+      <div className="space-y-0.5 text-xs">
+        <p className={open && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}>
           {deadlineLabel(task, today)}
-        </span>
-        {open && !needsFrequency && (
-          <span className={task.reportOverdue ? "font-bold text-danger" : "text-ink-muted"}>
-            {task.reportOverdue ? "回報逾期・" : ""}下次回報 {nextReportLabel(task)}
-          </span>
-        )}
-        {needsFrequency && <span className="text-info">設定回報頻率後才能回報</span>}
-        {open && !needsFrequency && (
-          <Link
-            className="ml-auto text-ink-muted underline"
-            href={reportHref(pid, task.id, memberId, "free")}
+        </p>
+        {open && (
+          <p
+            className={
+              needsFrequency
+                ? "text-info"
+                : task.reportOverdue
+                  ? "font-bold text-danger"
+                  : "text-ink-muted"
+            }
           >
-            自由回報
-          </Link>
+            {reportStatusLabel(task)}
+          </p>
         )}
       </div>
     </Card>

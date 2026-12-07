@@ -2,7 +2,15 @@
 
 // 專題內的底部導覽列：個人／里程碑／聊天／其他；有新通知時紅點在「個人」，有新訊息時在「聊天」。owner：B
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { countUnreadMessages } from "@/components/chat/chat-data";
 import {
   countNewNotifications,
@@ -17,6 +25,16 @@ import { projectTab, type ProjectTab } from "./project-tabs";
 export function ProjectShell({ pid, children }: { pid: string; children: ReactNode }) {
   const router = useRouter();
   const tab = projectTab(usePathname());
+  // 導覽列的高度給頁面用（--project-nav-h）：頁面底部固定的按鈕列要停在導覽列上方
+  const navRef = useRef<HTMLDivElement>(null);
+  const [navHeight, setNavHeight] = useState(0);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setNavHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tab]);
   if (!tab) return children;
 
   // 個人頁（A）的返回鍵連到 /p/[pid]，那裡會轉回個人頁，等於回不去，所以在這裡改成回專題一覽。
@@ -30,7 +48,10 @@ export function ProjectShell({ pid, children }: { pid: string; children: ReactNo
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div
+      className="flex min-h-dvh flex-col"
+      style={{ "--project-nav-h": `${navHeight}px` } as CSSProperties}
+    >
       {/* D（12/8 決議）：測試專題才會出現「已快轉…」提示 */}
       <TestProjectBanner pid={pid} />
       {/* 各頁的 main 自己設了 min-h-dvh，加上導覽列會多出一段捲動，所以在這裡取消 */}
@@ -40,7 +61,9 @@ export function ProjectShell({ pid, children }: { pid: string; children: ReactNo
       >
         {children}
       </div>
-      <ProjectNav pid={pid} tab={tab} />
+      <div ref={navRef} className="sticky bottom-0 z-20">
+        <ProjectNav pid={pid} tab={tab} />
+      </div>
     </div>
   );
 }

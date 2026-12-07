@@ -5,10 +5,12 @@ import { useState } from "react";
 import { Banner } from "@/components/ui";
 import { postJson } from "@/lib/api-client";
 import { TIME_TRAVEL_STEPS, TimeTravelResult, shiftLabel } from "@/lib/schemas/week2-time-machine";
+import { clockLabel, projectNow, useMinuteClock } from "./project-clock";
 import { TIME_TRAVEL_EVENT, useTestProject } from "./use-test-project";
 
 export function TimeMachine({ pid }: { pid: string }) {
   const state = useTestProject(pid);
+  const now = useMinuteClock();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
@@ -25,7 +27,8 @@ export function TimeMachine({ pid }: { pid: string }) {
       const r = result.reminders;
       const sent = [
         r.reportReminders && `${r.reportReminders} 則回報提醒`,
-        r.recheckMissed + r.reportMissed && `${r.recheckMissed + r.reportMissed} 則需要協調`,
+        r.recheckMissed + r.reportMissed + r.deadlineMissed &&
+          `${r.recheckMissed + r.reportMissed + r.deadlineMissed} 則需要協調`,
         r.reviewJobs && `${r.reviewJobs} 份檢查分配`,
       ].filter(Boolean);
       setDone(
@@ -45,9 +48,13 @@ export function TimeMachine({ pid }: { pid: string }) {
     <section id="time-machine" aria-label="時光機" className="mt-6 scroll-mt-4">
       <h2 className="mb-2 text-sm font-bold">時光機（測試專題）</h2>
       <div className="space-y-3 rounded-card border-2 border-info bg-info-soft p-3">
-        <p className="text-sm">
-          已快轉 <span className="font-bold">{shiftLabel(state.timeShiftMinutes)}</span>
-        </p>
+        <div>
+          <p className="text-xs text-ink-muted">專題裡現在是</p>
+          <p className="text-lg font-bold">{clockLabel(projectNow(state.timeShiftMinutes, now))}</p>
+          <p className="text-xs text-ink-muted">
+            實際時間 {clockLabel(now)}・已快轉 {shiftLabel(state.timeShiftMinutes)}
+          </p>
+        </div>
         <p className="text-xs text-ink-muted">
           按下去就像真的過了那麼久：回報會逾期、提醒會發出、需要協調會倒數。只能往前，不能倒轉；想重來請建立新的測試專題。截止日以天計，累計每滿
           24 小時往前一天。

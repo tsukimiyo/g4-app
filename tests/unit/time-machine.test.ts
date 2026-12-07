@@ -93,3 +93,13 @@ describe("missedReportPeriod（補回報期限＝私下提醒後 24 小時）", 
     expect(missedReportPeriod({ ...task, progress: 100 }, p1 + 99 * H, new Set(), null)).toBeNull();
   });
 });
+
+describe("project clock", () => {
+  it("shows the fast-forwarded date and time in Taipei", async () => {
+    const { clockLabel, projectNow } = await import("@/components/time-machine/project-clock");
+    const now = new Date("2026-12-08T13:30:00Z"); // 台北 12/8（二）21:30
+    expect(clockLabel(now)).toBe("12/8（二）21:30");
+    expect(clockLabel(projectNow(150, now))).toBe("12/9（三）00:00");
+    expect(clockLabel(projectNow(1440 + 60, now))).toBe("12/9（三）22:30");
+  });
+});

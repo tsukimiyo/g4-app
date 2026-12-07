@@ -3,6 +3,7 @@ import type { MyTask } from "@/lib/schemas/week2-chat";
 import {
   deadlineLabel,
   nextReportLabel,
+  reportStatusLabel,
   projectTasks,
   sortDashboardTasks,
 } from "@/components/dashboard/dashboard-model";
@@ -36,11 +37,38 @@ describe("personal dashboard", () => {
     expect(tasks[0]).toBe(completed);
   });
   it("labels today and overdue dates", () => {
-    expect(deadlineLabel(base, "2026-12-03")).toBe("今天截止");
-    expect(deadlineLabel(base, "2026-12-05")).toBe("逾期 2 天");
+    // 12/9：寫清楚是「任務」的截止日
+    expect(deadlineLabel(base, "2026-12-03")).toBe("任務今天截止（12/3）");
+    expect(deadlineLabel(base, "2026-12-02")).toBe("任務明天截止（12/3）");
+    expect(deadlineLabel(base, "2026-11-30")).toBe("任務截止 12/3（還有 3 天）");
+    expect(deadlineLabel(base, "2026-12-05")).toBe("任務截止日已過 2 天（12/3）");
   });
   it("does not mark completed tasks overdue", () => {
-    expect(deadlineLabel({ ...base, progress: 100 }, "2026-12-05")).toBe("截止 12/3");
+    expect(deadlineLabel({ ...base, progress: 100 }, "2026-12-05")).toBe("任務截止 12/3");
+  });
+  it("report status is a separate line: overdue duration, next time, or set frequency first", () => {
+    const now = new Date("2026-12-04T01:00:00Z"); // 台北 12/4 09:00
+    const task = {
+      ...base,
+      reportEveryDays: 1,
+      nextReportAt: "2026-12-03T13:00:00Z",
+      reportOverdue: true,
+    };
+    expect(reportStatusLabel(task, now)).toBe("回報已逾期 12 小時（應於 12/3 21:00 回報）");
+    expect(reportStatusLabel({ ...task, nextReportAt: "2026-12-01T13:00:00Z" }, now)).toBe(
+      "回報已逾期 2 天（應於 12/1 21:00 回報）",
+    );
+    expect(reportStatusLabel({ ...task, nextReportAt: "2026-12-04T00:40:00Z" }, now)).toBe(
+      "回報已逾期 20 分鐘（應於 今天 12/4 08:40 回報）",
+    );
+    expect(
+      reportStatusLabel(
+        { ...task, reportOverdue: false, nextReportAt: "2026-12-04T13:00:00Z" },
+        now,
+      ),
+    ).toBe("下次回報 今天 12/4 21:00");
+    expect(reportStatusLabel(base, now)).toBe("設定回報頻率後才能回報");
+    expect(reportStatusLabel({ ...task, progress: 100 }, now)).toBe("已完工");
   });
   it("does not fabricate scheduled time", () => {
     expect(nextReportLabel(base)).toBe("尚未設定");

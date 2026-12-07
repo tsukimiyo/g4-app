@@ -35,8 +35,17 @@ export function buildCoordinationEvents(
   rechecked: ReadonlySet<string>,
   tasks: ReadonlyMap<string, CoordinationTask>,
   now: Date,
-  /** 一直沒補回報（startedAt＝截止 + 26 小時；判斷見 report-schedule 的 missedReportPeriod） */
-  missedReports: readonly { taskId: string; key: string; startedAt: number }[] = [],
+  /**
+   * 不是從檢查紀錄來的事件：
+   * - report_missed：一直沒補回報（startedAt＝截止 + 26 小時；判斷見 report-schedule 的 missedReportPeriod）
+   * - deadline_passed：任務截止日已過還沒完工（startedAt＝截止日隔天 00:00）
+   */
+  otherEvents: readonly {
+    taskId: string;
+    key: string;
+    reason: "report_missed" | "deadline_passed";
+    startedAt: number;
+  }[] = [],
 ): CoordinationEvent[] {
   const latest = new Map<string, CoordinationEvent>();
   const keep = (taskId: string, key: string, reason: CoordinationReason, start: number) => {
@@ -56,7 +65,7 @@ export function buildCoordinationEvents(
       deadlineAt: new Date(start + COORDINATION_WINDOW_HOURS * HOUR).toISOString(),
     });
   };
-  for (const m of missedReports) keep(m.taskId, m.key, "report_missed", m.startedAt);
+  for (const e of otherEvents) keep(e.taskId, e.key, e.reason, e.startedAt);
   for (const r of reviews) {
     let reason: CoordinationReason;
     let startedAt: string | null;

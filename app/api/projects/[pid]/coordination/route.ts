@@ -5,7 +5,7 @@ import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember } from "@/lib/api/auth";
 import { handle, json, type Ctx } from "@/lib/api/http";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
-import { findMissedReports } from "@/lib/reviews/reminders";
+import { deadlineEndsAt, findMissedReports, findPassedDeadlines } from "@/lib/reviews/reminders";
 import { REPORT_GRACE_MS } from "@/lib/rules/report-schedule";
 import { CoordinationList } from "@/lib/schemas/week2-coordination";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,11 +26,19 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
   if (reviews.error) throw reviews.error;
   const rows = (reviews.data ?? []).filter((r) => r.checkins);
   const now = new Date();
-  const missed = await findMissedReports(db, now.getTime(), pid);
-  if (rows.length === 0 && missed.length === 0) return json(CoordinationList.parse({ events: [] }));
+  const [missed, passed] = await Promise.all([
+    findMissedReports(db, now.getTime(), pid),
+    findPassedDeadlines(db, now.getTime(), pid),
+  ]);
+  if (rows.length === 0 && missed.length === 0 && passed.length === 0)
+    return json(CoordinationList.parse({ events: [] }));
 
   const taskIds = [
-    ...new Set([...rows.map((r) => r.checkins!.task_id), ...missed.map((m) => m.taskId)]),
+    ...new Set([
+      ...rows.map((r) => r.checkins!.task_id),
+      ...missed.map((m) => m.taskId),
+      ...passed.map((p) => p.taskId),
+    ]),
   ];
   const [rechecks, tasks] = await Promise.all([
     db
@@ -79,11 +87,20 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     new Set((rechecks.data ?? []).map((c) => c.parent_checkin_id).filter((x) => x !== null)),
     taskMap,
     now,
-    missed.map((m) => ({
-      taskId: m.taskId,
-      key: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
-      startedAt: m.period + REPORT_GRACE_MS,
-    })),
+    [
+      ...missed.map((m) => ({
+        taskId: m.taskId,
+        key: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
+        reason: "report_missed" as const,
+        startedAt: m.period + REPORT_GRACE_MS,
+      })),
+      ...passed.map((p) => ({
+        taskId: p.taskId,
+        key: `deadline_passed:${p.taskId}`,
+        reason: "deadline_passed" as const,
+        startedAt: deadlineEndsAt(p.deadline),
+      })),
+    ],
   );
   return json(CoordinationList.parse({ events }));
 });

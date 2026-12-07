@@ -431,12 +431,6 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id","project_id"]
-    },{
-      foreignKeyName: "reviews_trigger_fkey"
-      columns: ["trigger_checkin_id","project_id","reviewer_id"]
-isOneToOne: false
-      referencedRelation: "checkins"
-      referencedColumns: ["id","project_id","member_id"]
     }
                   ]
                 },"speaker_aliases": {

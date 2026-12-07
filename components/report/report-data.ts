@@ -1,5 +1,5 @@
 // owner: A | Use C's existing checkin API; no client-side review assignment.
-import { ApiClientError, postJson } from "@/lib/api-client";
+import { postJson } from "@/lib/api-client";
 import { canRecheck } from "@/components/review/review-model";
 import { RecheckInput } from "@/lib/schemas/week2-reviews";
 import { loadPublicCheckin, loadReviewInbox } from "@/components/review/review-data";
@@ -69,7 +69,6 @@ export async function submitReport(
   progress: number,
   note: string,
   requestId: string,
-  forceFree = false,
 ) {
   const recheck = data.previous ? RecheckInput.parse({ progress, note, requestId }) : null;
   if (recheck && data.previous && !isMilestoneDemo(pid)) {
@@ -79,7 +78,7 @@ export async function submitReport(
   const input = SubmitCheckinInput.parse({
     taskId: data.task.id,
     progress,
-    kind: forceFree ? "free" : data.kind,
+    kind: data.kind,
     note: note.trim() || null,
     requestId,
   });
@@ -117,12 +116,4 @@ export async function submitReport(
     return;
   }
   await postJson("/api/checkins", input);
-}
-export function canSwitchToFree(error: unknown) {
-  return (
-    error instanceof ApiClientError &&
-    error.status === 409 &&
-    // 沒設頻率時自由回報也不行（12/8 決議），所以只有「這期已回報」能改用自由回報
-    error.code === "ROUTINE_ALREADY_REPORTED"
-  );
 }

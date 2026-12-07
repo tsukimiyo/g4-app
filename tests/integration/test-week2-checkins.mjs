@@ -45,10 +45,10 @@ try {
   const requestId=crypto.randomUUID();
   const first=await submit(owner,a.current,25,{requestId,note:"  completed part  "});expect(first,201);
   const c1=first.data.checkin;
-  assert.equal(c1.memberId,oid); assert.equal(c1.note,"completed part"); assert.equal(c1.kind,"free"); assert.equal(c1.period,null);assert.equal(await progress(a.current),25);
+  assert.equal(c1.memberId,oid); assert.equal(c1.note,"completed part"); assert.equal(c1.kind,"routine"); assert.ok(c1.period,"12/9：不分例行／自由，一律算進目前這一期");assert.equal(await progress(a.current),25);
   const second=await submit(mate,a.current,50,{kind:"routine"});expect(second,201);
   const c2=second.data.checkin;
-  assert.equal(c2.memberId,mid); assert.equal(c2.kind,"routine"); assert.ok(c2.period,"D assigns the routine period"); assert.equal(await progress(a.current),50);
+  assert.equal(c2.memberId,mid); assert.equal(c2.kind,"routine"); assert.equal(c2.period,c1.period,"同一期可以回報很多次"); assert.equal(await progress(a.current),50);
   const replay=await submit(owner,a.current,25,{requestId,note:"completed part"});expect(replay,201);
   assert.equal(replay.data.checkin.id,c1.id);assert.equal(await progress(a.current),50);
   expect(await submit(owner,a.current,75,{requestId,note:"completed part"}),409,"CHECKIN_REQUEST_CONFLICT");
@@ -66,6 +66,8 @@ try {
   assert.equal((await read(outsider.client,"checkins","id",c1.id)).length,0);
   const direct=await owner.client.from("checkins").insert({project_id:pid,task_id:a.current,member_id:oid,kind:"free",progress:100});assert.ok(direct.error);
   const rpc=await mate.client.rpc("submit_week2_checkin",{p_task_id:a.current,p_member_id:oid,p_progress:100,p_kind:"free"});assert.ok(["42501","PGRST202"].includes(rpc.error?.code),JSON.stringify(rpc.error));
+  // 12/9：送出時已自動分配檢查人；這裡要自己建一筆來測限制，先清掉自動分配的
+  check(await admin.from("reviews").delete().eq("checkin_id",c1.id));
   const review=await insert("reviews",{project_id:pid,checkin_id:c1.id,checkin_member_id:oid,reviewer_id:mid,trigger_checkin_id:c2.id});
   for(const actor of [owner,mate,observer,outsider]){
     for(const table of ["reviews","checkin_review_jobs"]){

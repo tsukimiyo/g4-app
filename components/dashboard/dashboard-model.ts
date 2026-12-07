@@ -31,13 +31,34 @@ export function sortDashboardTasks<T extends DashboardTask>(tasks: readonly T[])
   );
 }
 
+/** 任務的截止日（第一行）。12/9：和回報的期限分開寫，避免看不懂 */
 export function deadlineLabel(task: DashboardTask, today: string): string {
   const date = `${Number(task.deadline.slice(5, 7))}/${Number(task.deadline.slice(8, 10))}`;
-  if (task.progress === 100) return `截止 ${date}`;
+  if (task.progress === 100) return `任務截止 ${date}`;
   const remaining = daysBetween(today, task.deadline);
-  if (remaining === 0) return "今天截止";
-  if (remaining < 0) return `逾期 ${-remaining} 天`;
-  return `截止 ${date}`;
+  if (remaining < 0) return `任務截止日已過 ${-remaining} 天（${date}）`;
+  if (remaining === 0) return `任務今天截止（${date}）`;
+  if (remaining === 1) return `任務明天截止（${date}）`;
+  return `任務截止 ${date}（還有 ${remaining} 天）`;
+}
+
+/** 過了多久：不到 1 小時用分鐘、不到 1 天用小時，否則用天 */
+export function elapsedLabel(fromIso: string, now: Date = new Date()): string {
+  const ms = Math.max(0, now.getTime() - Date.parse(fromIso));
+  if (ms < HOUR) return `${Math.max(1, Math.floor(ms / 60_000))} 分鐘`;
+  if (ms < 24 * HOUR) return `${Math.floor(ms / HOUR)} 小時`;
+  return `${Math.floor(ms / (24 * HOUR))} 天`;
+}
+
+/** 回報的狀態（第二行）：逾期多久、下次什麼時候、或要先設定頻率 */
+export function reportStatusLabel(task: DashboardTask, now: Date = new Date()): string {
+  if (task.progress === 100) return "已完工";
+  if (task.reportEveryDays === null) return "設定回報頻率後才能回報";
+  if (!task.nextReportAt || !Number.isFinite(Date.parse(task.nextReportAt)))
+    return "回報時間待排程";
+  if (task.reportOverdue)
+    return `回報已逾期 ${elapsedLabel(task.nextReportAt, now)}（應於 ${dateTimeLabel(task.nextReportAt, now)} 回報）`;
+  return `下次回報 ${dateTimeLabel(task.nextReportAt, now)}`;
 }
 
 export function nextReportLabel(task: DashboardTask, now = new Date()): string {
@@ -95,6 +116,7 @@ export const REPRESENTED_KINDS: readonly Notification["kind"][] = [
   "recheck_disputed",
   "recheck_missed",
   "report_missed",
+  "deadline_missed",
 ];
 
 const RANK: Record<Urgency, number> = { danger: 0, warn: 1, info: 2, neutral: 3 };
@@ -153,10 +175,10 @@ export function actionItems({
       items.push({
         key: `overdue:${t.id}`,
         urgency: "danger",
-        label: "回報逾期",
+        label: "回報已逾期",
         title: t.title,
         detail: Number.isFinite(next)
-          ? `原本 ${dateTimeLabel(new Date(next).toISOString(), now)} 要回報`
+          ? `已逾期 ${elapsedLabel(new Date(next).toISOString(), now)}（應於 ${dateTimeLabel(new Date(next).toISOString(), now)} 回報）`
           : "請盡快回報",
         href: links.report(t.id),
         at: 0,
@@ -176,9 +198,9 @@ export function actionItems({
       items.push({
         key: `late:${t.id}`,
         urgency: "danger",
-        label: "已過截止日",
+        label: "任務截止日已過",
         title: t.title,
-        detail: `截止 ${shortDate(t.deadline)}`,
+        detail: `已過 ${-deadlineIn} 天（${shortDate(t.deadline)} 截止），還沒完工`,
         href: links.report(t.id),
         at: 0,
       });
@@ -186,9 +208,9 @@ export function actionItems({
       items.push({
         key: `deadline:${t.id}`,
         urgency: "warn",
-        label: deadlineIn === 0 ? "今天截止" : "明天截止",
+        label: deadlineIn === 0 ? "任務今天截止" : "任務明天截止",
         title: t.title,
-        detail: `截止 ${shortDate(t.deadline)}`,
+        detail: `任務截止 ${shortDate(t.deadline)}`,
         href: links.report(t.id),
         at: Date.parse(`${t.deadline}T23:59:00+08:00`),
       });

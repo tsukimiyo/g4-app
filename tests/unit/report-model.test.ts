@@ -24,8 +24,9 @@ describe("progress report", () => {
     expect(reportKind(task, "routine")).toBe("free"));
   it("allows scheduled entry with frequency", () =>
     expect(reportKind({ ...task, reportEveryDays: 7 }, "routine")).toBe("routine"));
-  it("does not promote free report into routine", () =>
-    expect(reportKind({ ...task, reportEveryDays: 7 }, "free")).toBe("free"));
+  it("counts every report toward the current period", () =>
+    // 12/9：不分例行／自由回報，有設頻率就一律算進目前這一期
+    expect(reportKind({ ...task, reportEveryDays: 7 }, "free")).toBe("routine"));
   it("passes mock identity only for demo", () => {
     expect(reportHref("demo", "task", "member")).toContain("member=member");
     expect(reportHref("project", "task", "member")).not.toContain("member=");

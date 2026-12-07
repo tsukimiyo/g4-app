@@ -23,5 +23,7 @@ export const ReminderPassResult = z.object({
   recheckMissed: z.number().int().nonnegative(),
   /** 私下提醒後 24 小時仍沒補回報 → 需要協調（全組通知的筆數） */
   reportMissed: z.number().int().nonnegative(),
+  /** 任務截止日已過還沒完工 → 需要協調（全組通知的筆數） */
+  deadlineMissed: z.number().int().nonnegative(),
 });
 export type ReminderPassResult = z.infer<typeof ReminderPassResult>;

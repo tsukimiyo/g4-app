@@ -6,13 +6,14 @@
 // 2. 例行回報：最近一期截止了還沒人回報 → 提醒負責人；超過 2 小時 → 再私下提醒一次
 // 3. 被提出疑問後 2 天內沒有重新回報 → 通知全組
 // 4. 私下提醒後 24 小時（截止 + 26 小時）還是沒有任何回報 → 通知全組（需要協調，12/8 決議）
+// 5. 任務截止日已過還沒完工 → 通知全組（需要協調，12/9 組上回饋）
 // 通知都有 dedupeKey，同一期重跑不會重複發。
 import "server-only";
 import { notifyMembers, notifyProject } from "@/lib/notifications/notify";
 import { processPendingReviewJobs } from "@/lib/reviews/dispatch";
 import { missedReportPeriod, remindersDue, type ScheduleTask } from "@/lib/rules/report-schedule";
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { toHm } from "@/lib/time";
+import { toHm, todayInTaipei } from "@/lib/time";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -27,6 +28,7 @@ export type ReminderPassResult = {
   reportReminders: number;
   recheckMissed: number;
   reportMissed: number;
+  deadlineMissed: number;
 };
 
 export async function runReminderPass(
@@ -37,7 +39,8 @@ export async function runReminderPass(
   const reportReminders = await remindReports(db, now, projectId);
   const recheckMissed = await remindMissedRechecks(db, now, projectId);
   const reportMissed = await remindMissedReports(db, now, projectId);
-  return { reviewJobs, reportReminders, recheckMissed, reportMissed };
+  const deadlineMissed = await remindDeadlinesPassed(db, now, projectId);
+  return { reviewJobs, reportReminders, recheckMissed, reportMissed, deadlineMissed };
 }
 
 export type TaskScheduleRow = {
@@ -251,6 +254,55 @@ async function remindMissedReports(db: Db, now: number, projectId?: string): Pro
       link: `/p/${m.projectId}/personal`,
       // 不含時間：時光機快轉不會讓同一件事再通知一次；再回報一次之後才會有新的 key
       dedupeKey: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
+    });
+  }
+  return sent;
+}
+
+export type PassedDeadline = { taskId: string; projectId: string; title: string; deadline: string };
+
+/** 生效中、截止日（台北日期）已過、還沒完工的任務（不論有沒有設回報頻率） */
+export async function findPassedDeadlines(
+  db: Db,
+  now: number,
+  projectId?: string,
+): Promise<PassedDeadline[]> {
+  let drafts = db.from("division_drafts").select("id").eq("status", "active");
+  if (projectId) drafts = drafts.eq("project_id", projectId);
+  const active = await drafts;
+  if (active.error) throw active.error;
+  const draftIds = (active.data ?? []).map((d) => d.id);
+  const today = todayInTaipei(new Date(now));
+  const out: PassedDeadline[] = [];
+  for (let i = 0; i < draftIds.length; i += 100) {
+    const { data, error } = await db
+      .from("tasks")
+      .select("id, project_id, title, deadline")
+      .in("draft_id", draftIds.slice(i, i + 100))
+      .lt("deadline", today)
+      .lt("progress", 100);
+    if (error) throw error;
+    for (const t of data ?? [])
+      out.push({ taskId: t.id, projectId: t.project_id, title: t.title, deadline: t.deadline });
+  }
+  return out;
+}
+
+/** 截止日當天結束（隔天 00:00 台北時間）＝需要協調開始的時間 */
+export function deadlineEndsAt(deadline: string): number {
+  return Date.parse(`${deadline}T00:00:00+08:00`) + DAY_MS;
+}
+
+async function remindDeadlinesPassed(db: Db, now: number, projectId?: string): Promise<number> {
+  let sent = 0;
+  for (const t of await findPassedDeadlines(db, now, projectId)) {
+    sent += await notifyProject(db, t.projectId, {
+      kind: "deadline_missed",
+      title: `需要協調：「${t.title}」已過截止日還沒完工`,
+      body: "任務截止日已經過了，進度還沒到完工，需要有人出來協調。詳情在個人頁最上方。",
+      link: `/p/${t.projectId}/personal`,
+      // 只用任務 id：時光機會移動截止日，不能讓同一件事每天再通知一次
+      dedupeKey: `deadline_missed:${t.taskId}`,
     });
   }
   return sent;

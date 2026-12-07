@@ -9,8 +9,9 @@ export function reportStepIndex(progress: number) {
   if (!parsed.success) throw new Error("任務進度不正確。");
   return REPORT_STEPS.indexOf(parsed.data);
 }
-export function reportKind(task: DashboardTask, requested: string): SubmitCheckinInput["kind"] {
-  return requested === "routine" && task.reportEveryDays !== null ? "routine" : "free";
+/** 12/9：不分例行／自由回報，一律算進目前這一期（requested 保留給舊連結） */
+export function reportKind(task: DashboardTask, _requested?: string): SubmitCheckinInput["kind"] {
+  return task.reportEveryDays !== null ? "routine" : "free";
 }
 export function personalHref(pid: string, memberId = "") {
   return `/p/${encodeURIComponent(pid)}/personal${pid === "demo" && memberId ? `?member=${encodeURIComponent(memberId)}` : ""}`;

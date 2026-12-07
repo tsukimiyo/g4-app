@@ -1,49 +1,33 @@
-// owner：D
+// owner：D（12/9 改成回報後馬上從其他組員抽一位）
 import { describe, expect, it } from "vitest";
-import { canReview, pickReviewer, type ReviewCandidate } from "@/lib/rules/pick-reviewer";
+import { eligibleReviewers, pickReviewer } from "@/lib/rules/pick-reviewer";
 
-const me = "me";
-const c = (checkinId: string, extra: Partial<ReviewCandidate> = {}): ReviewCandidate => ({
-  checkinId,
-  memberId: "other",
-  assigneeIds: ["other"],
-  kind: "routine",
-  excludedReviewerId: null,
-  ...extra,
-});
+const members = ["a", "b", "c", "d"];
+const target = { reporterId: "a", assigneeIds: ["a"], excludedReviewerId: null };
 
-describe("canReview", () => {
-  it("不能檢查自己的回報", () => {
-    expect(canReview(c("a", { memberId: me, assigneeIds: [me] }), me)).toBe(false);
+describe("eligibleReviewers", () => {
+  it("anyone except the reporter can be picked", () => {
+    expect(eligibleReviewers(target, members)).toEqual(["b", "c", "d"]);
   });
-  it("自己也是負責人的共同任務不能檢查", () => {
-    expect(canReview(c("a", { assigneeIds: ["other", me] }), me)).toBe(false);
+  it("co-assignees of the task cannot review it", () => {
+    expect(eligibleReviewers({ ...target, assigneeIds: ["a", "c"] }, members)).toEqual(["b", "d"]);
   });
-  it("重新回報不能再分給第一輪的檢查人", () => {
-    expect(canReview(c("a", { kind: "recheck", excludedReviewerId: me }), me)).toBe(false);
-    expect(canReview(c("a", { kind: "recheck", excludedReviewerId: "x" }), me)).toBe(true);
+  it("a re-report never goes back to the first-round reviewer", () => {
+    expect(eligibleReviewers({ ...target, excludedReviewerId: "b" }, members)).toEqual(["c", "d"]);
+  });
+  it("ignores duplicate member ids", () => {
+    expect(eligibleReviewers(target, ["a", "b", "b"])).toEqual(["b"]);
   });
 });
 
 describe("pickReviewer", () => {
-  it("沒有可檢查的 → null（等下一位送出的人）", () => {
-    expect(pickReviewer([], me)).toBeNull();
-    expect(pickReviewer([c("a", { memberId: me, assigneeIds: [me] })], me)).toBeNull();
+  it("gives every eligible member a chance", () => {
+    expect(pickReviewer(target, members, () => 0)).toBe("b");
+    expect(pickReviewer(target, members, () => 0.5)).toBe("c");
+    expect(pickReviewer(target, members, () => 0.9999)).toBe("d");
   });
-  it("依 random 從可檢查的回報中挑一筆", () => {
-    const list = [c("a"), c("b", { memberId: me, assigneeIds: [me] }), c("c"), c("d")];
-    expect(pickReviewer(list, me, () => 0)?.checkinId).toBe("a");
-    expect(pickReviewer(list, me, () => 0.5)?.checkinId).toBe("c");
-    expect(pickReviewer(list, me, () => 0.999)?.checkinId).toBe("d");
-  });
-  it("自由回報也會分配", () => {
-    expect(pickReviewer([c("f", { kind: "free" })], me, () => 0)?.checkinId).toBe("f");
-  });
-  it("有重新回報時優先分配", () => {
-    const list = [c("a"), c("r", { kind: "recheck", excludedReviewerId: "x" }), c("b")];
-    expect(pickReviewer(list, me, () => 0.99)?.checkinId).toBe("r");
-  });
-  it("random 回傳 1 也不會超出範圍", () => {
-    expect(pickReviewer([c("a"), c("b")], me, () => 1)?.checkinId).toBe("b");
+  it("nobody eligible → null (e.g. everyone shares the task)", () => {
+    expect(pickReviewer({ ...target, assigneeIds: members }, members)).toBeNull();
+    expect(pickReviewer(target, ["a"])).toBeNull();
   });
 });

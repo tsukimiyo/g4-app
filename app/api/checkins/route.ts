@@ -18,7 +18,8 @@ export const POST = handle(async (req: Request) => {
   const { member } = await requireMember(task.project_id);
   const { data, error } = await db.rpc("submit_week2_checkin", {
     p_task_id: input.taskId, p_member_id: member.id,
-    p_progress: input.progress, p_kind: input.kind,
+    // 12/9 組上回饋：不分例行／自由回報，每次回報都算進目前這一期（同一期可以回報很多次）
+    p_progress: input.progress, p_kind: "routine",
     ...(input.note ? { p_note: input.note } : {}),
     ...(input.requestId ? { p_request_id: input.requestId } : {}),
   });
@@ -31,7 +32,6 @@ export const POST = handle(async (req: Request) => {
       case "TASK_INACTIVE": throw new ApiError(409, "TASK_INACTIVE", "此任務已不屬於生效的分工");
       case "FREQUENCY_NOT_SET": throw new ApiError(409, "FREQUENCY_NOT_SET", "請先設定回報頻率才能回報");
       case "CHECKIN_REQUEST_CONFLICT": throw new ApiError(409, "CHECKIN_REQUEST_CONFLICT", "這次回報識別碼已被使用");
-      case "ROUTINE_ALREADY_REPORTED": throw new ApiError(409, "ROUTINE_ALREADY_REPORTED", "這一期和下一期都已經回報過了，可以改用自由回報");
       case "CHECKIN_INVALID": throw new ApiError(400, "VALIDATION_FAILED", "回報內容不正確");
       default: throw error;
     }

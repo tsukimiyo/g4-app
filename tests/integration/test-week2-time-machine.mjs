@@ -141,6 +141,23 @@ try {
   assert.equal((await coordination(A)).length, 0);
   pass("No report 24h after the private reminder → coordination for everyone; one notice; any report ends it");
 
+  // ---------- 12/9：任務截止日已過還沒完工 → 需要協調 ----------
+  const passedEvents = async () => (await get(`/api/projects/${pid}/coordination`, A)).data.events.filter((e) => e.reason === "deadline_passed");
+  assert.equal((await passedEvents()).length, 0);
+  const yesterday = taipei(Date.now() - DAY);
+  check(await admin.from("tasks").update({ deadline: yesterday }).eq("id", tid));
+  const t5 = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 1 });
+  expect(t5, 200);
+  assert.equal(t5.data.reminders.deadlineMissed, 2, "通知全組");
+  const [late] = await passedEvents();
+  assert.equal(late?.taskId, tid);
+  assert.equal(Date.parse(late.startedAt), Date.parse(`${taipei(Date.now() - DAY - MIN)}T00:00:00+08:00`) + DAY, "從截止日隔天 00:00 開始倒數");
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 60 }), 200);
+  assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "deadline_missed")).length, 2, "同一件事不重複通知");
+  expect(await request("/api/checkins", B, { taskId: tid, progress: 100, kind: "free" }), 201);
+  assert.equal((await passedEvents()).length, 0, "完工就結束");
+  pass("Task deadline passed without finishing → coordination for everyone; finishing ends it");
+
   console.log("ALL WEEK 2 TIME MACHINE TESTS PASSED");
 } finally {
   await cleanup();

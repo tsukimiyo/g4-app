@@ -14,7 +14,7 @@ import {
   Textarea,
   progressLevel,
 } from "@/components/ui";
-import { canSwitchToFree, loadReport, submitReport, type ReportData } from "./report-data";
+import { loadReport, submitReport, type ReportData } from "./report-data";
 import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
 import { frequencyHref } from "@/components/dashboard/dashboard-model";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
@@ -38,7 +38,6 @@ export function ProgressReport({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [offerFree, setOfferFree] = useState(false);
   const busy = useRef(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const back = personalHref(pid, memberId);
@@ -59,20 +58,19 @@ export function ProgressReport({
       cancelled = true;
     };
   }, [pid, taskId, memberId, kind, reviewId]);
-  async function submit(forceFree = false) {
+  // 12/9：不分例行／自由回報，每次回報都算進目前這一期
+  async function submit() {
     if (!data || busy.current || (data.previous && !note.trim())) return;
     busy.current = true;
     setSaving(true);
     setError("");
-    setOfferFree(false);
-    const payload = JSON.stringify([progress, note.trim(), forceFree ? "free" : data.kind]);
+    const payload = JSON.stringify([progress, note.trim(), data.kind]);
     if (attempt.current?.payload !== payload)
       attempt.current = { payload, id: crypto.randomUUID() };
     try {
-      await submitReport(pid, data, progress, note, attempt.current.id, forceFree);
+      await submitReport(pid, data, progress, note, attempt.current.id);
       router.replace(back);
     } catch (err) {
-      setOfferFree(!data.previous && canSwitchToFree(err));
       setError(err instanceof Error ? err.message : "回報失敗，請重試。");
       busy.current = false;
       setSaving(false);
@@ -87,9 +85,7 @@ export function ProgressReport({
           ‹
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold">
-            {data?.previous ? "重新回報" : data?.kind === "routine" ? "回報本週進度" : "回報進度"}
-          </h1>
+          <h1 className="text-xl font-bold">{data?.previous ? "重新回報" : "回報進度"}</h1>
           {data && (
             <p className="break-words text-sm text-ink-muted">
               {data.task.title} ｜ 截止 {Number(data.task.deadline.slice(5, 7))}/
@@ -201,11 +197,6 @@ export function ProgressReport({
             >
               送出回報
             </Button>
-            {offerFree && (
-              <Button block variant="ghost" disabled={saving} onClick={() => void submit(true)}>
-                改用自由回報（保留內容）
-              </Button>
-            )}
             <button
               type="button"
               disabled

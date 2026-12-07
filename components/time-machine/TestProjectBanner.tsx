@@ -2,11 +2,12 @@
 
 // owner: D | 測試專題：每個分頁最上方提示「測試專題・已快轉…」，點一下到時光機
 import Link from "next/link";
-import { shiftLabel } from "@/lib/schemas/week2-time-machine";
+import { clockLabel, projectNow, useMinuteClock } from "./project-clock";
 import { useTestProject } from "./use-test-project";
 
 export function TestProjectBanner({ pid }: { pid: string }) {
   const state = useTestProject(pid);
+  const now = useMinuteClock();
   if (!state?.isTest) return null;
   return (
     <Link
@@ -15,7 +16,9 @@ export function TestProjectBanner({ pid }: { pid: string }) {
     >
       <span className="flex-1">
         測試專題
-        {state.timeShiftMinutes > 0 ? `・已快轉 ${shiftLabel(state.timeShiftMinutes)}` : ""}
+        {state.timeShiftMinutes > 0
+          ? `・專題時間 ${clockLabel(projectNow(state.timeShiftMinutes, now))}`
+          : ""}
       </span>
       <span>時光機 ›</span>
     </Link>
