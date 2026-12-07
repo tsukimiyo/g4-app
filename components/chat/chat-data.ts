@@ -119,16 +119,19 @@ export async function countUnreadMessages(pid: string): Promise<number> {
   }
 }
 
-export async function loadChannel(pid: string, cid: string): Promise<ChatChannel> {
+/** milestoneId：這間是哪個 Milestone 的「討論分工」聊天室（D，spec-changes #35）；一般聊天室為 null */
+export type RoomChannel = ChatChannel & { milestoneId: string | null };
+
+export async function loadChannel(pid: string, cid: string): Promise<RoomChannel> {
   if (MOCK_MODE) {
     const channel = mockChannels.find((c) => c.id === cid);
     if (!channel) throw new Error("找不到這個聊天室");
-    return channel;
+    return { ...channel, milestoneId: null };
   }
   assertId(pid, cid);
   const { data, error } = await createClient()
     .from("channels")
-    .select("id, name, is_private, is_default")
+    .select("id, name, is_private, is_default, milestone_id")
     .eq("project_id", pid)
     .eq("id", cid)
     .maybeSingle();
@@ -139,6 +142,7 @@ export async function loadChannel(pid: string, cid: string): Promise<ChatChannel
     name: data.name,
     isPrivate: data.is_private,
     isDefault: data.is_default,
+    milestoneId: data.milestone_id,
   };
 }
 

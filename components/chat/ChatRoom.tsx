@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { PaperclipIcon, SendIcon, SlidersIcon } from "@/components/nav/icons";
 import { PageHeader } from "@/components/nav/PageHeader";
-import { Avatar, Banner, Button, inputClass } from "@/components/ui";
+import { Avatar, Banner, Button, buttonClass, inputClass } from "@/components/ui";
 import { timeLabel } from "@/lib/format-time";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import {
@@ -18,19 +18,14 @@ import {
   sendFile,
   sendMessage,
   type ChatPeople,
+  type RoomChannel,
 } from "./chat-data";
-import {
-  PAGE_SIZE,
-  mergeLatestPage,
-  mergeMessages,
-  type ChatChannel,
-  type ChatMessage,
-} from "./chat-model";
+import { PAGE_SIZE, mergeLatestPage, mergeMessages, type ChatMessage } from "./chat-model";
 
 type Log = { messages: ChatMessage[]; hasMore: boolean };
 
 export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
-  const [room, setRoom] = useState<{ channel: ChatChannel; people: ChatPeople } | null>(null);
+  const [room, setRoom] = useState<{ channel: RoomChannel; people: ChatPeople } | null>(null);
   const [{ messages, hasMore }, setLog] = useState<Log>({ messages: [], hasMore: false });
   const [loadingMore, setLoadingMore] = useState(false);
   const [text, setText] = useState("");
@@ -190,6 +185,18 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         </p>
       ) : (
         <>
+          {room.channel.milestoneId && (
+            // Milestone 的討論分工聊天室（D，spec-changes #35）：連到 A 的分工頁，已選好這間聊天室
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-muted px-4 py-2">
+              <span className="text-sm text-ink-muted">討論完了嗎？</span>
+              <Link
+                href={`/p/${encodeURIComponent(pid)}/milestones/${encodeURIComponent(room.channel.milestoneId)}/division/edit?mode=add&channelId=${encodeURIComponent(cid)}`}
+                className={buttonClass({ variant: "ghost", size: "sm" })}
+              >
+                整理成分工 ›
+              </Link>
+            </div>
+          )}
           <div
             ref={listRef}
             onScroll={(e) => {
