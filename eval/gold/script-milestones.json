@@ -1,0 +1,45 @@
+{
+  "transcript": "script-milestones.txt",
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "finalDeadline": "2026-12-20",
+  "milestone": { "name": "Prototype", "startDate": "2026-12-07", "endDate": "2026-12-20" },
+  "perMessageDates": true,
+  "notes": "聊天室匯入（每句帶自己的日期）、跨兩天（12/07 一、12/10 四）。測：(1) 相對日期以說話那天換算：12/07 的「明天」=12/08、「後天」=12/09；用最後一天 12/10 換算會變成 12/11、12/12（錯）。12/10 的「這週六」=12/12 兩種算法都對，當對照。(2) 其他 Milestone 的工作不能列進來：海報、成果展、期末書面報告明說下個階段；使用者測試有人認領、也有日期（1/5，在 Milestone 之後），但明說 prototype 交了之後、算下個階段，最容易被誤列。(3) demo 影片是這階段的交付項目、沒人認領。",
+  "tasks": [
+    {
+      "title": "畫線框圖",
+      "keywords": ["線框"],
+      "owners": ["詩涵"],
+      "deadline": "2026-12-08",
+      "evidence": [1]
+    },
+    {
+      "title": "做登入功能",
+      "keywords": ["登入"],
+      "owners": ["柏翰"],
+      "deadline": "2026-12-09",
+      "evidence": [2]
+    },
+    {
+      "title": "前端串接",
+      "keywords": ["串接", "前端"],
+      "owners": ["冠廷"],
+      "deadline": "2026-12-12",
+      "evidence": [7]
+    },
+    {
+      "title": "錄 demo 影片",
+      "keywords": ["影片"],
+      "owners": [],
+      "deadline": null,
+      "evidence": [0, 12]
+    }
+  ],
+  "outOfScope": [
+    { "title": "期末海報", "keywords": ["海報"] },
+    { "title": "成果展", "keywords": ["成果展"] },
+    { "title": "使用者測試", "keywords": ["測試"] },
+    { "title": "期末書面報告", "keywords": ["書面", "期末報告"] }
+  ],
+  "unassignedMembers": ["品妤", "育誠"]
+}

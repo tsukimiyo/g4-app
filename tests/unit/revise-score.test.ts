@@ -137,4 +137,22 @@ describe("scoreRevise", () => {
     expect(s.added[0]!.matched).toBeNull();
     expect(s.extra).toEqual([{ title: "買零食", owners: [] }]);
   });
+
+  it("新增了其他 Milestone 的工作 → 記為其他 Milestone，不算多出", () => {
+    const withScope: ReviseCase = {
+      ...baseCase,
+      outOfScope: [{ title: "使用者測試", keywords: ["測試"] }],
+    };
+    const test = task({ key: "n5", title: "做使用者測試", assignees: [{ memberId: A, part: null }] });
+    const s = scoreRevise(withScope, keys, [unchangedFlow, videoDone, interview, test], nameById);
+    expect(s.otherMilestone).toEqual([{ title: "做使用者測試", sameAs: "使用者測試" }]);
+    expect(s.extra).toEqual([]);
+    expect(totalsOfRevise([s]).otherMilestone).toBe(1);
+  });
+
+  it("沒有 outOfScope 的案例不受影響", () => {
+    const s = scoreRevise(baseCase, keys, [unchangedFlow, videoDone, interview], nameById);
+    expect(s.otherMilestone).toEqual([]);
+    expect(totalsOfRevise([s]).otherMilestone).toBe(0);
+  });
 });

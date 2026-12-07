@@ -5,6 +5,7 @@
 //   - 重複追加（須 = 0）：新增的任務其實是原本就有的工作（線上 bug：重試後任務重複）
 //   - 亂填負責人（須 = 0）：沒有結論卻填了負責人
 //   - 不該改卻改了（須 = 0）：討論沒提到改動的任務，負責人或截止日被改掉
+//   - 其他 Milestone（須 = 0）：新增了案例 outOfScope 列的工作（討論明說是其他階段）
 //   - 改動正確率（≥ 90%）：討論中說好的改動有套用而且正確
 //   - 新增正確率（≥ 80%）：該新增的任務有抓到、負責人與截止日都對
 //   - 改標題：只記錄，不算錯（標題被改寫會讓組員看不出是同一項）
@@ -14,6 +15,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { DraftTask } from "@/lib/schemas/division";
 import { parseTxt } from "@/lib/transcript/parse-txt";
+import { withMessageDates } from "./message-dates";
 import { scoreRevise, totalsOfRevise, type ReviseCase, type ReviseScore } from "./revise-score";
 
 export async function runReviseEval(
@@ -60,7 +62,10 @@ export async function runReviseEval(
       if (!id) throw new Error(`${c.id}：「${name}」不在 members 裡`);
       return id;
     };
-    const messages = parsed.transcript.messages.map((m) => ({
+    const source = c.perMessageDates
+      ? withMessageDates(text, parsed.transcript.messages, parsed.dropped)
+      : parsed.transcript.messages;
+    const messages = source.map((m) => ({
       ...m,
       memberId: idByName.get(m.speakerRaw) ?? null,
     }));
@@ -132,6 +137,8 @@ export async function runReviseEval(
         );
       }
       for (const d of s.duplicates) console.log(`  ✗ 重複追加：${d.title}（= ${d.sameAs}）`);
+      for (const o of s.otherMilestone)
+        console.log(`  ✗ 其他 Milestone：${o.title}（= ${o.sameAs}）`);
       for (const x of s.extra)
         console.log(`  ＋ 多出：${x.title}｜負責 ${JSON.stringify(x.owners)}`);
       for (const q of result.openQuestions) console.log(`  ？ ${q}`);
@@ -145,7 +152,7 @@ export async function runReviseEval(
     runScores.forEach((scores, i) => {
       const t = totalsOfRevise(scores);
       console.log(
-        `  第 ${i + 1} 次：重複 ${t.duplicates}｜亂填 ${t.wrongOwnerFills}｜不該改 ${t.unexpectedChanges}｜改動 ${t.changeAccuracy}｜新增 ${t.addedAccuracy}｜改標題 ${t.titleChanges}`,
+        `  第 ${i + 1} 次：重複 ${t.duplicates}｜亂填 ${t.wrongOwnerFills}｜不該改 ${t.unexpectedChanges}｜其他 Milestone ${t.otherMilestone}｜改動 ${t.changeAccuracy}｜新增 ${t.addedAccuracy}｜改標題 ${t.titleChanges}`,
       );
     });
   }
@@ -163,13 +170,14 @@ export async function runReviseEval(
   console.log(`\n詳細結果：${path.relative(process.cwd(), outFile)}`);
   console.log("貼到 eval/README.md「修改現有分工」的結果紀錄：");
   console.log(
-    `| ${todayInTaipei()} | ${REVISE_DIVISION_PROMPT_VERSION} | ${cases.length} | ${runs} | ${total.duplicates} | ${total.wrongOwnerFills} | ${total.unexpectedChanges} | ${total.changeAccuracy} | ${total.addedAccuracy} | ${total.titleChanges} | ${llmModel.provider === "openai" ? `OpenAI \`${llmModel.model}\`` : `\`${llmModel.model}\``} |`,
+    `| ${todayInTaipei()} | ${REVISE_DIVISION_PROMPT_VERSION} | ${cases.length} | ${runs} | ${total.duplicates} | ${total.wrongOwnerFills} | ${total.unexpectedChanges} | ${total.otherMilestone} | ${total.changeAccuracy} | ${total.addedAccuracy} | ${total.titleChanges} | ${llmModel.provider === "openai" ? `OpenAI \`${llmModel.model}\`` : `\`${llmModel.model}\``} |`,
   );
 
-  const failed = total.duplicates + total.wrongOwnerFills + total.unexpectedChanges;
+  const failed =
+    total.duplicates + total.wrongOwnerFills + total.unexpectedChanges + total.otherMilestone;
   if (failed > 0) {
     console.error(
-      `\n✗ 重複追加 ${total.duplicates}、亂填負責人 ${total.wrongOwnerFills}、不該改卻改了 ${total.unexpectedChanges}：門檻都是 0，請調整 prompt`,
+      `\n✗ 重複追加 ${total.duplicates}、亂填負責人 ${total.wrongOwnerFills}、不該改卻改了 ${total.unexpectedChanges}、其他 Milestone ${total.otherMilestone}：門檻都是 0，請調整 prompt`,
     );
     process.exit(1);
   }

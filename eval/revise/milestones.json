@@ -1,0 +1,50 @@
+{
+  "id": "milestones",
+  "transcript": "script-milestones.txt",
+  "perMessageDates": true,
+  "notes": "聊天室匯入（每句帶自己的日期）。目前清單是 12/07 那段整理出來的；這次整份再送一次。12/07 那段只是重提，不能改。12/10：新增前端串接（冠廷、這週六=12/12）。使用者測試有人認領、有日期，但明說是下個階段（1/5，在 Milestone 之後），海報、成果展、書面報告也是下個階段 → 都不能新增。影片原本就在清單、這次也沒人認領，不能改。",
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "finalDeadline": "2026-12-20",
+  "milestone": { "name": "Prototype", "startDate": "2026-12-07", "endDate": "2026-12-20" },
+  "current": {
+    "tasks": [
+      {
+        "title": "畫線框圖",
+        "keywords": ["線框"],
+        "owners": ["詩涵"],
+        "deadline": "2026-12-08",
+        "deadlineText": "明天晚上前"
+      },
+      {
+        "title": "做登入功能",
+        "keywords": ["登入"],
+        "owners": ["柏翰"],
+        "deadline": "2026-12-09",
+        "deadlineText": "後天前"
+      },
+      {
+        "title": "錄 demo 影片",
+        "keywords": ["影片"],
+        "owners": [],
+        "deadline": null,
+        "deadlineText": null
+      }
+    ],
+    "openQuestions": ["demo 影片還沒有人負責"]
+  },
+  "added": [
+    {
+      "title": "前端串接",
+      "keywords": ["串接", "前端"],
+      "owners": ["冠廷"],
+      "deadline": "2026-12-12"
+    }
+  ],
+  "optional": [],
+  "outOfScope": [
+    { "title": "期末海報", "keywords": ["海報"] },
+    { "title": "成果展", "keywords": ["成果展"] },
+    { "title": "使用者測試", "keywords": ["測試"] },
+    { "title": "期末書面報告", "keywords": ["書面", "期末報告"] }
+  ]
+}

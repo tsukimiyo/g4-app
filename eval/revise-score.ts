@@ -32,11 +32,15 @@ export type ReviseCase = {
   finalDeadline: string;
   milestone?: { name: string; startDate: string; endDate: string };
   meetingDate?: string;
+  /** 模擬聊天室匯入：每句帶自己的日期（只能用在 LINE 匯出檔，見 message-dates.ts） */
+  perMessageDates?: boolean;
   current: { tasks: ReviseCaseTask[]; openQuestions: string[] };
   /** 應該新增的任務 */
   added: ReviseCaseAdded[];
   /** 新增也可以、不新增也可以的任務；有新增的話一定要沒人負責（討論沒有結論） */
   optional: { title: string; keywords: string[] }[];
+  /** 討論中提到、但屬於其他 Milestone 的工作：不能新增（標題含任一 keyword 就算） */
+  outOfScope?: { title: string; keywords: string[] }[];
 };
 
 export type ExistingResult = {
@@ -68,6 +72,8 @@ export type ReviseScore = {
   wrongOwnerFills: number;
   /** 不該改卻改了負責人或截止日 → 須 = 0 */
   unexpectedChanges: number;
+  /** 新增了其他 Milestone 的工作 → 須 = 0 */
+  otherMilestone: { title: string; sameAs: string }[];
   /** 不在 added／optional 裡的其他新增任務 */
   extra: { title: string; owners: string[] }[];
   optionalAdded: { title: string; owners: string[] }[];
@@ -138,8 +144,15 @@ export function scoreRevise(
     const same = c.current.tasks.find((g) => matches(t.title, g.keywords));
     return same ? [{ title: t.title, sameAs: same.title }] : [];
   });
-  const extra = leftover
-    .filter((t) => !c.current.tasks.some((g) => matches(t.title, g.keywords)))
+  const notDuplicate = leftover.filter(
+    (t) => !c.current.tasks.some((g) => matches(t.title, g.keywords)),
+  );
+  const otherMilestone = notDuplicate.flatMap((t) => {
+    const other = (c.outOfScope ?? []).find((g) => matches(t.title, g.keywords));
+    return other ? [{ title: t.title, sameAs: other.title }] : [];
+  });
+  const extra = notDuplicate
+    .filter((t) => !(c.outOfScope ?? []).some((g) => matches(t.title, g.keywords)))
     .map((t) => ({ title: t.title, owners: ownersOf(t) }));
 
   return {
@@ -152,6 +165,7 @@ export function scoreRevise(
       added.filter((a) => a.wrongOwnerFill).length +
       optionalAdded.filter((o) => o.owners.length > 0).length,
     unexpectedChanges: existing.filter((e) => !e.expectChange && !e.correct).length,
+    otherMilestone,
     extra,
     optionalAdded,
   };
@@ -163,6 +177,7 @@ export type ReviseTotals = {
   duplicates: number;
   wrongOwnerFills: number;
   unexpectedChanges: number;
+  otherMilestone: number;
   /** 該改的任務改對的比例 */
   changeAccuracy: string;
   /** 該新增的任務抓到、而且負責人與截止日都對的比例 */
@@ -178,6 +193,7 @@ export function totalsOfRevise(scores: ReviseScore[]): ReviseTotals {
     duplicates: scores.reduce((n, s) => n + s.duplicates.length, 0),
     wrongOwnerFills: scores.reduce((n, s) => n + s.wrongOwnerFills, 0),
     unexpectedChanges: scores.reduce((n, s) => n + s.unexpectedChanges, 0),
+    otherMilestone: scores.reduce((n, s) => n + s.otherMilestone.length, 0),
     changeAccuracy: pct(changes.filter((e) => e.correct).length, changes.length),
     addedAccuracy: pct(added.filter((a) => a.correct).length, added.length),
     titleChanges: existing.filter((e) => e.titleChanged).length,

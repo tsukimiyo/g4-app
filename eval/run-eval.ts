@@ -18,6 +18,9 @@
 //   - 任務抓到率 ≥ 80%：gold 任務中，LLM 有對應任務的比例（標題含任一 keyword 視為對應）
 //   - 負責人正確率 ≥ 90%：對應到的任務中，owners 集合完全相同的比例
 //   - 截止日正確率 ≥ 80%：對應到的任務中，deadline 相同的比例
+//   - 其他 Milestone（須 = 0）：列了 gold.outOfScope 的工作（討論明說是其他階段）；> 0 時 exit 1
+//
+// gold 加 "perMessageDates": true → 每句帶自己的日期，模擬聊天室匯入（見 message-dates.ts）
 //
 // 執行完把印出的那一列貼到 eval/README.md 的「結果紀錄」（改 prompt 的 commit 必須附）。
 import { spawnSync } from "node:child_process";
@@ -27,6 +30,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { DraftTask } from "@/lib/schemas/division";
 import { parseTxt } from "@/lib/transcript/parse-txt";
+import { withMessageDates } from "./message-dates";
 
 // lib/agent/* 有 import "server-only"，在 Node 直接執行會丟錯；
 // 加上 react-server 條件後它會解析成空模組。為了不改 package.json 的 eval 指令，這裡自己重新啟動一次。
@@ -57,7 +61,11 @@ type Gold = {
   /** W2：有給就走 Milestone 版的 prompt（finalDeadline 應等於 endDate） */
   milestone?: { name: string; startDate: string; endDate: string };
   meetingDate?: string; // 逐字稿第一行沒寫日期時才需要
+  /** 模擬聊天室匯入：每句帶自己的日期（只能用在 LINE 匯出檔） */
+  perMessageDates?: boolean;
   tasks: GoldTask[];
+  /** 討論中提到、但屬於其他 Milestone 的工作：不能列成任務（標題含任一 keyword 就算） */
+  outOfScope?: { title: string; keywords: string[] }[];
   unassignedMembers: string[];
 };
 
@@ -81,6 +89,7 @@ type TranscriptResult = {
   ownerCorrect: number;
   deadlineCorrect: number;
   tasks: TaskResult[];
+  otherMilestone: { title: string; sameAs: string }[];
   extraTasks: { title: string; owners: string[]; deadline: string | null }[];
   openQuestions: string[];
 };
@@ -112,10 +121,19 @@ function score(gold: Gold, llmTasks: DraftTask[], nameById: Map<string, string>)
     };
   });
 
+  const leftover = llmTasks.filter((_, idx) => !used.has(idx));
+  const otherOf = (t: DraftTask) =>
+    (gold.outOfScope ?? []).find((g) =>
+      g.keywords.some((k) => t.title.toLowerCase().includes(k.toLowerCase())),
+    );
   return {
     tasks,
-    extraTasks: llmTasks
-      .filter((_, idx) => !used.has(idx))
+    otherMilestone: leftover.flatMap((t) => {
+      const other = otherOf(t);
+      return other ? [{ title: t.title, sameAs: other.title }] : [];
+    }),
+    extraTasks: leftover
+      .filter((t) => !otherOf(t))
       .map((t) => ({ title: t.title, owners: ownersOf(t), deadline: t.deadline })),
   };
 }
@@ -124,6 +142,7 @@ const pct = (n: number, d: number) => (d === 0 ? "—" : `${Math.round((n / d) *
 
 type Totals = {
   wrongOwnerFills: number;
+  otherMilestone: number;
   recall: string;
   ownerAccuracy: string;
   deadlineAccuracy: string;
@@ -135,6 +154,7 @@ function totalsOf(results: TranscriptResult[]): Totals {
   ) => results.reduce((s, r) => s + r[k], 0);
   return {
     wrongOwnerFills: sum("wrongOwnerFills"),
+    otherMilestone: results.reduce((s, r) => s + r.otherMilestone.length, 0),
     recall: pct(sum("matched"), sum("goldTasks")),
     ownerAccuracy: pct(sum("ownerCorrect"), sum("matched")),
     deadlineAccuracy: pct(sum("deadlineCorrect"), sum("matched")),
@@ -197,7 +217,10 @@ async function main() {
     const members = gold.members.map((name) => ({ id: randomUUID(), name }));
     const idByName = new Map(members.map((m) => [m.name, m.id]));
     const nameById = new Map(members.map((m) => [m.id, m.name]));
-    const messages = parsed.transcript.messages.map((m) => ({
+    const source = gold.perMessageDates
+      ? withMessageDates(text, parsed.transcript.messages, parsed.dropped)
+      : parsed.transcript.messages;
+    const messages = source.map((m) => ({
       ...m,
       memberId: idByName.get(m.speakerRaw) ?? null,
     }));
@@ -224,7 +247,7 @@ async function main() {
       );
       process.stdout.write(`${((Date.now() - started) / 1000).toFixed(1)}s\n`);
 
-      const { tasks, extraTasks } = score(gold, result.tasks, nameById);
+      const { tasks, extraTasks, otherMilestone } = score(gold, result.tasks, nameById);
       results.push({
         transcript: gold.transcript,
         goldTasks: tasks.length,
@@ -233,6 +256,7 @@ async function main() {
         ownerCorrect: tasks.filter((t) => t.matched && t.ownerCorrect).length,
         deadlineCorrect: tasks.filter((t) => t.matched && t.deadlineCorrect).length,
         tasks,
+        otherMilestone,
         extraTasks,
         openQuestions: result.openQuestions,
       });
@@ -249,6 +273,8 @@ async function main() {
           `  ${mark}  ${t.gold} → ${t.matched ?? "—"}｜負責 ${JSON.stringify(t.llmOwners)}（應為 ${JSON.stringify(t.goldOwners)}）｜截止 ${t.llmDeadline}（應為 ${t.goldDeadline}）`,
         );
       }
+      for (const o of otherMilestone)
+        console.log(`  ✗ 其他 Milestone：${o.title}（= ${o.sameAs}）`);
       for (const t of extraTasks)
         console.log(`  ＋ 多出：${t.title}｜負責 ${JSON.stringify(t.owners)}`);
       for (const q of result.openQuestions) console.log(`  ？ ${q}`);
@@ -277,7 +303,7 @@ async function main() {
     console.log(`\n=== ${runs} 次總結 ===`);
     perRun.forEach((t, i) =>
       console.log(
-        `  第 ${i + 1} 次：亂填 ${t.wrongOwnerFills}｜抓到 ${t.recall}｜負責 ${t.ownerAccuracy}｜截止 ${t.deadlineAccuracy}`,
+        `  第 ${i + 1} 次：亂填 ${t.wrongOwnerFills}｜其他 Milestone ${t.otherMilestone}｜抓到 ${t.recall}｜負責 ${t.ownerAccuracy}｜截止 ${t.deadlineAccuracy}`,
       ),
     );
     console.log("\n每項任務（抓到／負責正確／截止正確，共 N 次）：");
@@ -309,11 +335,13 @@ async function main() {
   console.log(`\n詳細結果：${path.relative(process.cwd(), outFile)}`);
   console.log("貼到 eval/README.md「結果紀錄」：");
   console.log(
-    `| ${todayInTaipei()} | ${EXTRACT_DIVISION_PROMPT_VERSION} | ${total.transcripts} | ${total.wrongOwnerFills} | ${total.recall} | ${total.ownerAccuracy} | ${total.deadlineAccuracy} | ${runs > 1 ? `${runs} 次合計` : ""} |`,
+    `| ${todayInTaipei()} | ${EXTRACT_DIVISION_PROMPT_VERSION} | ${total.transcripts} | ${total.wrongOwnerFills} | ${total.recall} | ${total.ownerAccuracy} | ${total.deadlineAccuracy} | ${total.otherMilestone} | ${runs > 1 ? `${runs} 次合計` : ""} |`,
   );
 
-  if (total.wrongOwnerFills > 0) {
-    console.error(`\n✗ 亂填負責人 ${total.wrongOwnerFills} 次：demo 門檻是 0，請調整 prompt`);
+  if (total.wrongOwnerFills > 0 || total.otherMilestone > 0) {
+    console.error(
+      `\n✗ 亂填負責人 ${total.wrongOwnerFills} 次、其他 Milestone ${total.otherMilestone} 次：門檻都是 0，請調整 prompt`,
+    );
     process.exit(1);
   }
 }
