@@ -11,14 +11,11 @@ import { id, ymd } from "@/lib/schemas/common";
 import { createClient } from "@/lib/supabase/client";
 import { todayInTaipei, toHm } from "@/lib/time";
 
-import {
-  DEFAULT_REPORT_TIME,
-  FREQUENCY_PRESETS,
-  suggestFrequency,
-} from "@/lib/rules/suggest-frequency";
+import { DEFAULT_REPORT_TIME, suggestFrequency } from "@/lib/rules/suggest-frequency";
 
 import { loadManualProject, type ManualProject } from "./manual-draft";
 
+import type { FrequencyWindow } from "./frequency-window";
 import type { ConfirmationData } from "./confirm-draft";
 import { loadMockWeek2Active, readMockMilestoneContext } from "./week2-mock-division";
 
@@ -34,6 +31,7 @@ export type FrequencyTask = {
   assignees: Assignee[];
   reportEveryDays: number | null;
   reportTime: string;
+  frequencyWindow?: FrequencyWindow;
 };
 
 export type FrequencyData = {
@@ -75,9 +73,9 @@ export function formatFrequency(days: number | null): string {
     return "尚未設定";
   }
 
-  return (
-    FREQUENCY_PRESETS.find((preset) => preset.reportEveryDays === days)?.label ?? `每 ${days} 天`
-  );
+  if (days === 7) return "每週";
+  if (days === 14) return "每 2 週";
+  return `每 ${days} 天`;
 }
 
 export function getSuggestedFrequency(
@@ -460,7 +458,7 @@ export async function loadMockMilestoneFrequencyData(
   requestedDraftId?: string,
 ): Promise<FrequencyData> {
   const { project } = readMockMilestoneContext(mid);
-  const { draft } = loadMockWeek2Active(mid);
+  const { draft, frequencyWindows } = loadMockWeek2Active(mid);
   if (requestedDraftId && requestedDraftId !== draft.id)
     throw new Error("這份分工不是目前生效的版本。");
   return {
@@ -477,6 +475,7 @@ export async function loadMockMilestoneFrequencyData(
       assignees: task.assignees,
       reportEveryDays: task.reportEveryDays,
       reportTime: task.reportTime,
+      frequencyWindow: frequencyWindows?.[task.key],
     })),
   };
 }

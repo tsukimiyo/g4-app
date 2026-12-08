@@ -9,6 +9,21 @@ import { Week2Draft } from "@/lib/schemas/week2-division";
 import { CheckinProgress } from "@/lib/schemas/week2-checkins";
 import type { FrequencyInput } from "@/lib/schemas/api";
 import type { ManualProject } from "./manual-draft";
+import {
+  createFrequencyWindow,
+  frequencyTaskChanged,
+  frequencyWindowLocked,
+  resolveMockFrequency,
+} from "./frequency-window";
+
+const MockFrequencyWindow = z.object({
+  expiresAt: z.number().finite(),
+  suggestedDays: z
+    .number()
+    .int()
+    .refine((value) => [1, 3, 7].includes(value)),
+  autoApplied: z.boolean(),
+});
 
 export const MockMilestoneInfo = Milestone.pick({
   id: true,
@@ -43,6 +58,7 @@ const MockFixture = z
 const MockSnapshot = z.object({
   draft: Week2Draft,
   progress: z.record(z.string(), CheckinProgress),
+  frequencyWindows: z.record(z.string(), MockFrequencyWindow).optional(),
 });
 type MockSnapshot = z.infer<typeof MockSnapshot>;
 const mockProject: ManualProject = {
@@ -122,9 +138,35 @@ function writeSnapshot(kind: "active" | "draft", mid: string, snapshot: MockSnap
   if (kind === "active") window.dispatchEvent(new Event(MOCK_WEEK2_CHANGED));
 }
 
+function syncMockFrequencyWindows(
+  mid: string,
+  snapshot: MockSnapshot,
+  now = Date.now(),
+): MockSnapshot {
+  const frequencyWindows = { ...snapshot.frequencyWindows };
+  let changed = !snapshot.frequencyWindows;
+  const activatedAt = Date.parse(snapshot.draft.updatedAt);
+  const tasks = snapshot.draft.tasks.map((task) => {
+    let window = frequencyWindows[task.key];
+    if (!window && task.deadline) {
+      window = createFrequencyWindow(task.deadline, activatedAt);
+      changed = true;
+    }
+    if (!window) return task;
+    const resolved = resolveMockFrequency(task, window, now);
+    frequencyWindows[task.key] = resolved.window;
+    if (resolved.task !== task) changed = true;
+    return resolved.task;
+  });
+  if (!changed) return snapshot;
+  const next = { ...snapshot, draft: { ...snapshot.draft, tasks }, frequencyWindows };
+  writeSnapshot("active", mid, next);
+  return next;
+}
+
 export function loadMockWeek2Active(mid: string): MockSnapshot {
   const existing = readSnapshot("active", mid);
-  if (existing) return existing;
+  if (existing) return syncMockFrequencyWindows(mid, existing);
   const context = readMockMilestoneContext(mid);
   const draft = Week2Draft.parse({
     id: crypto.randomUUID(),
@@ -139,8 +181,7 @@ export function loadMockWeek2Active(mid: string): MockSnapshot {
     updatedAt: new Date().toISOString(),
   });
   const snapshot = { draft, progress: context.progress };
-  writeSnapshot("active", mid, snapshot);
-  return snapshot;
+  return syncMockFrequencyWindows(mid, snapshot);
 }
 
 export function openMockWeek2Draft(mid: string): Week2Draft {
@@ -194,7 +235,22 @@ export function activateMockWeek2Draft(draft: Week2Draft) {
   const progress = Object.fromEntries(
     tasks.map((task) => [task.taskId!, active.progress[task.taskId!] ?? 0]),
   );
-  writeSnapshot("active", draft.milestoneId, { draft: next, progress });
+  const activatedAt = Date.parse(next.updatedAt);
+  const frequencyWindows = Object.fromEntries(
+    tasks.flatMap((task) => {
+      if (!task.deadline) return [];
+      const previous = active.draft.tasks.find(
+        (t) => t.taskId === task.taskId && t.taskId !== null,
+      );
+      const previousWindow = previous && active.frequencyWindows?.[previous.key];
+      const window =
+        previous && previousWindow && !frequencyTaskChanged(previous, task)
+          ? previousWindow
+          : createFrequencyWindow(task.deadline, activatedAt);
+      return [[task.key, window] as const];
+    }),
+  );
+  writeSnapshot("active", draft.milestoneId, { draft: next, progress, frequencyWindows });
   sessionStorage.removeItem(key("draft", draft.milestoneId));
   return next;
 }
@@ -209,10 +265,35 @@ export function saveMockWeek2Frequency(
   const task = snapshot.draft.tasks.find((t) => t.key === taskKey);
   if (!task || !task.assignees.some((a) => a.memberId === memberId))
     throw new Error("只有任務負責人可以設定回報頻率。");
+  if (frequencyWindowLocked(snapshot.frequencyWindows?.[taskKey], Date.now())) {
+    throw new Error("設定期限已過，無法再修改。");
+  }
   const tasks = snapshot.draft.tasks.map((t) =>
     t.key === taskKey ? DraftTask.parse({ ...t, ...input }) : t,
   );
-  writeSnapshot("active", mid, { ...snapshot, draft: { ...snapshot.draft, tasks } });
+  const frequencyWindows = { ...snapshot.frequencyWindows };
+  const window = frequencyWindows[taskKey];
+  if (window) frequencyWindows[taskKey] = { ...window, autoApplied: false };
+  writeSnapshot("active", mid, {
+    ...snapshot,
+    draft: { ...snapshot.draft, tasks },
+    frequencyWindows,
+  });
+}
+
+/** Mock-only test tool: expire the current windows without waiting 24 hours. */
+export function expireMockWeek2FrequencyWindows(mid: string) {
+  const snapshot = loadMockWeek2Active(mid);
+  const now = Date.now();
+  const frequencyWindows = Object.fromEntries(
+    Object.entries(snapshot.frequencyWindows ?? {}).map(([taskKey, window]) => [
+      taskKey,
+      { ...window, expiresAt: Math.min(window.expiresAt, now) },
+    ]),
+  );
+  const next = { ...snapshot, frequencyWindows };
+  writeSnapshot("active", mid, next);
+  return syncMockFrequencyWindows(mid, next, now);
 }
 
 // For the accepted Milestone views: overlay a saved mock active version, not an unfinished draft.

@@ -6,21 +6,21 @@ const today = "2026-11-30";
 const every = (deadline: string) => suggestFrequency(deadline, today).reportEveryDays;
 
 describe("suggestFrequency", () => {
-  it("剩 4 天以內 → 每 3 天", () => {
-    expect(every("2026-12-01")).toBe(3); // 1 天
-    expect(every("2026-12-04")).toBe(3); // 4 天（邊界）
+  it("剩 7 天以內 → 每 1 天", () => {
+    expect(every("2026-12-01")).toBe(1);
+    expect(every("2026-12-07")).toBe(1);
   });
-  it("今天截止或已過期 → 每 3 天", () => {
-    expect(every(today)).toBe(3);
-    expect(every("2026-11-20")).toBe(3);
+  it("今天截止或已過期 → 每 1 天", () => {
+    expect(every(today)).toBe(1);
+    expect(every("2026-11-20")).toBe(1);
   });
-  it("剩 5–14 天 → 每 7 天", () => {
-    expect(every("2026-12-05")).toBe(7); // 5 天（邊界）
-    expect(every("2026-12-14")).toBe(7); // 14 天（邊界）
+  it("剩 8–21 天 → 每 3 天", () => {
+    expect(every("2026-12-08")).toBe(3);
+    expect(every("2026-12-21")).toBe(3);
   });
-  it("剩 15 天以上 → 每 14 天", () => {
-    expect(every("2026-12-15")).toBe(14); // 15 天（邊界）
-    expect(every("2027-01-20")).toBe(14); // 跨年
+  it("剩 22 天以上 → 每 7 天", () => {
+    expect(every("2026-12-22")).toBe(7);
+    expect(every("2027-01-20")).toBe(7);
   });
   it("reportTime 預設 21:00", () => {
     expect(suggestFrequency("2026-12-10", today).reportTime).toBe("21:00");

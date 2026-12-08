@@ -18,6 +18,7 @@ import { Tag } from "@/components/ui/Tag";
 import {
   canEditFrequency,
   formatFrequency,
+  getSuggestedFrequency,
   FrequencyError,
   loadDemoFrequencyData,
   loadFrequencyData,
@@ -28,9 +29,15 @@ import {
   type FrequencyTask,
 } from "@/components/division/frequency";
 
-import { saveMockWeek2Frequency } from "./week2-mock-division";
+import {
+  expireMockWeek2FrequencyWindows,
+  loadMockWeek2Active,
+  saveMockWeek2Frequency,
+} from "./week2-mock-division";
+import { formatFrequencyRemaining, frequencyWindowLocked } from "./frequency-window";
+import { todayInTaipei } from "@/lib/time";
 
-import { DEFAULT_REPORT_TIME } from "@/lib/rules/suggest-frequency";
+import { DEFAULT_REPORT_TIME, FREQUENCY_PRESETS } from "@/lib/rules/suggest-frequency";
 
 import { FrequencyInput } from "@/lib/schemas/api";
 
@@ -38,23 +45,7 @@ import { FrequencyInput } from "@/lib/schemas/api";
 // 頁面預設選項
 // ======================================================
 
-// 依照 LoFi Prototype 設定畫面選項。
-// 不修改 D 的共用 FREQUENCY_PRESETS 及建議規則。
-
-const PAGE_PRESETS = [
-  {
-    label: "每 3 天",
-    reportEveryDays: 3,
-  },
-  {
-    label: "每週",
-    reportEveryDays: 7,
-  },
-  {
-    label: "每 2 週",
-    reportEveryDays: 14,
-  },
-] as const;
+const PAGE_PRESETS = FREQUENCY_PRESETS;
 
 // ======================================================
 // 型別
@@ -66,7 +57,7 @@ type FrequencyPageProps = {
   mid?: string;
 };
 
-type FrequencyMode = "none" | "3" | "7" | "14" | "custom";
+type FrequencyMode = "none" | "1" | "3" | "7" | "custom";
 
 type FrequencySelection = {
   mode: FrequencyMode;
@@ -84,6 +75,7 @@ type TaskCardProps = {
   saving: boolean;
   disabled: boolean;
   saved: boolean;
+  now: number;
   error?: string;
   onChange: (selection: FrequencySelection) => void;
   onSave: (selection?: FrequencySelection) => void;
@@ -242,11 +234,17 @@ function FrequencyTaskCard({
   saving,
   disabled,
   saved,
+  now,
   error,
   onChange,
   onSave,
 }: TaskCardProps) {
   const shared = task.assignees.length > 1;
+  const frequencyWindow = task.frequencyWindow;
+  const locked = frequencyWindowLocked(frequencyWindow, now);
+  const suggestedDays =
+    frequencyWindow?.suggestedDays ??
+    getSuggestedFrequency(task, todayInTaipei(new Date(now))).reportEveryDays;
 
   const stored = getStoredFrequency(task);
 
@@ -256,7 +254,7 @@ function FrequencyTaskCard({
 
   const dirty = selection.mode !== "none" && !isSameFrequency(parsedSelection, stored);
 
-  function selectPreset(days: 3 | 7 | 14) {
+  function selectPreset(days: 1 | 3 | 7) {
     onSave({
       mode: String(days) as FrequencyMode,
       days: String(days),
@@ -275,13 +273,11 @@ function FrequencyTaskCard({
   }
 
   return (
-    <article className="space-y-2 border-b border-line pb-3">
+    <article className="space-y-2 pb-3">
       {/* 任務名稱 */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-bold">{task.title}</h3>
-
-          <p className="mt-1 text-xs text-ink-muted">截止：{task.deadline}</p>
         </div>
 
         {(!editable || shared) && (
@@ -290,6 +286,19 @@ function FrequencyTaskCard({
             {shared && <Tag tone="warn">共同負責</Tag>}
           </div>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <p className="text-ink-muted">截止：{task.deadline}</p>
+        {editable &&
+          frequencyWindow &&
+          (locked ? (
+            <span className="font-medium text-warn">已鎖定</span>
+          ) : (
+            <span className="font-medium tabular-nums text-warn">
+              設定剩餘 {formatFrequencyRemaining(frequencyWindow.expiresAt, now)}
+            </span>
+          ))}
       </div>
 
       {/* 其他組員的唯讀頻率資訊 */}
@@ -313,7 +322,11 @@ function FrequencyTaskCard({
       {/* 頻率設定 */}
       {editable && (
         <>
-          <div className="space-y-3">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">回報頻率</span>
+              <span className="text-xs text-ink-muted">建議：{suggestedDays} 天</span>
+            </div>
             {/* 四個頻率選項 */}
             <div
               role="group"
@@ -328,7 +341,7 @@ function FrequencyTaskCard({
                     key={preset.reportEveryDays}
                     type="button"
                     aria-pressed={selected}
-                    disabled={disabled}
+                    disabled={disabled || locked}
                     onClick={() => selectPreset(preset.reportEveryDays)}
                     className={[
                       "flex min-h-10 min-w-0",
@@ -354,7 +367,7 @@ function FrequencyTaskCard({
               <button
                 type="button"
                 aria-pressed={selection.mode === "custom"}
-                disabled={disabled}
+                disabled={disabled || locked}
                 onClick={selectCustom}
                 className={[
                   "flex min-h-10 min-w-0",
@@ -377,9 +390,9 @@ function FrequencyTaskCard({
 
             {/* 自訂頻率輸入區 */}
             {selection.mode === "custom" && (
-              <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-3">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <label htmlFor={`days-${task.key}`} className="text-xs text-ink-muted">
+              <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-2">
+                <div className="flex items-center gap-1 text-sm">
+                  <label htmlFor={`days-${task.key}`} className="shrink-0 text-xs text-ink-muted">
                     每
                   </label>
 
@@ -391,7 +404,7 @@ function FrequencyTaskCard({
                     max={14}
                     step={1}
                     value={selection.days}
-                    disabled={disabled}
+                    disabled={disabled || locked}
                     aria-label="自訂回報間隔天數"
                     aria-invalid={
                       !/^\d+$/.test(selection.days) ||
@@ -404,17 +417,17 @@ function FrequencyTaskCard({
                         days: event.target.value,
                       })
                     }
-                    className="w-16 rounded-md border border-line bg-surface px-2 py-1.5 text-center text-sm outline-none focus:border-brand"
+                    className="w-12 min-w-0 rounded-md border border-line bg-surface px-1 py-1.5 text-center text-sm outline-none focus:border-brand"
                   />
 
-                  <span className="text-xs text-ink-muted">天，</span>
+                  <span className="shrink-0 text-xs text-ink-muted">天</span>
 
                   <input
                     id={`time-${task.key}`}
                     type="time"
                     step={60}
                     value={selection.time}
-                    disabled={disabled}
+                    disabled={disabled || locked}
                     aria-label="自訂回報時間"
                     aria-invalid={!isValidTime(selection.time)}
                     onChange={(event) =>
@@ -423,13 +436,22 @@ function FrequencyTaskCard({
                         time: event.target.value,
                       })
                     }
-                    className="min-w-0 rounded-md border border-line bg-surface px-2 py-1.5 text-sm outline-none focus:border-brand"
+                    className="min-w-0 flex-1 rounded-md border border-line bg-surface px-1 py-1.5 text-sm outline-none focus:border-brand"
                   />
 
-                  <span className="text-xs text-ink-muted">提醒</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="shrink-0 whitespace-nowrap"
+                    loading={saving}
+                    disabled={disabled || locked || Boolean(selectionError) || (!dirty && saved)}
+                    onClick={() => onSave()}
+                  >
+                    儲存
+                  </Button>
                 </div>
 
-                {selectionError && (
+                {!locked && selectionError && (
                   <p role="alert" className="text-xs font-medium text-danger">
                     {selectionError}
                   </p>
@@ -446,37 +468,20 @@ function FrequencyTaskCard({
           )}
 
           {/* 預設選項立即儲存；自訂輸入確認後儲存。 */}
-          {selection.mode === "custom" && (
-            <Button
-              block
-              variant="ghost"
-              loading={saving}
-              disabled={disabled || Boolean(selectionError) || (!dirty && saved)}
-              onClick={() => onSave()}
-            >
-              {saving ? (
-                "儲存中…"
-              ) : saved && !dirty ? (
-                <span className="font-medium text-ok">
-                  <span aria-hidden="true">✓ </span>已儲存
-                </span>
-              ) : shared ? (
-                "儲存共同回報頻率"
-              ) : (
-                "儲存此項頻率"
-              )}
-            </Button>
-          )}
-          {saving && selection.mode !== "custom" && (
+          {locked ? (
+            <p role="status" className="text-xs font-medium text-ok">
+              <span aria-hidden="true">✓ </span>
+              {frequencyWindow?.autoApplied ? "已自動套用建議頻率" : "設定期限已過，無法再修改。"}
+            </p>
+          ) : saving ? (
             <p role="status" className="text-xs text-ink-muted">
               儲存中…
             </p>
-          )}
-          {saved && !dirty && selection.mode !== "custom" && (
+          ) : saved && !dirty ? (
             <p role="status" className="text-xs font-medium text-ok">
               <span aria-hidden="true">✓ </span>已儲存
             </p>
-          )}
+          ) : null}
         </>
       )}
     </article>
@@ -489,6 +494,7 @@ function FrequencyTaskCard({
 
 export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   const [data, setData] = useState<FrequencyData | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const [loading, setLoading] = useState(true);
 
@@ -535,6 +541,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
         }
 
         setData(result);
+        setNow(Date.now());
 
         setSelections(createInitialSelections(result));
 
@@ -564,13 +571,62 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
     };
   }, [pid, draftId, mid, loadVersion]);
 
+  // The Mock snapshot persists each task's original window. Only reconcile due
+  // unset tasks; other tasks' unsaved input is never replaced by the timer.
+  useEffect(() => {
+    if (!data?.isDemo || !mid || reloadRequired) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (
+        savingRef.current ||
+        !data.tasks.some(
+          (task) =>
+            task.reportEveryDays === null && frequencyWindowLocked(task.frequencyWindow, current),
+        )
+      )
+        return;
+      try {
+        const snapshot = loadMockWeek2Active(mid);
+        if (snapshot.draft.id !== data.draftId) {
+          setReloadRequired(true);
+          return;
+        }
+        setData((previous) =>
+          previous && previous.draftId === snapshot.draft.id
+            ? {
+                ...previous,
+                tasks: previous.tasks.map((task) => {
+                  const stored = snapshot.draft.tasks.find((item) => item.key === task.key);
+                  const frequencyWindow = snapshot.frequencyWindows?.[task.key];
+                  if (!stored || !frequencyWindowLocked(frequencyWindow, current)) return task;
+                  return {
+                    ...task,
+                    reportEveryDays: stored.reportEveryDays,
+                    reportTime: stored.reportTime,
+                    frequencyWindow,
+                  };
+                }),
+              }
+            : previous,
+        );
+      } catch {
+        setReloadRequired(true);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [data, mid, reloadRequired]);
+
   // ====================================================
   // 未儲存資料
   // ====================================================
 
   const hasUnsavedChanges =
     data?.tasks.some((task) => {
-      if (!canEditFrequency(task, data.currentMemberId)) {
+      if (
+        !canEditFrequency(task, data.currentMemberId) ||
+        frequencyWindowLocked(task.frequencyWindow, now)
+      ) {
         return false;
       }
 
@@ -631,7 +687,11 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
     const task = data.tasks.find((item) => item.key === taskKey);
 
-    if (!task || !canEditFrequency(task, data.currentMemberId)) {
+    if (
+      !task ||
+      !canEditFrequency(task, data.currentMemberId) ||
+      frequencyWindowLocked(task.frequencyWindow, Date.now())
+    ) {
       return;
     }
 
@@ -666,7 +726,12 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
     const selection = requested ?? selections[taskKey];
 
-    if (!task || !selection || !canEditFrequency(task, data.currentMemberId)) {
+    if (
+      !task ||
+      !selection ||
+      !canEditFrequency(task, data.currentMemberId) ||
+      frequencyWindowLocked(task.frequencyWindow, Date.now())
+    ) {
       return;
     }
 
@@ -707,6 +772,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
     if (isSameFrequency(input, getStoredFrequency(task))) {
       setSelections((previous) => ({ ...previous, [taskKey]: selection }));
+      setSavedKeys((previous) => [...new Set([...previous, taskKey])]);
       return;
     }
     savingRef.current = true;
@@ -1007,7 +1073,12 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
             key={task.key}
             task={task}
             data={data}
-            selection={selections[task.key] ?? getInitialSelection(task)}
+            selection={
+              frequencyWindowLocked(task.frequencyWindow, now)
+                ? getInitialSelection(task)
+                : (selections[task.key] ?? getInitialSelection(task))
+            }
+            now={now}
             editable
             saving={savingKey === task.key}
             disabled={Boolean(savingKey) || reloadRequired}
@@ -1035,6 +1106,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
             data={data}
             selection={selections[task.key] ?? getInitialSelection(task)}
             editable={false}
+            now={now}
             saving={false}
             disabled
             saved={false}
@@ -1073,6 +1145,29 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
           <p className="text-xs text-ink-muted">
             可切換組員身分， 測試任務負責人權限及共同回報頻率。 正式環境不會顯示此區塊。
           </p>
+
+          {mid && (
+            <Button
+              block
+              variant="ghost"
+              size="sm"
+              disabled={Boolean(savingKey)}
+              onClick={() => {
+                if (!window.confirm("模擬此 Milestone 所有頻率設定期限到期？未儲存的修改將捨棄。"))
+                  return;
+                try {
+                  expireMockWeek2FrequencyWindows(mid);
+                  setNow(Date.now());
+                  setLoading(true);
+                  setLoadVersion((previous) => previous + 1);
+                } catch (error) {
+                  setLoadError(getErrorMessage(error));
+                }
+              }}
+            >
+              模擬設定期限到期
+            </Button>
+          )}
 
           <label htmlFor="demo-frequency-member" className="block text-xs font-medium">
             目前操作身分
