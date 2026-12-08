@@ -498,7 +498,9 @@ function DraftSession({
                     ? "聊天室匯入"
                     : "分工調整"}
           </h1>
-          <p className="text-xs text-ink-muted">{milestone.name}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-ink-muted">{milestone.name}</p>
+          </div>
         </div>
         {mock && <Tag>Mock 模式</Tag>}
       </header>

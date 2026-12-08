@@ -4,16 +4,7 @@
 // 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  Banner,
-  Button,
-  buttonClass,
-  Card,
-  ProgressBar,
-  ProgressChip,
-  SectionLabel,
-  Tag,
-} from "@/components/ui";
+import { Banner, Button, buttonClass, Card, ProgressBar, ProgressChip, Tag } from "@/components/ui";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
 import { todayInTaipei } from "@/lib/time";
@@ -63,12 +54,12 @@ function Section({
 }) {
   return (
     <section aria-label={title} className="space-y-2">
-      <SectionLabel className="flex items-center gap-1.5 text-sm font-bold text-ink">
+      <h2 className="mx-0.5 mt-4 mb-1.5 flex items-center gap-1.5 text-lg font-bold text-ink">
         {title}
         {count ? (
           <span className="rounded-full bg-ink px-1.5 text-xs leading-5 text-surface">{count}</span>
         ) : null}
-      </SectionLabel>
+      </h2>
       {children}
     </section>
   );
@@ -240,19 +231,65 @@ export function PersonalDashboard({
   const openTasks = data?.tasks.filter((task) => task.progress !== 100) ?? [];
   const completed = data?.tasks.filter((task) => task.progress === 100) ?? [];
   const notifications = (data?.notifications ?? []).filter((n) => !dismissed.has(n.id));
-  const actions = data
+  const baseActions = data
     ? actionItems({
         pid,
         tasks: data.tasks,
         inbox: data.inbox,
         links: {
-          report: (taskId) => reportHref(pid, taskId, "", "routine"),
+          report: (taskId) => reportHref(pid, taskId, demo ? memberId : "", "routine"),
           question: (reviewId) => reviewHref(pid, "", "notice", reviewId),
         },
       })
     : [];
   const updates = updateItems(pid, notifications);
   const toReview = data?.inbox?.toReview ?? [];
+  const mockActions: ActionItem[] = demo
+    ? [
+        ...reviews
+          .filter((r) => r.memberId === memberId && r.status === "questioned")
+          .map((r): ActionItem => ({
+            key: `mock-question:${r.id}`,
+            urgency: "danger",
+            label: "被質疑・請重新回報",
+            title: data?.tasks.find((t) => t.id === r.taskId)?.title ?? "任務",
+            detail: r.dueAt ? `期限 ${dateTimeLabel(r.dueAt)}` : "請重新回報",
+            href: reviewHref(pid, memberId, "notice", r.id),
+          })),
+        ...manualQuestions
+          .filter((q) => q.memberId === memberId && !q.readAt)
+          .map((q): ActionItem => ({
+            key: `mock-manual:${q.id}`,
+            urgency: "warn",
+            label: "收到疑問",
+            title: data?.tasks.find((t) => t.id === q.taskId)?.title ?? "任務",
+            detail: "匿名提問（Mock）",
+            href: reviewHref(pid, memberId, "notice", q.id),
+          })),
+        ...reviews
+          .filter((r) => r.status === "escalated")
+          .map((r): ActionItem => ({
+            key: `mock-escalated:${r.id}`,
+            urgency: "danger",
+            label: "重新回報仍有疑問（Mock）",
+            title: data?.tasks.find((t) => t.id === r.taskId)?.title ?? "任務",
+            detail: "需要全組協調",
+            href: `/p/${encodeURIComponent(pid)}/milestones`,
+          })),
+      ]
+    : [];
+  const actions = [...mockActions, ...baseActions];
+  const mockPending = demo
+    ? reviews.filter((r) => r.reviewerId === memberId && r.status === "pending")
+    : [];
+  const showWelcome =
+    data !== null &&
+    data.tasks.length === 0 &&
+    actions.length === 0 &&
+    updates.length === 0 &&
+    toReview.length === 0 &&
+    mockPending.length === 0 &&
+    !data.coordination?.length;
 
   function refresh() {
     setLoading(true);
@@ -297,107 +334,32 @@ export function PersonalDashboard({
               重新整理
             </Button>
           </div>
+        ) : showWelcome ? (
+          <div className="space-y-2 py-6 text-sm leading-relaxed text-ink-muted">
+            <p>目前還沒有分配給你的任務。</p>
+            <p>分工完成後，你可以在這裡設定自己的回報頻率、回報進度，並查看需要處理的事項。</p>
+          </div>
         ) : (
           data && (
             <>
-              {demo ? (
-                <Section title="需要你處理">
-                  <>
-                    <div className="rounded-card bg-warn-soft p-3">
-                      <p className="text-xs font-bold text-warn">分工通知（示意）</p>
-                      <p className="mt-1 font-bold">Revised Prototype 分工已更新</p>
-                    </div>
-                    {openTasks[0] && (
-                      <Link
-                        href={reportHref(pid, openTasks[0].id, memberId, "routine")}
-                        className="flex items-center justify-between gap-2 rounded-card bg-warn-soft p-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-warn">要回報（示意）</p>
-                          <p className="break-words font-bold">{openTasks[0].title}</p>
-                        </div>
-                        <span className="shrink-0 text-sm text-warn">今天 21:00</span>
-                      </Link>
-                    )}
-                    {reviews
-                      .filter((r) => r.reviewerId === memberId && r.status === "pending")
-                      .map((r) => (
-                        <Link
-                          key={r.id}
-                          href={reviewHref(pid, memberId, "check", r.id)}
-                          className="block"
-                        >
-                          <Card>
-                            <p className="text-xs text-ink-muted">匿名檢查</p>
-                            <p className="font-bold">
-                              {r.round === 2 ? "檢查重新回報" : "檢查一份回報"}
-                            </p>
-                          </Card>
-                        </Link>
-                      ))}
-                    {reviews
-                      .filter((r) => r.memberId === memberId && r.status === "questioned")
-                      .map((r) => (
-                        <Link
-                          key={r.id}
-                          href={reviewHref(pid, memberId, "notice", r.id)}
-                          className="block rounded-card bg-warn-soft p-3"
-                        >
-                          <p className="text-xs text-warn">Agent・重新回報</p>
-                          <p className="font-bold">
-                            {data.tasks.find((t) => t.id === r.taskId)?.title ?? "任務"}
-                          </p>
-                        </Link>
-                      ))}
-                    {manualQuestions
-                      .filter((q) => q.memberId === memberId && !q.readAt)
-                      .map((q) => (
-                        <Link
-                          className="block"
-                          key={q.id}
-                          href={reviewHref(pid, memberId, "notice", q.id)}
-                        >
-                          <Card>
-                            <p className="text-xs text-warn">Agent・收到疑問</p>
-                            <p className="font-bold">
-                              {data.tasks.find((t) => t.id === q.taskId)?.title ?? "任務"}
-                            </p>
-                          </Card>
-                        </Link>
-                      ))}
-                    {reviews
-                      .filter((r) => r.status === "escalated")
-                      .map((r) => (
-                        <Card key={r.id}>
-                          <p className="text-xs text-warn">全組通知（Mock）</p>
-                          <p>重新回報仍有疑問</p>
-                        </Card>
-                      ))}
-                  </>
-                </Section>
-              ) : (
-                <>
-                  <CoordinationSection pid={pid} events={data.coordination ?? []} />
-                  <Section title="需要你處理" count={actions.length}>
-                    {readError && (
-                      <Banner tone="danger" title="通知操作失敗">
-                        {readError}
-                      </Banner>
-                    )}
-                    {actions.length === 0 && <Empty>目前沒有要處理的事。</Empty>}
-                    {actions.map((item) => (
-                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
-                    ))}
-                  </Section>
-                  {updates.length > 0 && (
-                    <Section title="最新動態" count={updates.length}>
-                      {updates.map((item) => (
-                        <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
-                      ))}
-                    </Section>
-                  )}
-                </>
-              )}
+              <CoordinationSection pid={pid} events={data.coordination ?? []} />
+              <Section title="需要你處理" count={actions.length}>
+                {readError && (
+                  <Banner tone="danger" title="通知操作失敗">
+                    {readError}
+                  </Banner>
+                )}
+                {actions.length === 0 && <Empty>目前沒有要處理的事。</Empty>}
+                {actions.map((item) => (
+                  <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                ))}
+              </Section>
+              <Section title="最新動態" count={updates.length}>
+                {updates.length === 0 && <Empty>目前沒有新的動態。</Empty>}
+                {updates.map((item) => (
+                  <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                ))}
+              </Section>
               <Section title="我的任務" count={openTasks.length}>
                 {data.tasks.length === 0 && <Empty>目前沒有分配給你的任務。</Empty>}
                 {openTasks.map((task) => (
@@ -420,28 +382,41 @@ export function PersonalDashboard({
                   </details>
                 )}
               </Section>
-              {!demo && (
-                <>
-                  <Section title="匿名檢查" count={toReview.length}>
-                    {toReview.length === 0 && <Empty>目前沒有要檢查的回報。</Empty>}
-                    {toReview.map((review) => (
-                      <ActionRow
-                        key={review.reviewId}
-                        busy={false}
-                        onDismiss={markRead}
-                        item={{
-                          key: review.reviewId,
-                          urgency: "neutral",
-                          label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
-                          title: review.checkin.taskTitle,
-                          detail: `分配於 ${dateTimeLabel(review.createdAt)}`,
-                          href: reviewHref(pid, "", "check", review.reviewId),
-                        }}
-                      />
-                    ))}
-                  </Section>
-                </>
-              )}
+              <Section title="匿名檢查" count={toReview.length + mockPending.length}>
+                {toReview.length + mockPending.length === 0 && (
+                  <Empty>目前沒有要檢查的回報。</Empty>
+                )}
+                {mockPending.map((review) => (
+                  <ActionRow
+                    key={review.id}
+                    busy={false}
+                    onDismiss={markRead}
+                    item={{
+                      key: review.id,
+                      urgency: "neutral",
+                      label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
+                      title: data.tasks.find((t) => t.id === review.taskId)?.title ?? "任務",
+                      detail: "匿名檢查（Mock）",
+                      href: reviewHref(pid, memberId, "check", review.id),
+                    }}
+                  />
+                ))}
+                {toReview.map((review) => (
+                  <ActionRow
+                    key={review.reviewId}
+                    busy={false}
+                    onDismiss={markRead}
+                    item={{
+                      key: review.reviewId,
+                      urgency: "neutral",
+                      label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
+                      title: review.checkin.taskTitle,
+                      detail: `分配於 ${dateTimeLabel(review.createdAt)}`,
+                      href: reviewHref(pid, "", "check", review.reviewId),
+                    }}
+                  />
+                ))}
+              </Section>
               <div className="flex justify-end">
                 <Button variant="ghost" size="sm" onClick={refresh}>
                   重新整理

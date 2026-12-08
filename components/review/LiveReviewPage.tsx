@@ -5,6 +5,7 @@ import { useProjectReadRefresh } from "@/components/milestone/use-project-read-r
 import { getJson } from "@/lib/api-client";
 import { NotificationList, type Notification } from "@/lib/schemas/week2-notifications";
 import { pendingQuestions } from "./question-read";
+import { AiQuestionLabel } from "./AiQuestionLabel";
 import { useEffect, useRef, useState } from "react";
 import {
   Avatar,
@@ -190,6 +191,7 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                 </p>
                 <Card className="space-y-3">
                   <p>{notice.taskTitle}的回報收到疑問：</p>
+                  <AiQuestionLabel />
                   <p className="break-words rounded-lg bg-surface-muted p-3">{notice.question}</p>
                   {notice.recheckDueAt && (
                     <p className="text-sm">
@@ -238,9 +240,10 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
               <p className="break-words text-sm">{row.note || "未填寫近況"}</p>
               <p className="text-xs text-ink-muted">{time(row.createdAt)}</p>
               {assigned?.previousQuestion && (
-                <p className="border-t border-line pt-2 text-sm">
-                  先前疑問：{assigned.previousQuestion}
-                </p>
+                <div className="space-y-1 border-t border-line pt-2">
+                  <AiQuestionLabel />
+                  <p className="text-sm">先前疑問：{assigned.previousQuestion}</p>
+                </div>
               )}
               {!asking &&
                 (mode === "view" ? (
@@ -281,6 +284,7 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                 >
                   送出疑問
                 </Button>
+                <AiQuestionLabel />
               </>
             )}
             <p className="text-xs text-ink-muted">檢查者與提問者身分不會公開。</p>

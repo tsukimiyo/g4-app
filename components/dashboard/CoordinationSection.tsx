@@ -86,16 +86,21 @@ export function CoordinationSection({
   pid: string;
   events: readonly CoordinationEvent[];
 }) {
-  if (events.length === 0) return null;
   return (
     <section aria-label="需要協調" className="space-y-2 pt-4">
-      <h2 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+      <h2 className="flex items-center gap-1.5 text-lg font-bold text-ink">
         需要協調
-        <span className="rounded-full bg-danger px-1.5 text-xs leading-5 text-surface">
-          {events.length}
-        </span>
+        {events.length > 0 && (
+          <span className="rounded-full bg-danger px-1.5 text-xs leading-5 text-surface">
+            {events.length}
+          </span>
+        )}
       </h2>
-      <p className="text-xs text-ink-muted">這是全組的事：有人卡住了，需要一位組員出來協調。</p>
+      {events.length > 0 ? (
+        <p className="text-xs text-ink-muted">這是全組的事：有人卡住了，需要一位組員出來協調。</p>
+      ) : (
+        <p className="py-1 text-sm text-ink-muted">目前沒有需要協調的事。</p>
+      )}
       {events.map((event) => (
         <CoordinationCard key={event.key} pid={pid} event={event} />
       ))}

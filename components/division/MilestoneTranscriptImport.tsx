@@ -1,5 +1,7 @@
 "use client";
 
+import { ImportAiLabel } from "./ImportAiLabel";
+
 // owner: A | Mounted inside the same lease session as the draft editor.
 import { useRef, useState } from "react";
 import { Banner, Button, Card, buttonClass } from "@/components/ui";
@@ -257,6 +259,7 @@ export function MilestoneTranscriptImport({
               ))}
             </>
           )}
+          <ImportAiLabel mock={mock} />
           <Button
             block
             loading={busy}
@@ -287,6 +290,7 @@ export function MilestoneTranscriptImport({
       )}
       {!result && (
         <section className="mt-auto space-y-2 pt-4">
+          <ImportAiLabel mock={mock} />
           <Button block disabled={blocked || !file} loading={busy} onClick={() => void run(upload)}>
             {busy ? "正在匯入逐字稿…" : "上傳並繼續"}
           </Button>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ImportAiLabel } from "./ImportAiLabel";
+
 import { useEffect, useRef, useState } from "react";
 import { Banner, Button, Card } from "@/components/ui";
 import type { ImportResult, SpeakerMappingInput } from "@/lib/schemas/api";
@@ -141,6 +143,7 @@ export function MilestoneChatImport({
         重新讀取聊天室
       </Button>
       <section className="mt-auto space-y-2 pt-4">
+        <ImportAiLabel mock={mock} />
         <Button
           block
           loading={busy}

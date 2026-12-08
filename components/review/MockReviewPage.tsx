@@ -14,6 +14,7 @@ import {
   Textarea,
 } from "@/components/ui";
 import { demoMembers } from "@/components/dashboard/dashboard-data";
+import { AiQuestionLabel } from "./AiQuestionLabel";
 import {
   isMilestoneDemo,
   loadMilestones,
@@ -179,6 +180,7 @@ export function MockReviewPage({
                 <p className="text-sm font-bold">Agent・僅你可見（Mock）</p>
                 <Card className="space-y-3">
                   <p>有組員對你的回報提出疑問：</p>
+                  <AiQuestionLabel mock />
                   <p className="break-words rounded-lg bg-surface-muted p-3">{manual.question}</p>
                   <p className="text-xs text-ink-muted">主動提問，不要求重新回報。</p>
                 </Card>
@@ -200,6 +202,7 @@ export function MockReviewPage({
                 </p>
                 <Card className="space-y-3">
                   <p>有組員對你的回報提出疑問：</p>
+                  <AiQuestionLabel mock />
                   <p className="break-words rounded-lg bg-surface-muted p-3">{row.question}</p>
                   <p className="text-sm">
                     請於{" "}
@@ -245,9 +248,10 @@ export function MockReviewPage({
               <ProgressBar value={shown.progress} />
               <p className="break-words text-sm">{shown.note || "未填寫近況"}</p>
               {shown.previousQuestion && (
-                <p className="border-t border-line pt-2 text-sm text-ink-muted">
-                  先前疑問：{shown.previousQuestion}
-                </p>
+                <div className="space-y-1 border-t border-line pt-2">
+                  <AiQuestionLabel mock />
+                  <p className="text-sm text-ink-muted">先前疑問：{shown.previousQuestion}</p>
+                </div>
               )}
               {mode === "view" ? (
                 <p className="text-xs text-ink-muted">
@@ -286,6 +290,7 @@ export function MockReviewPage({
                 <Button block disabled={!question.trim()} onClick={() => submit(question)}>
                   送出疑問
                 </Button>
+                <AiQuestionLabel mock />
               </>
             )}
             <p className="text-xs text-ink-muted">

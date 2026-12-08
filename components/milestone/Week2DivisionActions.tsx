@@ -43,7 +43,7 @@ export function Week2DivisionActions({
         onClick={register}
         className={buttonClass({ block: true, variant: "ghost" })}
       >
-        回報頻率
+        設定頻率
       </Link>
     </div>
   );

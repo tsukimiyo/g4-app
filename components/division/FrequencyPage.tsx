@@ -842,7 +842,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5">
-        <h1 className="text-xl font-bold">回報頻率</h1>
+        <h1 className="text-xl font-bold">我的回報頻率</h1>
 
         <Card>
           <div
@@ -867,7 +867,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   if (loadError || !data) {
     return (
       <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5">
-        <h1 className="text-xl font-bold">回報頻率</h1>
+        <h1 className="text-xl font-bold">我的回報頻率</h1>
 
         <Banner tone="danger" title="無法讀取回報頻率">
           {loadError || "找不到正式生效的分工。"}
@@ -935,7 +935,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
       {/* 標題 */}
       <header className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-bold">回報頻率</h1>
+          <h1 className="text-xl font-bold">我的回報頻率</h1>
 
           {isDemo && <Tag tone="neutral">Mock 模式</Tag>}
         </div>

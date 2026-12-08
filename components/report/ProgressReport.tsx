@@ -18,6 +18,7 @@ import { loadReport, submitReport, type ReportData } from "./report-data";
 import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
 import { frequencyHref } from "@/components/dashboard/dashboard-model";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
+import { AiQuestionLabel } from "@/components/review/AiQuestionLabel";
 
 export function ProgressReport({
   pid,
@@ -117,6 +118,7 @@ export function ProgressReport({
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm font-bold">Agent</p>
                   <Card className="space-y-2">
+                    <AiQuestionLabel mock={isMilestoneDemo(pid)} />
                     <p className="break-words text-sm">{data.previous.question}</p>
                     <p className="text-xs text-ink-muted">請針對疑問重新回報。</p>
                   </Card>
@@ -127,7 +129,7 @@ export function ProgressReport({
               // 12/8 決議：還沒設定回報頻率的任務不能回報（伺服器也會擋）
               <Banner tone="info" title="請先設定回報頻率">
                 <Link className="underline" href={frequencyHref(pid, data.task.milestoneId)}>
-                  前往設定回報頻率
+                  前往我的回報頻率
                 </Link>
                 ，設定後就能回報。
               </Banner>

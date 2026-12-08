@@ -13,6 +13,7 @@ import {
 import { ReviewInbox } from "@/lib/schemas/week2-reviews";
 import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { pendingQuestions } from "@/components/review/question-read";
+import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
 import mockMembers from "@/mocks/members.json";
 
 export type DashboardData = {
@@ -44,7 +45,41 @@ export async function loadDashboard(
         reportEveryDays: stored?.reportEveryDays ?? null,
       };
     });
-    return { title: "多媒體人機互動", tasks: sortDashboardTasks(mapped) };
+    const now = new Date();
+    const taskMap = new Map<string, CoordinationTask>(
+      data.tasks.map((task) => [
+        task.id,
+        {
+          id: task.id,
+          title: task.title,
+          progress: task.progress,
+          milestoneId: task.milestoneId,
+          milestoneName: data.milestones.find((m) => m.id === task.milestoneId)?.name ?? "",
+          assignees: task.assigneeIds.map((memberId) => ({
+            memberId,
+            displayName: data.members.find((m) => m.id === memberId)?.displayName ?? "組員",
+          })),
+        },
+      ]),
+    );
+    const passed = data.tasks.flatMap((task) => {
+      const startedAt = Date.parse(`${task.deadline}T00:00:00+08:00`) + 86_400_000;
+      return task.progress < 100 && startedAt <= now.getTime()
+        ? [
+            {
+              taskId: task.id,
+              key: `deadline_passed:${task.id}`,
+              reason: "deadline_passed" as const,
+              startedAt,
+            },
+          ]
+        : [];
+    });
+    return {
+      title: "多媒體人機互動",
+      tasks: sortDashboardTasks(mapped),
+      coordination: buildCoordinationEvents([], new Set(), taskMap, now, passed),
+    };
   }
   if (!id.safeParse(pid).success) throw new Error("專題識別碼不正確。");
   const db = createClient();

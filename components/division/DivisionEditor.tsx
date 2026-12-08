@@ -688,7 +688,7 @@ export function DivisionEditor({
                         </details>
                       )}
 
-                      {milestoneScoped && !canDelete && (
+                      {milestoneScoped && !canDelete && progress !== 100 && (
                         <p className="text-xs text-ink-muted">
                           {progress === undefined ? "進度未知" : `進度：${progress}%`}
                         </p>
