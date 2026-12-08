@@ -287,7 +287,7 @@ function FrequencyTaskCard({
         {(!editable || shared) && (
           <div className="min-w-0 max-w-[55%] space-y-1 text-right">
             {!editable && <TaskAssignees task={task} data={data} />}
-            {shared && <Tag>共同負責</Tag>}
+            {shared && <Tag tone="warn">共同負責</Tag>}
           </div>
         )}
       </div>
@@ -313,12 +313,6 @@ function FrequencyTaskCard({
       {/* 頻率設定 */}
       {editable && (
         <>
-          {shared && (
-            <Banner tone="warn" title="此任務由多人共同負責">
-              共同負責人共用頻率，以最後一次儲存為準。
-            </Banner>
-          )}
-
           <div className="space-y-3">
             {/* 四個頻率選項 */}
             <div
@@ -460,13 +454,17 @@ function FrequencyTaskCard({
               disabled={disabled || Boolean(selectionError) || (!dirty && saved)}
               onClick={() => onSave()}
             >
-              {saving
-                ? "儲存中…"
-                : saved && !dirty
-                  ? "已儲存"
-                  : shared
-                    ? "儲存共同回報頻率"
-                    : "儲存此項頻率"}
+              {saving ? (
+                "儲存中…"
+              ) : saved && !dirty ? (
+                <span className="font-medium text-ok">
+                  <span aria-hidden="true">✓ </span>已儲存
+                </span>
+              ) : shared ? (
+                "儲存共同回報頻率"
+              ) : (
+                "儲存此項頻率"
+              )}
             </Button>
           )}
           {saving && selection.mode !== "custom" && (
@@ -475,8 +473,8 @@ function FrequencyTaskCard({
             </p>
           )}
           {saved && !dirty && selection.mode !== "custom" && (
-            <p role="status" className="text-xs text-ink-muted">
-              已儲存
+            <p role="status" className="text-xs font-medium text-ok">
+              <span aria-hidden="true">✓ </span>已儲存
             </p>
           )}
         </>
@@ -979,9 +977,9 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
       </header>
 
       {remoteChanged && !reloadRequired && (
-        <Banner tone="warn" title="資料可能已更新">
-          為保留正在編輯的頻率，請使用上方重新整理取得最新設定。
-        </Banner>
+        <p role="status" className="text-xs text-ink-muted">
+          資料可能已更新，請重新整理取得最新設定。
+        </p>
       )}
       {/* 重新整理提示 */}
       {reloadRequired && (
