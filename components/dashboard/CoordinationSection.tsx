@@ -11,6 +11,7 @@ const reasonText: Record<CoordinationEvent["reason"], string> = {
   disputed: "重新回報後，第二位組員檢查仍有疑問",
   missed: "被提出疑問後，沒有在期限內重新回報",
   report_missed: "超過回報時間又過了 24 小時，還是沒有人回報",
+  check_missed: "截止前檢查超過 12 小時，還是沒有人回報",
   deadline_passed: "任務截止日已經過了，還沒有完工",
 };
 

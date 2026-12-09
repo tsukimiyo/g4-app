@@ -6,7 +6,6 @@ import { requireMember } from "@/lib/api/auth";
 import { handle, json, type Ctx } from "@/lib/api/http";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
 import { deadlineEndsAt, findMissedReports, findPassedDeadlines } from "@/lib/reviews/reminders";
-import { REPORT_GRACE_MS } from "@/lib/rules/report-schedule";
 import { CoordinationList } from "@/lib/schemas/week2-coordination";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -91,8 +90,8 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
       ...missed.map((m) => ({
         taskId: m.taskId,
         key: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,
-        reason: "report_missed" as const,
-        startedAt: m.period + REPORT_GRACE_MS,
+        reason: m.deadlineCheck ? ("check_missed" as const) : ("report_missed" as const),
+        startedAt: m.startsAt,
       })),
       ...passed.map((p) => ({
         taskId: p.taskId,

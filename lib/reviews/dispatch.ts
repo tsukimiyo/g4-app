@@ -3,7 +3,7 @@
 //
 // 每筆回報送出時 SQL 會在 checkin_review_jobs 排一筆工作（C 的 trigger）。這裡處理它：
 // 從其他組員隨機抽一位（pickReviewer）來檢查「這筆回報」，建立 reviews 列，再通知他。
-// 抽不到（全組都是負責人）也標記為已處理。送出時失敗的由排程（/api/cron/tick）補做。
+// 抽不到（例如只有回報者與第一輪檢查人）也標記為已處理。送出時失敗的由排程（/api/cron/tick）補做。
 import "server-only";
 import { notifyMembers } from "@/lib/notifications/notify";
 import { pickReviewer } from "@/lib/rules/pick-reviewer";

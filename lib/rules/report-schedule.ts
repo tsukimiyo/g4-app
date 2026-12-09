@@ -10,6 +10,12 @@
 // - 私下提醒後再 24 小時（截止 + 26 小時）還是沒有任何回報 → 需要協調（12/8 組上決議）
 // - 測試專題用時光機快轉過（shiftMs）：起算點已被往前推，算台北日期時先加回去、結果再減掉，
 //   期次才會跟著前進（每天幾點的對齊不變）。一般專題 shiftMs = 0
+//
+// 截止前檢查（Week 3，spec-changes #44；與 migration week3_deadline_check 的 week3_deadline_check_at() 一致）：
+// - 截止日前 N 天的回報時間多一期；N = 任務期間（生效日到截止日）的 1/4，最少 1 天、最多 3 天
+// - 那個時間點往前 24 小時內已經有一期一般回報 → 不另外加，那一期就是截止前檢查
+// - 排在回報頻率設定之前（或剛好同時）就不加
+// - 這一期的第一筆回報一定要寫近況說明（noteRequired）；沒回報 12 小時（不是 26 小時）就變成需要協調
 
 /** 台灣沒有日光節約，固定 UTC+8 */
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -25,7 +31,14 @@ export type ScheduleTask = {
   progress: number;
   /** 時光機累計快轉（毫秒）；一般專題 0 */
   shiftMs?: number;
+  /** 截止日（台北日期 YYYY-MM-DD，已被時光機往前推）；沒給 = 不排截止前檢查 */
+  deadline?: string | null;
+  /** 任務生效時間（tasks.created_at）；沒給 = 不排截止前檢查 */
+  startAt?: string | null;
 };
+
+/** 截止前檢查沒回報，多久變成需要協調 */
+export const CHECK_GRACE_MS = 12 * 60 * 60 * 1000;
 
 /** 第 1 期截止時間（epoch ms） */
 export function firstDueAt(
@@ -43,19 +56,88 @@ export function firstDueAt(
   );
 }
 
-/** now 之前（含）最近一期的截止（還沒到第 1 期 = null）與 now 之後的下一期截止 */
+/** 台北日期 YYYY-MM-DD 的 hh:mm 往後 plusDays 天（epoch ms） */
+function taipeiAt(date: string, plusDays: number, hm: string): number {
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, m] = hm.split(":").map(Number);
+  return Date.UTC(y, mo - 1, d + plusDays, h, m) - TAIPEI_OFFSET_MS;
+}
+
+function taipeiDate(ms: number): string {
+  return new Date(ms + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** 截止前檢查的期次（epoch ms）；不排 = null。可能剛好是某一期一般回報 */
+export function deadlineCheckAt(task: ScheduleTask): number | null {
+  if (task.reportEveryDays === null || !task.deadline || !task.startAt) return null;
+  const shiftMs = task.shiftMs ?? 0;
+  // 時光機：時間點往前推了 shiftMs、日期往前推了滿幾天，先還原成原本的日期再算
+  const deadline = taipeiDate(taipeiAt(task.deadline, Math.floor(shiftMs / DAY_MS), "00:00"));
+  const start = taipeiDate(Date.parse(task.startAt) + shiftMs);
+  const span = Math.round((taipeiAt(deadline, 0, "00:00") - taipeiAt(start, 0, "00:00")) / DAY_MS);
+  const n = Math.min(3, Math.max(1, Math.floor(span / 4)));
+  const check = taipeiAt(deadline, -n, task.reportTime) - shiftMs;
+  if (check <= Date.parse(task.anchorAt)) return null;
+  const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, shiftMs);
+  if (check >= first) {
+    const step = task.reportEveryDays * DAY_MS;
+    const regular = first + Math.floor((check - first) / step) * step;
+    if (check - regular <= DAY_MS) return regular;
+  }
+  return check;
+}
+
+/** now 之前（含）最近一期的截止（還沒到第 1 期 = null）與 now 之後的下一期截止（含截止前檢查） */
 export function duesAround(
-  task: Pick<ScheduleTask, "reportTime" | "anchorAt" | "shiftMs"> & { reportEveryDays: number },
+  task: ScheduleTask & { reportEveryDays: number },
   now: number,
 ): { last: number | null; next: number } {
   const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, task.shiftMs);
   const step = task.reportEveryDays * DAY_MS;
-  if (now < first) return { last: null, next: first };
-  const last = first + Math.floor((now - first) / step) * step;
-  return { last, next: last + step };
+  let last: number | null = null;
+  let next = first;
+  if (now >= first) {
+    last = first + Math.floor((now - first) / step) * step;
+    next = last + step;
+  }
+  const check = deadlineCheckAt(task);
+  if (check !== null) {
+    if (check <= now && (last === null || check > last)) last = check;
+    else if (check > now && check < next) next = check;
+  }
+  return { last, next };
 }
 
-/** 這次例行回報屬於哪一期（epoch ms）；沒設定頻率 = null。filled = 已有人回報的期次 */
+/** t 之後（不含）的下一期 */
+function dueAfter(task: ScheduleTask & { reportEveryDays: number }, t: number): number {
+  return duesAround(task, t).next;
+}
+
+/** 現在回報的話一定要寫近況說明嗎（＝會是截止前檢查那一期的第一筆回報） */
+export function noteRequired(
+  task: ScheduleTask,
+  now: number,
+  filled: ReadonlySet<number>,
+): boolean {
+  if (task.progress >= 100) return false;
+  const period = routinePeriod(task, now, filled);
+  return period !== null && !filled.has(period) && isDeadlineCheck(task, period);
+}
+
+/** 這一期是截止前檢查嗎 */
+export function isDeadlineCheck(task: ScheduleTask, period: number | null): boolean {
+  return period !== null && period === deadlineCheckAt(task);
+}
+
+/** 這一期沒回報，多久之後變成需要協調（從截止時間算） */
+export function missedGraceMs(task: ScheduleTask, period: number): number {
+  return isDeadlineCheck(task, period) ? CHECK_GRACE_MS : REPORT_GRACE_MS;
+}
+
+/**
+ * 這次例行回報屬於哪一期（epoch ms）；沒設定頻率 = null。filled = 已有人回報的期次。
+ * 結果是還沒人回報的截止前檢查時，這次回報一定要寫近況說明（noteRequired）。
+ */
 export function routinePeriod(
   task: ScheduleTask,
   now: number,
@@ -69,22 +151,29 @@ export function routinePeriod(
 /**
  * 下次要回報的時間。沒設定頻率或已完工 = null。
  * overdue = 最近一期已過截止且還沒人回報（畫面顯示「已逾時」）
+ * deadlineCheck = 這一期是截止前檢查
  */
 export function nextReportAt(
   task: ScheduleTask,
   now: number,
   filled: ReadonlySet<number>,
-): { dueAt: number; overdue: boolean } | null {
+): { dueAt: number; overdue: boolean; deadlineCheck: boolean } | null {
   if (task.reportEveryDays === null || task.progress >= 100) return null;
-  const step = task.reportEveryDays * DAY_MS;
-  const { last, next } = duesAround({ ...task, reportEveryDays: task.reportEveryDays }, now);
-  if (last !== null && !filled.has(last)) return { dueAt: last, overdue: true };
+  const t = { ...task, reportEveryDays: task.reportEveryDays };
+  const { last, next } = duesAround(t, now);
+  if (last !== null && !filled.has(last))
+    return { dueAt: last, overdue: true, deadlineCheck: isDeadlineCheck(task, last) };
   let due = next;
-  while (filled.has(due)) due += step;
-  return { dueAt: due, overdue: false };
+  while (filled.has(due)) due = dueAfter(t, due);
+  return { dueAt: due, overdue: false, deadlineCheck: isDeadlineCheck(task, due) };
 }
 
-export type ReportReminder = { kind: "report_due" | "report_overdue"; period: number };
+export type ReportReminder = {
+  kind: "report_due" | "report_overdue";
+  period: number;
+  /** 這一期是截止前檢查（提醒文字不同） */
+  deadlineCheck: boolean;
+};
 
 /** 排程每次執行時要發的提醒（只看最近一期；dedupe 由通知的 dedupeKey 處理） */
 export function remindersDue(
@@ -95,8 +184,10 @@ export function remindersDue(
   if (task.reportEveryDays === null || task.progress >= 100) return [];
   const { last } = duesAround({ ...task, reportEveryDays: task.reportEveryDays }, now);
   if (last === null || filled.has(last)) return [];
-  const out: ReportReminder[] = [{ kind: "report_due", period: last }];
-  if (now >= last + OVERDUE_REMINDER_MS) out.push({ kind: "report_overdue", period: last });
+  const deadlineCheck = isDeadlineCheck(task, last);
+  const out: ReportReminder[] = [{ kind: "report_due", period: last, deadlineCheck }];
+  if (now >= last + OVERDUE_REMINDER_MS)
+    out.push({ kind: "report_overdue", period: last, deadlineCheck });
   return out;
 }
 
@@ -106,7 +197,8 @@ export const REPORT_GRACE_MS = OVERDUE_REMINDER_MS + DAY_MS;
 /**
  * 一直沒有補回報 → 需要協調。
  * 從「最後一次回報（任何種類、任何負責人）之後」第一個沒人回報的期次算起；
- * 那一期截止 + 26 小時還沒有新的回報，就回傳那一期（epoch ms），否則 null。
+ * 那一期截止 + 26 小時（截止前檢查是 12 小時，missedGraceMs）還沒有新的回報，
+ * 就回傳那一期（epoch ms），否則 null。
  * 只要再回報一次（例行、自由都算），起點就移到那次之後，事件自然結束。
  */
 export function missedReportPeriod(
@@ -116,12 +208,8 @@ export function missedReportPeriod(
   lastReportAt: number | null,
 ): number | null {
   if (task.reportEveryDays === null || task.progress >= 100) return null;
-  const step = task.reportEveryDays * DAY_MS;
-  const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, task.shiftMs);
-  let due =
-    lastReportAt === null || lastReportAt < first
-      ? first
-      : first + (Math.floor((lastReportAt - first) / step) + 1) * step;
-  while (filled.has(due)) due += step;
-  return due + REPORT_GRACE_MS <= now ? due : null;
+  const t = { ...task, reportEveryDays: task.reportEveryDays };
+  let due = dueAfter(t, lastReportAt ?? Number.NEGATIVE_INFINITY);
+  while (filled.has(due)) due = dueAfter(t, due);
+  return due + missedGraceMs(task, due) <= now ? due : null;
 }

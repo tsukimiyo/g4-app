@@ -6,12 +6,19 @@
 // 2. 例行回報：最近一期截止了還沒人回報 → 提醒負責人；超過 2 小時 → 再私下提醒一次
 // 3. 被提出疑問後 2 天內沒有重新回報 → 通知全組
 // 4. 私下提醒後 24 小時（截止 + 26 小時）還是沒有任何回報 → 通知全組（需要協調，12/8 決議）
+//    截止前檢查（Week 3）：提醒文字不同；截止 + 12 小時就通知全組
 // 5. 任務截止日已過還沒完工 → 通知全組（需要協調，12/9 組上回饋）
 // 通知都有 dedupeKey，同一期重跑不會重複發。
 import "server-only";
 import { notifyMembers, notifyProject } from "@/lib/notifications/notify";
 import { processPendingReviewJobs } from "@/lib/reviews/dispatch";
-import { missedReportPeriod, remindersDue, type ScheduleTask } from "@/lib/rules/report-schedule";
+import {
+  isDeadlineCheck,
+  missedGraceMs,
+  missedReportPeriod,
+  remindersDue,
+  type ScheduleTask,
+} from "@/lib/rules/report-schedule";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { toHm, todayInTaipei } from "@/lib/time";
 
@@ -49,6 +56,7 @@ export type TaskScheduleRow = {
   report_time: string;
   report_anchor_at: string | null;
   created_at: string;
+  deadline?: string | null;
   progress: number;
   /** 測試專題的時光機（select 時 embed projects(time_shift_minutes)） */
   projects?: { time_shift_minutes: number } | null;
@@ -61,6 +69,8 @@ export function scheduleTask(row: TaskScheduleRow): ScheduleTask {
     anchorAt: row.report_anchor_at ?? row.created_at,
     progress: row.progress,
     shiftMs: (row.projects?.time_shift_minutes ?? 0) * 60_000,
+    deadline: row.deadline ?? null,
+    startAt: row.created_at,
   };
 }
 
@@ -100,7 +110,7 @@ async function* scheduledTaskBatches(db: Db, projectId?: string) {
     const { data: tasks, error } = await db
       .from("tasks")
       .select(
-        "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
+        "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
       )
       .in("draft_id", draftIds.slice(i, i + 100))
       .not("report_every_days", "is", null)
@@ -125,14 +135,7 @@ async function remindReports(db: Db, now: number, projectId?: string): Promise<n
         const period = new Date(r.period).toISOString();
         sent += await notifyMembers(db, t.project_id, assignees, {
           kind: r.kind,
-          title:
-            r.kind === "report_due"
-              ? `該回報「${t.title}」的進度了`
-              : `「${t.title}」已超過回報時間 2 小時`,
-          body:
-            r.kind === "report_due"
-              ? "花一分鐘更新進度，讓組員知道目前做到哪裡。"
-              : "還沒有人回報這一期的進度，記得補上。24 小時內沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
+          ...reminderText(r.kind, r.deadlineCheck, t.title),
           link: `/p/${t.project_id}/report`,
           dedupeKey: `${r.kind}:${t.id}:${period}`,
         });
@@ -140,6 +143,29 @@ async function remindReports(db: Db, now: number, projectId?: string): Promise<n
     }
   }
   return sent;
+}
+
+function reminderText(
+  kind: "report_due" | "report_overdue",
+  deadlineCheck: boolean,
+  title: string,
+): { title: string; body: string } {
+  if (deadlineCheck)
+    return kind === "report_due"
+      ? {
+          title: `「${title}」要做截止前檢查了`,
+          body: "截止日快到了。回報目前進度，並寫一句還差哪些、來不來得及。",
+        }
+      : {
+          title: `「${title}」的截止前檢查已超過 2 小時`,
+          body: "還沒有人做截止前檢查，記得補上。12 小時內沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
+        };
+  return kind === "report_due"
+    ? { title: `該回報「${title}」的進度了`, body: "花一分鐘更新進度，讓組員知道目前做到哪裡。" }
+    : {
+        title: `「${title}」已超過回報時間 2 小時`,
+        body: "還沒有人回報這一期的進度，記得補上。24 小時內沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
+      };
 }
 
 async function remindMissedRechecks(db: Db, now: number, projectId?: string): Promise<number> {
@@ -188,8 +214,12 @@ export type MissedReport = {
   taskId: string;
   projectId: string;
   title: string;
-  /** 第一個沒補上的期次（epoch ms）；需要協調從這期截止 + 26 小時開始 */
+  /** 第一個沒補上的期次（epoch ms） */
   period: number;
+  /** 需要協調開始的時間：截止 + 26 小時（截止前檢查是 + 12 小時） */
+  startsAt: number;
+  /** 沒做的是截止前檢查 */
+  deadlineCheck: boolean;
   /** 最後一次回報的 id（沒有 = null）；再回報一次就換一個 key，事件結束 */
   lastCheckinId: string | null;
 };
@@ -225,8 +255,9 @@ export async function findMissedReports(
     const [filled, last] = await Promise.all([filledPeriods(db, ids, now), lastReports(db, ids)]);
     for (const t of list) {
       const report = last.get(t.id) ?? null;
+      const schedule = scheduleTask(t);
       const period = missedReportPeriod(
-        scheduleTask(t),
+        schedule,
         now,
         filled.get(t.id) ?? new Set(),
         report?.at ?? null,
@@ -237,6 +268,8 @@ export async function findMissedReports(
         projectId: t.project_id,
         title: t.title,
         period,
+        startsAt: period + missedGraceMs(schedule, period),
+        deadlineCheck: isDeadlineCheck(schedule, period),
         lastCheckinId: report?.id ?? null,
       });
     }
@@ -249,8 +282,12 @@ async function remindMissedReports(db: Db, now: number, projectId?: string): Pro
   for (const m of await findMissedReports(db, now, projectId)) {
     sent += await notifyProject(db, m.projectId, {
       kind: "report_missed",
-      title: `需要協調：「${m.title}」一直沒有補回報`,
-      body: "超過回報時間又過了 24 小時，還是沒有人回報，需要有人出來協調。詳情在個人頁最上方。",
+      title: m.deadlineCheck
+        ? `需要協調：「${m.title}」沒有做截止前檢查`
+        : `需要協調：「${m.title}」一直沒有補回報`,
+      body: m.deadlineCheck
+        ? "截止前檢查超過 12 小時還沒有人回報，需要有人出來協調。詳情在個人頁最上方。"
+        : "超過回報時間又過了 24 小時，還是沒有人回報，需要有人出來協調。詳情在個人頁最上方。",
       link: `/p/${m.projectId}/personal`,
       // 不含時間：時光機快轉不會讓同一件事再通知一次；再回報一次之後才會有新的 key
       dedupeKey: `report_missed:${m.taskId}:${m.lastCheckinId ?? "none"}`,

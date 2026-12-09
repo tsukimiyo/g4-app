@@ -35,6 +35,7 @@ describe("report schedule with time shift", () => {
     expect(nextReportAt(task, now, new Set())).toEqual({
       dueAt: Date.parse("2026-12-08T13:00:00Z"),
       overdue: false,
+      deadlineCheck: false,
     });
     const shift = 2 * H; // 快轉 2 小時
     const shifted = {
@@ -45,6 +46,7 @@ describe("report schedule with time shift", () => {
     expect(nextReportAt(shifted, now, new Set())).toEqual({
       dueAt: Date.parse("2026-12-08T11:00:00Z"),
       overdue: true,
+      deadlineCheck: false,
     });
     expect(duesAround({ ...shifted }, now).last).toBe(Date.parse("2026-12-08T11:00:00Z"));
   });

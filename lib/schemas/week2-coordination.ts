@@ -8,12 +8,14 @@ import { id } from "./common";
  * - missed：被提出疑問後，超過期限沒有重新回報
  * - report_missed：例行回報私下提醒後 24 小時，還是沒有補回報（截止 + 26 小時）
  * - deadline_passed：任務截止日已過（截止日隔天 00:00 起），還沒完工
+ * - check_missed：截止前檢查超過 12 小時還沒有回報（Week 3，spec-changes #44）
  */
 export const CoordinationReason = z.enum([
   "disputed",
   "missed",
   "report_missed",
   "deadline_passed",
+  "check_missed",
 ]);
 export type CoordinationReason = z.infer<typeof CoordinationReason>;
 

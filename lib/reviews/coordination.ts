@@ -38,12 +38,13 @@ export function buildCoordinationEvents(
   /**
    * 不是從檢查紀錄來的事件：
    * - report_missed：一直沒補回報（startedAt＝截止 + 26 小時；判斷見 report-schedule 的 missedReportPeriod）
+   * - check_missed：截止前檢查沒回報（startedAt＝截止 + 12 小時）
    * - deadline_passed：任務截止日已過還沒完工（startedAt＝截止日隔天 00:00）
    */
   otherEvents: readonly {
     taskId: string;
     key: string;
-    reason: "report_missed" | "deadline_passed";
+    reason: "report_missed" | "deadline_passed" | "check_missed";
     startedAt: number;
   }[] = [],
 ): CoordinationEvent[] {

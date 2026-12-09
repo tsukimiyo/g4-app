@@ -15,6 +15,18 @@ describe("eligibleReviewers", () => {
   it("a re-report never goes back to the first-round reviewer", () => {
     expect(eligibleReviewers({ ...target, excludedReviewerId: "b" }, members)).toEqual(["c", "d"]);
   });
+  it("falls back to other co-assignees when everyone else shares the task", () => {
+    expect(eligibleReviewers({ ...target, assigneeIds: members }, members)).toEqual([
+      "b",
+      "c",
+      "d",
+    ]);
+    expect(eligibleReviewers({ ...target, assigneeIds: ["a", "b", "c"] }, members)).toEqual(["d"]);
+  });
+  it("the fallback still skips the first-round reviewer", () => {
+    const shared = { reporterId: "a", assigneeIds: members, excludedReviewerId: "b" };
+    expect(eligibleReviewers(shared, members)).toEqual(["c", "d"]);
+  });
   it("ignores duplicate member ids", () => {
     expect(eligibleReviewers(target, ["a", "b", "b"])).toEqual(["b"]);
   });
@@ -26,8 +38,10 @@ describe("pickReviewer", () => {
     expect(pickReviewer(target, members, () => 0.5)).toBe("c");
     expect(pickReviewer(target, members, () => 0.9999)).toBe("d");
   });
-  it("nobody eligible → null (e.g. everyone shares the task)", () => {
-    expect(pickReviewer({ ...target, assigneeIds: members }, members)).toBeNull();
+  it("nobody eligible → null", () => {
     expect(pickReviewer(target, ["a"])).toBeNull();
+    expect(
+      pickReviewer({ ...target, assigneeIds: ["a", "b"], excludedReviewerId: "b" }, ["a", "b"]),
+    ).toBeNull();
   });
 });
