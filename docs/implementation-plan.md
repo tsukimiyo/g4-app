@@ -54,7 +54,7 @@ flowchart LR
 | 5 | 規則檢查 | 有組員沒分到工作、有任務沒有負責人、截止日缺少／已過／晚於最終截止日、任務重複 → 橘色警告，不能送出 | `lib/rules/validate-division.ts`，前後端共用同一份程式；不用 AI |
 | 6 | 分工調整 | 點「未指派」選人（沒工作的人標出）、直接改截止日、新增任務、一個任務多位負責人＋各自負責的部分；每項任務可展開「依據」看原始訊息 | `DivisionEditor` 元件（之後求助、協調、助教介入都重用）；草稿自動儲存 `PATCH /api/drafts/:did` |
 | 7 | 送出全組確認 | 每人收到通知、確認自己那項或「提出修改」；全員確認後分工生效。分母 = 送出時已加入的組員（含送出者，送出即算一票）；加入人數未達專題人數不能送出。有人「提出修改」→ 草稿退回 draft、清掉已確認的票，修改後重新送出 | `division_confirmations` 表；全員確認時呼叫 SQL function `activate_draft()`，在同一個 transaction 寫入 `tasks`；Supabase Realtime 即時更新「已確認 3/5」；Week 1 先用 app 內通知，Email／推播 Week 2 接上 |
-| 8 | 設定回報頻率 | 依截止日先排一版：4 天內每 2 天、兩週內每週、更長每 2 週；可自訂「每 N 天、幾點」；每週固定週四 21:00 | 規則函式 `suggestFrequency()`；存入 `tasks.report_every_days`、`report_time`，Week 2 的排程直接讀 |
+| 8 | 設定回報頻率 | 依截止日先排一版：~~4 天內每 2 天、兩週內每週、更長每 2 週~~ 7 天內每天、21 天內每 3 天、更長每週（spec-changes #43）；可自訂「每 N 天、幾點」；每週固定週四 21:00 | 規則函式 `suggestFrequency()`；存入 `tasks.report_every_days`、`report_time`，Week 2 的排程直接讀 |
 
 ### LLM 的輸入與輸出
 
@@ -370,10 +370,10 @@ create table task_assignees (
 | 分工調整與全組確認 | `division/edit`、`DivisionEditor` | `drafts` API、`validate-division`、`division_confirmations`、Realtime（W2 起取消全組確認，送出即生效，見 spec-changes #30） | — | W1 |
 | 回報頻率 | `division/frequency` | `suggestFrequency()`、`tasks` | — | W1 |
 | 首頁全組進度＋分工表 | `/p/[pid]`、`ProgressRow`、`DivisionTable` | Realtime 訂閱 `tasks`、`checkins` | — | W1 |
-| 例行回報＋自由回報 | `/p/[pid]/report`、`ProgressSlider`（七階段） | `POST /api/checkins`；排程依各任務頻率發提醒 | — | W2 |
-| 匿名隨機檢查 | `ReviewCard` | `reviews`；`pickReviewer()` 排除本人，重新回報時排除第一位檢查人；~~自由回報不分配~~ 自由回報也分配檢查（spec-changes #37） | Haiku 把疑問改寫成中性語氣 | W2 |
+| ~~例行回報＋自由回報~~ 回報（不分例行／自由，spec-changes #42）＋截止前檢查（#44） | `/p/[pid]/report`、`ProgressSlider`（七階段） | `POST /api/checkins`；排程依各任務頻率發提醒 | — | W2 |
+| 匿名隨機檢查 | `ReviewCard` | `reviews`；`pickReviewer()` 排除本人，重新回報時排除第一位檢查人；~~自由回報不分配~~ 每筆回報送出後馬上抽一位組員，排除共同負責人（spec-changes #42） | Haiku 把疑問改寫成中性語氣 | W2 |
 | 求助 | `HelpForm`（單一自由文字欄） | `POST /api/help-requests`；先私訊任務已完成者；接手後加成共同負責人 | — | W2 |
-| 需要協調事件 | `/p/[pid]/events/[eid]`（倒數、我來協調、討論串） | 事件狀態機＋排程到期升級 | Sonnet 提出方案 A／B（含檢索）、把討論結果轉成分工變更 | W2 |
+| 需要協調事件 | `/p/[pid]/events/[eid]`（倒數、我來協調、討論串） | 事件狀態機＋排程到期升級；橘色 24 小時、協調結束要過半同意（spec-changes #44） | Sonnet 提出 ~~方案 A／B~~ 3 個方案並投票（含檢索）、整理協調過程、把討論結果轉成分工變更 | W2 |
 | 寄信給助教 | 信件預覽卡 | Resend；信件只含事實與事件連結 | 模板為主，LLM 可選 | W2 |
 | 群組聊天室與事件討論串 | `/p/[pid]/chat`、`EventThread`、Agent 私訊 | `channels`、`messages`＋Realtime | Agent 只在被觸發時讀 | W2 |
 | 通知 | PWA 訂閱 | Web Push（`web-push`）＋Email 備援 | — | W2 |
@@ -562,8 +562,9 @@ Agent 分兩層：**流程判斷用規則，文字工作用 LLM**。何時升級
 - 分工檢查：沒工作的人、沒負責人的任務、異常截止日 → 橘色警告，不能送出
 - 回報頻率建議：依截止日長短套用固定對照表
 - 回報時間到 → 提醒；逾時 → 私下提醒本人；補回報期限過 → 需要協調（橘色＋倒數）；倒數結束無人協調 → Agent 介入（紅色）；方案無人承接 → 寄信給助教
-- 例行回報送出 → 隨機分配檢查人；重新回報排除第一位檢查人；第二位仍有疑問 → 需要協調
-- 求助 → 先私訊任務已完成的組員；婉拒不留紀錄；逾時無人回應 → 需要協調
+- ~~例行回報送出~~ 每筆回報送出（spec-changes #42）→ 隨機分配檢查人；重新回報排除第一位檢查人；第二位仍有疑問 → 需要協調
+- 截止前 N 天加一期必須回報；沒回報 12 小時 → 需要協調（spec-changes #44）
+- 求助 → 先私訊任務已完成的組員，其次剩餘工作少的（spec-changes #44）；婉拒不留紀錄；逾時無人回應 → 需要協調
 - 所有等待步驟逾時一律視為「否／無」
 
 **LLM 層（Claude API）**
@@ -572,7 +573,7 @@ Agent 分兩層：**流程判斷用規則，文字工作用 LLM**。何時升級
 | --- | --- | --- | --- | --- |
 | 逐字稿 → 分工草稿 | Sonnet | 編號訊息、組員名單、日期 | 任務 JSON（見 Week 1 Core） | W1 |
 | 轉達疑問 | Haiku | 檢查人寫的疑問 | 中性語氣、不透露身分的一句話 | W2 |
-| 協調方案 | Sonnet | 事件、全組進度、檢索到的相關紀錄 | 2 個具體方案（誰可能有空、怎麼拆） | W2 |
+| 協調方案 | Sonnet | 事件、全組進度、檢索到的相關紀錄 | ~~2 個~~ 3 個具體方案（誰可能有空、怎麼拆；spec-changes #44） | ~~W2~~ W3 |
 | 討論 → 分工變更 | Sonnet | 事件討論串 | 帶黃色標記的新版分工草稿 | W2 |
 | 期末摘要 | Sonnet | 全學期 contributions、事件、檢索結果 | 每人一段貢獻摘要 | W3 |
 
@@ -589,6 +590,8 @@ Week 1 的逐字稿抽取不需要 RAG，整段討論直接送進 LLM（過長�
 
 ## 三週時程與五人分工
 
+> **12/9 更新**：Week 3（12/9–12/14）依 12/8 demo 回饋規劃：截止前檢查、我需要協助、橘／紅事件與投票、寄信給助教、每個聊天室的 agent、貢獻表與期末整理。分工見 `roles.md`「Week 3」，規格變更見 `spec-changes.md` #38–#44。下方「功能、技術與 AI 對應表」與「Agent 設計」中被取代的部分已標註。
+>
 > **12/2 更新**：Week 2 依新設計重新規劃（Milestone、取消全組確認、所有人都能分工＋編輯鎖、Google 之外加上 Email 密碼登入、Chat、自動更新、回報與匿名檢查），期限 12/7。分工與交付點見 `roles.md`「Week 2」，規格變更見 `spec-changes.md` #29–#37。下表 Week 2 欄原本的求助、需要協調事件延到 Week 3。
 
 五個人分成五個固定角色，三週都不換，各自對應專案結構中的資料夾。三個里程碑：**12/1 Core demo**（真實逐字稿 → 分工生效）、**12/13 情境一到三全部分支能在真實系統跑完**、**12/20 期末全流程＋使用者測試＋demo 影片**。
