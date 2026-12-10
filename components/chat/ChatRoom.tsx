@@ -7,6 +7,8 @@ import { PaperclipIcon, SendIcon, SlidersIcon } from "@/components/nav/icons";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { Avatar, Banner, Button, buttonClass, inputClass } from "@/components/ui";
 import { timeLabel } from "@/lib/format-time";
+import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
+import { projectNow } from "@/components/time-machine/project-clock";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import {
   FILES_READY,
@@ -25,6 +27,8 @@ import { PAGE_SIZE, mergeLatestPage, mergeMessages, type ChatMessage } from "./c
 type Log = { messages: ChatMessage[]; hasMore: boolean };
 
 export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
+  // 時光機（D）：測試專題快轉後，訊息時間用專題時間顯示
+  const shift = useTimeShift(pid);
   const [room, setRoom] = useState<{ channel: RoomChannel; people: ChatPeople } | null>(null);
   const [{ messages, hasMore }, setLog] = useState<Log>({ messages: [], hasMore: false });
   const [loadingMore, setLoadingMore] = useState(false);
@@ -217,7 +221,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
             )}
             <ol aria-live="polite" className="space-y-3">
               {messages.map((m) => (
-                <MessageRow key={m.id} message={m} people={room.people} />
+                <MessageRow key={m.id} message={m} people={room.people} shiftMinutes={shift} />
               ))}
             </ol>
           </div>
@@ -274,7 +278,15 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
   );
 }
 
-function MessageRow({ message, people }: { message: ChatMessage; people: ChatPeople }) {
+function MessageRow({
+  message,
+  people,
+  shiftMinutes,
+}: {
+  message: ChatMessage;
+  people: ChatPeople;
+  shiftMinutes: number;
+}) {
   const bubble = "w-fit max-w-full rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap";
   const body = message.file ? (
     <a href={message.file.url} download={message.file.name} className="flex gap-2 underline">
@@ -288,7 +300,7 @@ function MessageRow({ message, people }: { message: ChatMessage; people: ChatPeo
   );
   const time = (
     <time dateTime={message.createdAt} className="text-[11px] text-ink-muted">
-      {timeLabel(message.createdAt)}
+      {timeLabel(shiftIso(message.createdAt, shiftMinutes), projectNow(shiftMinutes))}
     </time>
   );
   if (message.senderId === people.me.id) {

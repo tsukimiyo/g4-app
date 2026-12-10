@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
+import { projectNow } from "@/components/time-machine/project-clock";
 import { coordinationStage, dateTimeLabel } from "./dashboard-model";
 
 const reasonText: Record<CoordinationEvent["reason"], string> = {
@@ -25,8 +26,17 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
-function CoordinationCard({ pid, event }: { pid: string; event: CoordinationEvent }) {
-  const now = useNow();
+function CoordinationCard({
+  pid,
+  event,
+  shiftMinutes,
+}: {
+  pid: string;
+  event: CoordinationEvent;
+  shiftMinutes: number;
+}) {
+  // 時光機：event 的時間已經加上快轉量（shiftDashboardData），「現在」也用專題時間
+  const now = projectNow(shiftMinutes, useNow());
   const stage = coordinationStage(event.deadlineAt, now);
   const tone = stage.escalated
     ? { box: "border-danger bg-danger-soft", text: "text-danger", chip: "bg-danger" }
@@ -83,9 +93,12 @@ function CoordinationCard({ pid, event }: { pid: string; event: CoordinationEven
 export function CoordinationSection({
   pid,
   events,
+  shiftMinutes = 0,
 }: {
   pid: string;
   events: readonly CoordinationEvent[];
+  /** 時光機快轉的分鐘數（測試專題）；events 的時間要已經加上 */
+  shiftMinutes?: number;
 }) {
   return (
     <section aria-label="需要協調" className="space-y-2 pt-4">
@@ -103,7 +116,7 @@ export function CoordinationSection({
         <p className="py-1 text-sm text-ink-muted">目前沒有需要協調的事。</p>
       )}
       {events.map((event) => (
-        <CoordinationCard key={event.key} pid={pid} event={event} />
+        <CoordinationCard key={event.key} pid={pid} event={event} shiftMinutes={shiftMinutes} />
       ))}
     </section>
   );

@@ -3,11 +3,13 @@
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
 // 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Banner, Button, buttonClass, Card, ProgressBar, ProgressChip, Tag } from "@/components/ui";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
-import { todayInTaipei } from "@/lib/time";
+import { projectToday, useTimeShift } from "@/components/time-machine/display-time";
+import { projectNow } from "@/components/time-machine/project-clock";
+import { shiftDashboardData } from "@/components/time-machine/shift-dashboard";
 import {
   demoMembers,
   loadDashboard,
@@ -107,11 +109,13 @@ function ActionRow({
 function TaskCard({
   task,
   today,
+  now,
   pid,
   memberId,
 }: {
   task: DashboardTask;
   today: string;
+  now: Date;
   pid: string;
   memberId: string;
 }) {
@@ -158,7 +162,7 @@ function TaskCard({
                   : "text-ink-muted"
             }
           >
-            {reportStatusLabel(task)}
+            {reportStatusLabel(task, now)}
           </p>
         )}
       </div>
@@ -181,7 +185,10 @@ export function PersonalDashboard({
   );
   const [manualQuestions, setManualQuestions] = useState<ReturnType<typeof readMockQuestions>>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [rawData, setData] = useState<DashboardData | null>(null);
+  // 時光機（D）：測試專題快轉後，畫面上的時間、日期與「現在／今天」都用專題時間（一般專題不變）
+  const shift = useTimeShift(pid);
+  const data = useMemo(() => rawData && shiftDashboardData(rawData, shift), [rawData, shift]);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -227,7 +234,8 @@ export function PersonalDashboard({
     }
   }, [data, demo]);
 
-  const today = todayInTaipei();
+  const now = projectNow(shift);
+  const today = projectToday(shift);
   const openTasks = data?.tasks.filter((task) => task.progress !== 100) ?? [];
   const completed = data?.tasks.filter((task) => task.progress === 100) ?? [];
   const notifications = (data?.notifications ?? []).filter((n) => !dismissed.has(n.id));
@@ -236,13 +244,14 @@ export function PersonalDashboard({
         pid,
         tasks: data.tasks,
         inbox: data.inbox,
+        now,
         links: {
           report: (taskId) => reportHref(pid, taskId, demo ? memberId : "", "routine"),
           question: (reviewId) => reviewHref(pid, "", "notice", reviewId),
         },
       })
     : [];
-  const updates = updateItems(pid, notifications);
+  const updates = updateItems(pid, notifications, now);
   const toReview = data?.inbox?.toReview ?? [];
   const mockActions: ActionItem[] = demo
     ? [
@@ -342,7 +351,11 @@ export function PersonalDashboard({
         ) : (
           data && (
             <>
-              <CoordinationSection pid={pid} events={data.coordination ?? []} />
+              <CoordinationSection
+                pid={pid}
+                events={data.coordination ?? []}
+                shiftMinutes={shift}
+              />
               <Section title="需要你處理" count={actions.length}>
                 {readError && (
                   <Banner tone="danger" title="通知操作失敗">
@@ -363,7 +376,14 @@ export function PersonalDashboard({
               <Section title="我的任務" count={openTasks.length}>
                 {data.tasks.length === 0 && <Empty>目前沒有分配給你的任務。</Empty>}
                 {openTasks.map((task) => (
-                  <TaskCard key={task.id} task={task} today={today} pid={pid} memberId={memberId} />
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    today={today}
+                    now={now}
+                    pid={pid}
+                    memberId={memberId}
+                  />
                 ))}
                 {completed.length > 0 && (
                   <details className="space-y-2">
@@ -375,6 +395,7 @@ export function PersonalDashboard({
                         key={task.id}
                         task={task}
                         today={today}
+                        now={now}
                         pid={pid}
                         memberId={memberId}
                       />
@@ -411,7 +432,7 @@ export function PersonalDashboard({
                       urgency: "neutral",
                       label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
                       title: review.checkin.taskTitle,
-                      detail: `分配於 ${dateTimeLabel(review.createdAt)}`,
+                      detail: `分配於 ${dateTimeLabel(review.createdAt, now)}`,
                       href: reviewHref(pid, "", "check", review.reviewId),
                     }}
                   />
