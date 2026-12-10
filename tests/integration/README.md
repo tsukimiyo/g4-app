@@ -22,6 +22,7 @@ node --env-file=.env.local tests/integration/test-week2-chat-imports.mjs
 node --env-file=.env.local tests/integration/test-week2-milestone-rules.mjs
 node --env-file=.env.local tests/integration/test-week2-time-machine.mjs
 node --env-file=.env.local tests/integration/test-week3-deadline-check.mjs
+node --env-file=.env.local tests/integration/test-week3-chat-division.mjs
 ```
 
 They cover milestone transcript import (edit lock, `autoMapped`, extract merged into the open draft), division notifications with RLS, routine report periods, anonymous review dispatch, questions, re-report, test-mode reminders, `nextReportAt` and the cron secret.

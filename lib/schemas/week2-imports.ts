@@ -36,3 +36,27 @@ export type DiscussionResult = z.infer<typeof DiscussionResult>;
 export const ChatImportInput = z.object({ channelId: id, milestoneId: id, lockToken: id }).strict();
 export type ChatImportInput = z.infer<typeof ChatImportInput>;
 
+// Week 3（spec-changes #44）：聊天室的「整理成分工」狀態，給 B 的聊天室畫面。owner：D
+// GET /api/projects/[pid]/channels/[cid]/division[?milestoneId=]
+// - 預設用聊天室所屬的 Milestone（「{名稱} 討論分工」）；一般聊天室要帶 milestoneId，沒帶 → 400 MILESTONE_REQUIRED
+// - 看不到的聊天室（不在專題、私人聊天室又不是成員）→ 404 CHANNEL_NOT_FOUND
+// 畫面怎麼用：
+// - editing 不是 null 且 isMe = false → 顯示「○○ 正在分工」，整理成分工的按鈕先停用
+// - openDraft 不是 null → 按整理成分工時先問「去看草稿／全部重新整理」：
+//   去看草稿 = 進分工頁（/p/[pid]/milestones/[mid]/division/edit），不重新整理；
+//   全部重新整理 = 照舊進 ?mode=add&channelId= 再按整理成分工。會從上次送出的分工之後重新讀，
+//   草稿裡上次 AI 的建議會被取代（手動加的任務與已生效的任務保留）
+//   fromThisChat = 這份草稿是從這個聊天室整理出來的（false = 別人手動改分工或從別的來源匯入）
+// - newMessages = 0 → 「上次送出分工之後還沒有新的訊息」
+export const ChatDivisionStatus = z.object({
+  milestoneId: id,
+  editing: z
+    .object({ memberId: id, displayName: z.string(), expiresAt: z.string(), isMe: z.boolean() })
+    .nullable(),
+  openDraft: z.object({ id, updatedAt: z.string(), fromThisChat: z.boolean() }).nullable(),
+  /** 上次送出的分工讀到哪一則訊息（ISO）；還沒送出過 = null */
+  lastSubmittedUntil: z.string().nullable(),
+  /** 那之後的新訊息數 */
+  newMessages: z.number().int().nonnegative(),
+});
+export type ChatDivisionStatus = z.infer<typeof ChatDivisionStatus>;

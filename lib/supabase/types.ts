@@ -659,6 +659,9 @@ isOneToOne: false
 "open_week2_draft":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
                            },
+"revise_week2_extract":
+{ Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_import_id": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
+                           },
 "send_week2_message":
 { Args: { "p_channel_id": string,"p_content": string,"p_member_id": string,"p_project_id": string }; Returns: Json
                            },

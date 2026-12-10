@@ -55,6 +55,11 @@ try {
   const tid = check(await admin.from("tasks").select("id").eq("milestone_id", mid).eq("title", "畫流程圖").single()).id;
   const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + 3 * 3600_000 + 5 * MIN));
   expect(await request(`/api/tasks/${tid}/frequency`, B, { reportEveryDays: 1, reportTime: hm }, "PUT"), 200);
+  // 第 1 期 = 設定那天的「隔天」hm。3 小時後還是今天（沒跨過午夜）→ 起算點往前一天，第 1 期才會在約 3 小時後
+  if (taipei(Date.now() + 3 * 3600_000 + 5 * MIN) === taipei(Date.now())) {
+    const anchor = check(await admin.from("tasks").select("report_anchor_at").eq("id", tid).single()).report_anchor_at;
+    check(await admin.from("tasks").update({ report_anchor_at: new Date(Date.parse(anchor) - DAY).toISOString() }).eq("id", tid));
+  }
 
   const mine = async () => (await get("/api/tasks/mine", B)).data.tasks.find((t) => t.id === tid);
   const before = await mine();

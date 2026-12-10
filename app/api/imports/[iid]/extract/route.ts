@@ -1,6 +1,6 @@
 // POST /api/imports/[iid]/extract — 呼叫 LLM 產生分工草稿
 // owner：D（W1、W2）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」、spec-changes #29 #31
-import { draftResponse, projectContext, routeId } from "@/app/api/drafts/_shared";
+import { draftFromRow, draftResponse, projectContext, routeId } from "@/app/api/drafts/_shared";
 import { failWeek2Draft, week2Context, week2DraftResponse } from "@/app/api/drafts/_week2";
 import {
   assertMilestoneLock,
@@ -10,7 +10,9 @@ import {
   type ImportRow,
 } from "@/app/api/imports/_shared";
 import { extractDivision, type ExtractDivisionResult } from "@/lib/agent/extract-division";
+import { reviseDivision, type ReviseDivisionResult } from "@/lib/agent/revise-division";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
+import { clearStaleEvidence, revisionBase } from "@/lib/rules/revision-base";
 import type { TranscriptMessage } from "@/lib/schemas/transcript";
 import { ExtractWeek2Input } from "@/lib/schemas/week2-imports";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,6 +47,11 @@ const ERROR_PREVIEW = 500;
  *     手動新增的任務與已生效的任務保留（一份草稿只對應一份逐字稿的依據）
  * - 回傳 Week2DraftWithWarnings（201）
  * - 重送（前端沒收到回應）：status = done 且已併入開著的草稿 → 直接回傳那份草稿（200），不再呼叫 LLM
+ *
+ * W3（整理成分工修正，spec-changes #44）：Milestone 已經有分工（草稿裡有手動或已生效的任務，
+ * 見 lib/rules/revision-base.ts）→ 改用 E 的 reviseDivision() 修改現有任務，整份寫回
+ * （revise_week2_extract，草稿在 LLM 執行期間被改過 → 409 DRAFT_CHANGED），不再重複新增。
+ * 沒有分工時照舊 extractDivision() ＋ merge_week2_extract。
  *
  * 已知限制：函式在 LLM 執行中被平台強制中止（超過 maxDuration）時，status 會停在 extracting，
  * 這份 import 就不能再 extract，要重新上傳。
@@ -173,23 +180,80 @@ async function extractIntoMilestone(
     week2Context(db, row.project_id, milestoneId),
   ]);
 
+  const milestone = {
+    name: context.milestone.name,
+    startDate: context.milestone.start_date,
+    endDate: context.milestone.end_date,
+  };
+  const llmMembers = members.map((m) => ({ id: m.id, name: m.display_name }));
+  const llmFailed = async (err: unknown): Promise<never> => {
+    console.error("整理成分工的 AI 呼叫失敗", err);
+    await onLlmFailure(err);
+    throw new ApiError(502, "LLM_FAILED", "AI 產生分工草稿失敗，請稍後再試或改用手動輸入");
+  };
+
+  // 目前的草稿（沒有就複製生效中的任務）；同時確認編輯鎖
+  const opened = await db.rpc("open_week2_draft", {
+    p_project_id: row.project_id,
+    p_milestone_id: milestoneId,
+    p_member_id: memberId,
+    p_lock_token: lockToken,
+  });
+  if (opened.error) failWeek2Draft(opened.error);
+  const draftRow = opened.data as DraftRow;
+  const current = draftFromRow(draftRow);
+  const base = revisionBase({
+    tasks: current.tasks,
+    openQuestions: current.openQuestions,
+    importId: draftRow.import_id,
+  });
+
+  if (base.tasks.length > 0) {
+    let revised: ReviseDivisionResult;
+    try {
+      revised = await reviseDivision({
+        current: base,
+        messages,
+        members: llmMembers,
+        finalDeadline: context.milestone.end_date,
+        meetingDate,
+        milestone,
+      });
+    } catch (err) {
+      return llmFailed(err);
+    }
+    const { data, error } = await db.rpc("revise_week2_extract", {
+      p_draft_id: draftRow.id,
+      p_import_id: row.id,
+      p_member_id: memberId,
+      p_lock_token: lockToken,
+      p_expected_updated_at: draftRow.updated_at,
+      p_tasks: clearStaleEvidence(revised.tasks, [
+        ...revised.changedKeys,
+        ...revised.addedKeys,
+      ]) as unknown as Json,
+      p_open_questions: revised.openQuestions,
+    });
+    if (error) {
+      if (error.message === "IMPORT_NOT_FOUND") {
+        throw new ApiError(404, "IMPORT_NOT_FOUND", "找不到這份逐字稿");
+      }
+      failWeek2Draft(error);
+    }
+    return week2DraftResponse(data as DraftRow, context);
+  }
+
   let result: ExtractDivisionResult;
   try {
     result = await extractDivision({
       messages,
-      members: members.map((m) => ({ id: m.id, name: m.display_name })),
+      members: llmMembers,
       finalDeadline: context.milestone.end_date,
-      milestone: {
-        name: context.milestone.name,
-        startDate: context.milestone.start_date,
-        endDate: context.milestone.end_date,
-      },
+      milestone,
       meetingDate,
     });
   } catch (err) {
-    console.error("extractDivision 失敗", err);
-    await onLlmFailure(err);
-    throw new ApiError(502, "LLM_FAILED", "AI 產生分工草稿失敗，請稍後再試或改用手動輸入");
+    return llmFailed(err);
   }
 
   const { data, error } = await db.rpc("merge_week2_extract", {

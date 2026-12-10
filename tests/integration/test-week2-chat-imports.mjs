@@ -103,18 +103,23 @@ try {
   assert.ok(row.messages_until);
   pass("Chat import keeps each message's own Taipei date/time and maps speakers to members directly");
 
-  // ---------- 只讀上次整理之後的訊息 ----------
+  // ---------- 只讀上次「送出的分工」之後的訊息（Week 3 修正，spec-changes #44） ----------
   const retry = await chat(mate, body);
   expect(retry, 201);
   assert.equal(retry.data.messageCount, 3, "上一份還沒整理完成（不是 done）→ 不推進");
   check(await admin.from("transcript_imports").update({ status: "done" }).eq("id", retry.data.importId));
+  const notSubmitted = await chat(mate, body);
+  expect(notSubmitted, 201);
+  assert.equal(notSubmitted.data.messageCount, 3, "整理了但分工沒送出 → 下次還讀得到");
+  // 那次整理出的草稿送出生效（之後被新版取代，所以是 superseded）
+  check(await admin.from("division_drafts").insert({ project_id: pid, milestone_id: mid, version: 900, source: "txt", import_id: retry.data.importId, status: "superseded", tasks: [], open_questions: [], created_by: memberIds[1] }));
   expect(await chat(mate, body), 409, "NO_NEW_MESSAGES");
   expect(await request(`/api/projects/${pid}/channels/${cid}/messages`, third, { content: "我補一下：報告我來寫" }), 201);
   const next = await chat(mate, body);
   expect(next, 201);
   assert.equal(next.data.messageCount, 1);
   assert.equal((await lines(next.data.importId))[0].text, "我補一下：報告我來寫");
-  pass("Only messages after the last completed import are read");
+  pass("Only messages after the last submitted division are read; an unsubmitted import is read again");
 
   // ---------- 接上既有的抽取流程 ----------
   const extracted = await request(`/api/imports/${next.data.importId}/extract`, mate, { lockToken: token });
