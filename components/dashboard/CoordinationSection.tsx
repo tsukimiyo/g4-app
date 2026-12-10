@@ -1,6 +1,6 @@
 "use client";
 
-// owner: D（12/8 組上決議）| 個人頁最上方的「需要協調」：橘色倒數 12 小時，過了轉紅色（Agent 介入）。
+// owner: D（12/8 組上決議）| 個人頁最上方的「需要協調」：橘色倒數 24 小時（Week 3 從 12 小時改），過了轉紅色（Agent 介入）。
 // 「我來協調」「Agent 方案」要等 Week 3 的事件頁，先顯示（尚未開放）。
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -58,7 +58,7 @@ function CoordinationCard({ pid, event }: { pid: string; event: CoordinationEven
       <p className="text-sm">{reasonText[event.reason]}。</p>
       <p className="text-xs text-ink-muted">
         {stage.escalated
-          ? `12 小時內沒有人出來協調，接下來由 Agent 提出方案（${dateTimeLabel(event.deadlineAt, now)} 起）。`
+          ? `24 小時內沒有協調完成，接下來由 Agent 提出方案（${dateTimeLabel(event.deadlineAt, now)} 起）。`
           : `${dateTimeLabel(event.deadlineAt, now)} 前沒有人協調，就會由 Agent 介入。`}
       </p>
       <div className="flex gap-2">

@@ -268,7 +268,7 @@ export function updateItems(
     }));
 }
 
-// ---------- 「需要協調」倒數（12/8 決議：個人頁最上方，橘色倒數 12 小時 → 紅色） ----------
+// ---------- 「需要協調」倒數（12/8 決議：個人頁最上方，橘色倒數 24 小時 → 紅色；Week 3 從 12 小時改） ----------
 
 export type CoordinationStage = { escalated: boolean; label: string };
 

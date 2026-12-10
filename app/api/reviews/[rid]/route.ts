@@ -2,7 +2,7 @@
 // owner: D（W2）｜spec-changes #37
 // - 只有被分配的檢查人能送；別人（包含回報人）一律 404，不透露這筆檢查存在
 // - 第一輪有疑問 → 私下通知回報人，2 天內重新回報（重新回報會分給另一位檢查人）
-// - 第二輪（重新回報後）仍有疑問 → 通知全組；個人頁最上方顯示「需要協調」（12 小時倒數，Week 3 開放按鈕）
+// - 第二輪（重新回報後）仍有疑問 → 通知全組；個人頁最上方顯示「需要協調」（24 小時倒數，Week 3 開放按鈕）
 import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";

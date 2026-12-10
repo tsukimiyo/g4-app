@@ -167,7 +167,7 @@ try {
   const ev = coordA.data.events.find((e) => e.reason === "disputed");
   assert.ok(ev, JSON.stringify(coordA.data));
   assert.equal(ev.taskId, tasks.TA);
-  assert.equal(Date.parse(ev.deadlineAt) - Date.parse(ev.startedAt), 12 * 3600_000);
+  assert.equal(Date.parse(ev.deadlineAt) - Date.parse(ev.startedAt), 24 * 3600_000);
   assert.deepEqual((await get(`/api/projects/${pid}/coordination`, B)).data, coordA.data);
   const withoutOwners = coordA.data.events.map((e) => ({ ...e, assignees: [] }));
   for (const reviewer of [b, c]) assert.ok(!JSON.stringify(withoutOwners).includes(reviewer), "不透露檢查人");

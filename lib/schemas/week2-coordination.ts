@@ -1,5 +1,5 @@
 // owner: D | 「需要協調」事件（12/8 組上決議：先在個人頁最上方顯示，倒數與顏色；按鈕 Week 3 才開放）
-// 規格：implementation-plan「第二位仍有疑問 → 需要協調」、情境三「橘色＋12 小時倒數 → Agent 介入（紅色）」
+// 規格：implementation-plan「第二位仍有疑問 → 需要協調」、情境三「橘色＋24 小時倒數（Week 3 從 12 小時改，spec-changes #44） → Agent 介入（紅色）」
 import { z } from "zod";
 import { id } from "./common";
 
@@ -20,7 +20,7 @@ export const CoordinationReason = z.enum([
 export type CoordinationReason = z.infer<typeof CoordinationReason>;
 
 /** 事件開始後多久沒人協調就轉紅色（Agent 介入） */
-export const COORDINATION_WINDOW_HOURS = 12;
+export const COORDINATION_WINDOW_HOURS = 24;
 
 export const CoordinationEvent = z.object({
   /** 事件識別：`${reason}:${checkinId}` */
@@ -33,7 +33,7 @@ export const CoordinationEvent = z.object({
   /** 任務負責人（任務本來就公開；檢查人身分永遠不回傳） */
   assignees: z.array(z.object({ memberId: id, displayName: z.string() })),
   startedAt: z.string(),
-  /** startedAt + 12 小時；過了還沒人協調 → 紅色 */
+  /** startedAt + 24 小時；過了還沒結束 → 紅色 */
   deadlineAt: z.string(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEvent>;

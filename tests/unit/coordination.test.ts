@@ -18,7 +18,7 @@ const tasks = new Map([1, 2, 3, 4].map((n) => [id(n), task(n)]));
 tasks.set(id(5), task(5, { progress: 100 }));
 
 describe("buildCoordinationEvents", () => {
-  it("second-round question → disputed; 12-hour window from the review", () => {
+  it("second-round question → disputed; 24-hour window from the review", () => {
     const [e] = buildCoordinationEvents(
       [
         {
@@ -39,7 +39,7 @@ describe("buildCoordinationEvents", () => {
       taskTitle: "任務1",
       assignees: [{ displayName: "小華" }],
       startedAt: "2026-12-08T01:00:00.000Z",
-      deadlineAt: "2026-12-08T13:00:00.000Z",
+      deadlineAt: "2026-12-09T01:00:00.000Z",
     });
   });
 
@@ -58,7 +58,7 @@ describe("buildCoordinationEvents", () => {
       now,
     );
     expect(events.map((e) => [e.reason, e.taskId, e.deadlineAt])).toEqual([
-      ["missed", id(2), "2026-12-08T15:00:00.000Z"],
+      ["missed", id(2), "2026-12-09T03:00:00.000Z"],
     ]);
   });
 
@@ -170,9 +170,9 @@ describe("buildCoordinationEvents — report_missed", () => {
       ],
     );
     expect(events.map((e) => [e.reason, e.taskId, e.deadlineAt])).toEqual([
-      ["deadline_passed", id(3), "2026-12-08T04:00:00.000Z"],
-      ["report_missed", id(2), "2026-12-08T13:00:00.000Z"],
-      ["disputed", id(1), "2026-12-08T14:00:00.000Z"],
+      ["deadline_passed", id(3), "2026-12-08T16:00:00.000Z"],
+      ["report_missed", id(2), "2026-12-09T01:00:00.000Z"],
+      ["disputed", id(1), "2026-12-09T02:00:00.000Z"],
     ]);
   });
 });
