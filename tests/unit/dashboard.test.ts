@@ -70,6 +70,20 @@ describe("personal dashboard", () => {
     expect(reportStatusLabel(base, now)).toBe("設定回報頻率後才能回報");
     expect(reportStatusLabel({ ...task, progress: 100 }, now)).toBe("已完工");
   });
+  it("labels deadline checks from the server without replacing routine scheduling", () => {
+    const now = new Date("2026-12-02T01:00:00Z");
+    const task = {
+      ...base,
+      reportEveryDays: 3,
+      nextReportAt: "2026-12-03T13:00:00Z",
+      deadlineCheck: true,
+    };
+    expect(reportStatusLabel(task, now)).toBe("截止前檢查 明天 12/3 21:00");
+    expect(
+      reportStatusLabel({ ...task, reportOverdue: true }, new Date("2026-12-04T01:00:00Z")),
+    ).toBe("截止前檢查已逾期 12 小時（12/3 21:00）");
+    expect(reportStatusLabel({ ...task, nextReportAt: null }, now)).toBe("回報時間待排程");
+  });
   it("does not fabricate scheduled time", () => {
     expect(nextReportLabel(base)).toBe("尚未設定");
     expect(nextReportLabel({ ...base, reportEveryDays: 7 })).toBe("待排程");

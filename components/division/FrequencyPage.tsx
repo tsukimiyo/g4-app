@@ -273,11 +273,11 @@ function FrequencyTaskCard({
   }
 
   return (
-    <article className="space-y-2 pb-3">
+    <article className="space-y-2 border-b border-line pb-3 last:border-b-0">
       {/* 任務名稱 */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="break-words text-sm font-bold">{task.title}</h3>
+          <h3 className="break-words text-base font-bold">{task.title}</h3>
         </div>
 
         {(!editable || shared) && (
@@ -288,17 +288,22 @@ function FrequencyTaskCard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-xs">
         <p className="text-ink-muted">截止：{task.deadline}</p>
-        {editable &&
-          frequencyWindow &&
-          (locked ? (
-            <span className="font-medium text-warn">已鎖定</span>
-          ) : (
-            <span className="font-medium tabular-nums text-warn">
-              設定剩餘 {formatFrequencyRemaining(frequencyWindow.expiresAt, now)}
-            </span>
-          ))}
+        <span className="text-center text-ink-muted">
+          {editable ? `建議：${suggestedDays} 天` : ""}
+        </span>
+        <div className="text-right">
+          {editable &&
+            frequencyWindow &&
+            (locked ? (
+              <span className="font-medium text-warn">🔒 已鎖定</span>
+            ) : (
+              <span className="font-medium tabular-nums text-warn">
+                設定剩餘 {formatFrequencyRemaining(frequencyWindow.expiresAt, now)}
+              </span>
+            ))}
+        </div>
       </div>
 
       {/* 其他組員的唯讀頻率資訊 */}
@@ -323,10 +328,6 @@ function FrequencyTaskCard({
       {editable && (
         <>
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">回報頻率</span>
-              <span className="text-xs text-ink-muted">建議：{suggestedDays} 天</span>
-            </div>
             {/* 四個頻率選項 */}
             <div
               role="group"
@@ -908,7 +909,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5">
-        <h1 className="text-xl font-bold">我的回報頻率</h1>
+        <h1 className="text-2xl font-bold">我的回報頻率</h1>
 
         <Card>
           <div
@@ -933,7 +934,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
   if (loadError || !data) {
     return (
       <main className="mx-auto w-full max-w-[480px] space-y-4 px-4 py-5">
-        <h1 className="text-xl font-bold">我的回報頻率</h1>
+        <h1 className="text-2xl font-bold">我的回報頻率</h1>
 
         <Banner tone="danger" title="無法讀取回報頻率">
           {loadError || "找不到正式生效的分工。"}
@@ -1001,7 +1002,22 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
       {/* 標題 */}
       <header className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-bold">我的回報頻率</h1>
+          <Link
+            href={confirmPath}
+            aria-label={mid ? "返回 Milestone" : "返回全組確認"}
+            className="shrink-0 text-2xl leading-none"
+            onClick={(event) => {
+              if (
+                savingRef.current ||
+                (hasUnsavedChanges && !window.confirm("尚有未儲存的設定，確定離開？"))
+              ) {
+                event.preventDefault();
+              }
+            }}
+          >
+            ‹
+          </Link>
+          <h1 className="min-w-0 flex-1 text-2xl font-bold">我的回報頻率</h1>
 
           {isDemo && <Tag tone="neutral">Mock 模式</Tag>}
         </div>
@@ -1020,22 +1036,7 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href={confirmPath}
-            className="text-sm text-ink-muted underline"
-            onClick={(event) => {
-              if (
-                savingRef.current ||
-                (hasUnsavedChanges && !window.confirm("尚有未儲存的設定，確定離開？"))
-              ) {
-                event.preventDefault();
-              }
-            }}
-          >
-            {mid ? "返回 Milestone" : "返回全組確認"}
-          </Link>
-
+        <div className="flex items-center justify-end gap-2">
           <Button variant="ghost" size="sm" disabled={Boolean(savingKey)} onClick={handleRefresh}>
             重新整理
           </Button>

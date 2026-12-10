@@ -125,7 +125,7 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
           ‹
         </Link>
         <div className="flex-1">
-          <h1 className="text-xl font-bold">
+          <h1 className="text-2xl font-bold">
             {asking
               ? "提出疑問"
               : mode === "notice"
@@ -292,8 +292,14 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
         ) : mode === "view" && task ? (
           <Card className="space-y-3">
             <b>{task.title}</b>
-            <ProgressChip value={task.progress} />
-            <ProgressBar value={task.progress} />
+            {task.progress === 100 ? (
+              <p className="text-sm text-ink-muted">完工</p>
+            ) : (
+              <>
+                <ProgressChip value={task.progress} />
+                <ProgressBar value={task.progress} />
+              </>
+            )}
             <p className="text-sm text-ink-muted">尚無回報紀錄</p>
           </Card>
         ) : (

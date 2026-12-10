@@ -2,6 +2,7 @@
 
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
 // 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
+import { enableMockDeadlineCheck, clearMockDeadlineCheck } from "./mock-deadline-check";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Banner, Button, buttonClass, Card, ProgressBar, ProgressChip, Tag } from "@/components/ui";
@@ -86,7 +87,7 @@ function ActionRow({
     <div className={`flex items-stretch rounded-card border-l-4 ${style.row}`}>
       <Link href={item.href} className="min-w-0 flex-1 px-3 py-2.5">
         <p className={`text-xs font-bold ${style.label}`}>{item.label}</p>
-        <p className="break-words text-sm font-bold">{item.title}</p>
+        <p className="break-words text-base font-bold">{item.title}</p>
         {item.body && (
           <p className="whitespace-pre-line break-words text-sm text-ink">{item.body}</p>
         )}
@@ -128,7 +129,9 @@ function TaskCard({
           <h3 className="break-words text-base font-bold">{task.title}</h3>
           <p className="text-xs text-ink-muted">{task.milestoneName}</p>
         </div>
-        {needsFrequency && task.milestoneId ? (
+        {!open ? (
+          <ProgressChip value={task.progress} />
+        ) : needsFrequency && task.milestoneId ? (
           <Link
             className="shrink-0 rounded-lg border border-info bg-info-soft px-3 py-2 text-sm font-bold text-info"
             href={frequencyHref(pid, task.milestoneId)}
@@ -136,17 +139,17 @@ function TaskCard({
             設定頻率
           </Link>
         ) : (
-          open && (
-            <Link className={buttonClass()} href={reportHref(pid, task.id, memberId, "routine")}>
-              回報
-            </Link>
-          )
+          <Link className={buttonClass()} href={reportHref(pid, task.id, memberId, "routine")}>
+            回報
+          </Link>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <ProgressBar value={task.progress} className="flex-1" />
-        <ProgressChip value={task.progress} />
-      </div>
+      {open && (
+        <div className="flex items-center gap-2">
+          <ProgressBar value={task.progress} className="flex-1" />
+          <ProgressChip value={task.progress} />
+        </div>
+      )}
       {/* 12/9：任務截止日和回報期限分成兩行 */}
       <div className="space-y-0.5 text-xs">
         <p className={open && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}>
@@ -159,7 +162,9 @@ function TaskCard({
                 ? "text-info"
                 : task.reportOverdue
                   ? "font-bold text-danger"
-                  : "text-ink-muted"
+                  : task.deadlineCheck
+                    ? "font-medium text-warn"
+                    : "text-ink-muted"
             }
           >
             {reportStatusLabel(task, now)}
@@ -326,7 +331,7 @@ export function PersonalDashboard({
         <Link href="/" aria-label="返回首頁" className="text-2xl leading-none">
           ‹
         </Link>
-        <h1 className="min-w-0 flex-1 break-words text-xl font-bold">{data?.title ?? "個人"}</h1>
+        <h1 className="min-w-0 flex-1 break-words text-2xl font-bold">{data?.title ?? "個人"}</h1>
         {demo && <Tag>Mock 模式</Tag>}
       </header>
       <div className="space-y-5 px-5 pb-6">
@@ -467,6 +472,28 @@ export function PersonalDashboard({
                 </option>
               ))}
             </select>
+            <Button
+              block
+              variant="ghost"
+              disabled={openTasks.length === 0}
+              onClick={() => {
+                if (!openTasks[0]) return;
+                enableMockDeadlineCheck(openTasks[0].id);
+                refresh();
+              }}
+            >
+              模擬第一項未完工任務的截止前檢查
+            </Button>
+            <Button
+              block
+              variant="ghost"
+              onClick={() => {
+                clearMockDeadlineCheck();
+                refresh();
+              }}
+            >
+              清除截止前檢查示意
+            </Button>
           </details>
         )}
       </div>

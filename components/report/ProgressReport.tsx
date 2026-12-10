@@ -15,7 +15,13 @@ import {
   progressLevel,
 } from "@/components/ui";
 import { loadReport, submitReport, type ReportData } from "./report-data";
-import { personalHref, REPORT_STEPS, reportStepIndex } from "./report-model";
+import {
+  personalHref,
+  REPORT_STEPS,
+  reportStepIndex,
+  requiresReportNote,
+  reportTitle,
+} from "./report-model";
 import { frequencyHref } from "@/components/dashboard/dashboard-model";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { AiQuestionLabel } from "@/components/review/AiQuestionLabel";
@@ -60,8 +66,9 @@ export function ProgressReport({
     };
   }, [pid, taskId, memberId, kind, reviewId]);
   // 12/9：不分例行／自由回報，每次回報都算進目前這一期
+  const noteRequired = !!data && requiresReportNote(data.task, Boolean(data.previous));
   async function submit() {
-    if (!data || busy.current || (data.previous && !note.trim())) return;
+    if (!data || busy.current || (noteRequired && !note.trim())) return;
     busy.current = true;
     setSaving(true);
     setError("");
@@ -86,7 +93,9 @@ export function ProgressReport({
           ‹
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold">{data?.previous ? "重新回報" : "回報進度"}</h1>
+          <h1 className="text-2xl font-bold">
+            {data ? reportTitle(data.task, Boolean(data.previous)) : "回報進度"}
+          </h1>
           {data && (
             <p className="break-words text-sm text-ink-muted">
               {data.task.title} ｜ 截止 {Number(data.task.deadline.slice(5, 7))}/
@@ -176,24 +185,35 @@ export function ProgressReport({
               </div>
             </Card>
             <Field
-              label={data.previous ? "重新回報說明（必填）" : "一句近況（選填）"}
+              label={
+                data.previous
+                  ? "重新回報說明（必填）"
+                  : noteRequired
+                    ? "近況說明（必填）"
+                    : "一句近況（選填）"
+              }
               htmlFor="report-note"
             >
               <Textarea
                 id="report-note"
                 rows={2}
                 maxLength={500}
+                required={noteRequired}
                 value={note}
                 disabled={saving}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="目前完成了什麼？"
+                placeholder={
+                  !data.previous && (data.task.deadlineCheck || data.task.noteRequired)
+                    ? "還差哪些？來得及嗎？"
+                    : "目前完成了什麼？"
+                }
               />
             </Field>
             <p className="text-xs text-ink-muted">進度會公開給全組看。</p>
             <Button
               block
               loading={saving}
-              disabled={needsFrequency || Boolean(data.previous && !note.trim())}
+              disabled={needsFrequency || (noteRequired && !note.trim())}
               onClick={() => void submit()}
               className="min-h-11"
             >

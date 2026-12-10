@@ -120,7 +120,7 @@ export function MockReviewPage({
           ‹
         </Link>
         <div className="flex-1">
-          <h1 className="text-xl font-bold">
+          <h1 className="text-2xl font-bold">
             {mode === "notice"
               ? manual
                 ? "收到疑問"
@@ -313,11 +313,17 @@ export function MockReviewPage({
                 ) : null;
               })}
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">目前進度</span>
-              <ProgressChip value={viewedTask.progress} />
-            </div>
-            <ProgressBar value={viewedTask.progress} />
+            {viewedTask.progress === 100 ? (
+              <p className="text-sm text-ink-muted">完工</p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm">目前進度</span>
+                  <ProgressChip value={viewedTask.progress} />
+                </div>
+                <ProgressBar value={viewedTask.progress} />
+              </>
+            )}
             <p className="text-xs text-ink-muted">截止 {viewedTask.deadline}</p>
             <p className="border-t border-line pt-3 text-sm text-ink-muted">尚無回報紀錄</p>
           </Card>

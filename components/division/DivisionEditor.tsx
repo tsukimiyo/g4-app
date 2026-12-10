@@ -247,7 +247,7 @@ export function DivisionEditor({
             ← 返回分工調整
           </button>
 
-          <h2 className="text-xl font-semibold text-ink">指派負責人</h2>
+          <h2 className="text-lg font-semibold text-ink">指派負責人</h2>
 
           <p className="text-sm text-ink-muted">
             {editingTask.title} ｜ 截止 {editingTask.deadline ?? "尚未設定"}
@@ -350,7 +350,7 @@ export function DivisionEditor({
                   {/* 左側：任務名稱 */}
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">
-                      <h3 className="min-w-0 break-words text-sm font-semibold text-ink">
+                      <h3 className="min-w-0 break-words text-base font-semibold text-ink">
                         {task.title}
                       </h3>
                       {milestoneScoped && !rowReadOnly && (

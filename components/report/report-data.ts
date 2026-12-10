@@ -9,7 +9,8 @@ import { createClient } from "@/lib/supabase/client";
 import { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
 import { saveMockWeek2Checkin } from "@/components/division/week2-mock-division";
 import { addReview, pendingRereport } from "@/components/review/mock-review";
-import { reportKind } from "./report-model";
+import { clearMockDeadlineCheck } from "@/components/dashboard/mock-deadline-check";
+import { reportKind, requiresReportNote } from "./report-model";
 
 export async function loadReport(
   pid: string,
@@ -70,6 +71,8 @@ export async function submitReport(
   note: string,
   requestId: string,
 ) {
+  if (requiresReportNote(data.task, Boolean(data.previous)) && !note.trim())
+    throw new Error("請填寫近況說明。");
   const recheck = data.previous ? RecheckInput.parse({ progress, note, requestId }) : null;
   if (recheck && data.previous && !isMilestoneDemo(pid)) {
     await postJson(`/api/checkins/${encodeURIComponent(data.previous.id)}/recheck`, recheck);
@@ -104,6 +107,7 @@ export async function submitReport(
       },
       data.previous?.id,
     );
+    if (!data.previous) clearMockDeadlineCheck(input.taskId);
     sessionStorage.setItem(
       storageKey,
       JSON.stringify({

@@ -126,7 +126,7 @@ export default function MilestoneDivisionPage(props: Props) {
         </Link>
         <header className="flex items-center justify-between border-b border-line pb-3">
           <div>
-            <h1 className="text-xl font-bold">新增任務</h1>
+            <h1 className="text-2xl font-bold">新增任務</h1>
             <p className="text-xs text-ink-muted">{context.milestone.name}</p>
           </div>
           {mock && <Tag>Mock 模式</Tag>}
@@ -216,7 +216,7 @@ function LeaseSession({
       <Link href={base} className="text-sm text-ink-muted">
         ‹ 返回 Milestone
       </Link>
-      <h1 className="text-xl font-bold">{add ? "新增任務" : "分工調整"}</h1>
+      <h1 className="text-2xl font-bold">{add ? "新增任務" : "分工調整"}</h1>
       {add && (
         <Button block variant="ghost" onClick={onBackToSources}>
           ← 返回來源選擇
@@ -487,7 +487,7 @@ function DraftSession({
       </Link>
       <header className="flex items-center justify-between border-b border-line pb-3">
         <div>
-          <h1 className="text-xl font-bold">
+          <h1 className="text-2xl font-bold">
             {stage === "source"
               ? "新增任務"
               : stage === "manual"

@@ -16,6 +16,8 @@ export type DashboardTask = Pick<
   | "reportEveryDays"
   | "nextReportAt"
   | "reportOverdue"
+  | "deadlineCheck"
+  | "noteRequired"
 >;
 
 export function projectTasks(tasks: readonly MyTask[], pid: string): MyTask[] {
@@ -56,6 +58,12 @@ export function reportStatusLabel(task: DashboardTask, now: Date = new Date()): 
   if (task.reportEveryDays === null) return "設定回報頻率後才能回報";
   if (!task.nextReportAt || !Number.isFinite(Date.parse(task.nextReportAt)))
     return "回報時間待排程";
+  if (task.deadlineCheck) {
+    const due = dateTimeLabel(task.nextReportAt, now);
+    return task.reportOverdue
+      ? `截止前檢查已逾期 ${elapsedLabel(task.nextReportAt, now)}（${due}）`
+      : `截止前檢查 ${due}`;
+  }
   if (task.reportOverdue)
     return `回報已逾期 ${elapsedLabel(task.nextReportAt, now)}（應於 ${dateTimeLabel(task.nextReportAt, now)} 回報）`;
   return `下次回報 ${dateTimeLabel(task.nextReportAt, now)}`;
@@ -175,7 +183,7 @@ export function actionItems({
       items.push({
         key: `overdue:${t.id}`,
         urgency: "danger",
-        label: "回報已逾期",
+        label: t.deadlineCheck ? "截止前檢查已逾期" : "回報已逾期",
         title: t.title,
         detail: Number.isFinite(next)
           ? `已逾期 ${elapsedLabel(new Date(next).toISOString(), now)}（應於 ${dateTimeLabel(new Date(next).toISOString(), now)} 回報）`
@@ -187,7 +195,7 @@ export function actionItems({
       items.push({
         key: `due:${t.id}`,
         urgency: "warn",
-        label: "該回報了",
+        label: t.deadlineCheck ? "截止前檢查" : "該回報了",
         title: t.title,
         detail: `${dateTimeLabel(new Date(next).toISOString(), now)} 回報`,
         href: links.report(t.id),

@@ -14,6 +14,7 @@ import { ReviewInbox } from "@/lib/schemas/week2-reviews";
 import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { pendingQuestions } from "@/components/review/question-read";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
+import { mockDeadlineCheck } from "./mock-deadline-check";
 import mockMembers from "@/mocks/members.json";
 
 export type DashboardData = {
@@ -77,7 +78,7 @@ export async function loadDashboard(
     });
     return {
       title: "多媒體人機互動",
-      tasks: sortDashboardTasks(mapped),
+      tasks: sortDashboardTasks(mapped.map((task) => mockDeadlineCheck(task, now))),
       coordination: buildCoordinationEvents([], new Set(), taskMap, now, passed),
     };
   }

@@ -324,8 +324,12 @@ function MilestoneDetail({
               />
             }
             <div className="flex items-start justify-between gap-2">
-              <h2 className="min-w-0 break-words text-sm font-bold">{task.title}</h2>
-              <ProgressChip value={task.progress} />
+              <h2 className="min-w-0 break-words text-base font-bold">{task.title}</h2>
+              {task.progress === 100 ? (
+                <span className="text-sm text-ink-muted">完工</span>
+              ) : (
+                <ProgressChip value={task.progress} />
+              )}
             </div>
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
@@ -438,7 +442,7 @@ export function MilestoneView({
           ‹
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-xl font-bold">{title}</h1>
+          <h1 className="break-words text-2xl font-bold">{title}</h1>
           {mode === "detail" && milestone && (
             <p className="text-sm text-ink-muted">
               {dateLabel(milestone.startDate)} – {dateLabel(milestone.endDate)}

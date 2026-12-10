@@ -13,6 +13,13 @@ export function reportStepIndex(progress: number) {
 export function reportKind(task: DashboardTask, _requested?: string): SubmitCheckinInput["kind"] {
   return task.reportEveryDays !== null ? "routine" : "free";
 }
+export function requiresReportNote(task: DashboardTask, recheck = false): boolean {
+  return recheck || task.noteRequired === true;
+}
+export function reportTitle(task: DashboardTask, recheck = false): string {
+  if (recheck) return "重新回報";
+  return task.noteRequired || task.deadlineCheck ? "截止前檢查" : "回報進度";
+}
 export function personalHref(pid: string, memberId = "") {
   return `/p/${encodeURIComponent(pid)}/personal${pid === "demo" && memberId ? `?member=${encodeURIComponent(memberId)}` : ""}`;
 }
