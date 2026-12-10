@@ -7,8 +7,12 @@ import { useEffect, useState } from "react";
 import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { coordinationStage } from "./dashboard-model";
+import type { MockHelpCoordinationEvent } from "@/components/help/mock-help";
 
-const reasonText: Record<CoordinationEvent["reason"], string> = {
+type DisplayCoordinationEvent = CoordinationEvent | MockHelpCoordinationEvent;
+
+const reasonText: Record<DisplayCoordinationEvent["reason"], string> = {
+  help_unanswered: "求助無人接手",
   disputed: "重新回報後仍有疑問",
   missed: "未在期限內重新回報",
   report_missed: "回報逾期 24 小時，尚未補報",
@@ -34,7 +38,7 @@ function CoordinationCard({
   shiftMinutes,
 }: {
   pid: string;
-  event: CoordinationEvent;
+  event: DisplayCoordinationEvent;
   shiftMinutes: number;
 }) {
   // 時光機：event 的時間已經加上快轉量（shiftDashboardData），「現在」也用專題時間
@@ -110,7 +114,7 @@ export function CoordinationSection({
   shiftMinutes = 0,
 }: {
   pid: string;
-  events: readonly CoordinationEvent[];
+  events: readonly DisplayCoordinationEvent[];
   /** 時光機快轉的分鐘數（測試專題）；events 的時間要已經加上 */
   shiftMinutes?: number;
 }) {

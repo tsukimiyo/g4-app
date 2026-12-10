@@ -329,3 +329,23 @@ export function saveMockWeek2Checkin(
     progress: { ...snapshot.progress, [taskId]: CheckinProgress.parse(progress) },
   });
 }
+
+/** Mock help acceptance updates the same active task used by reports and Milestones. */
+export function joinMockWeek2Task(mid: string, taskId: string, memberId: string) {
+  const snapshot = loadMockWeek2Active(mid);
+  const task = snapshot.draft.tasks.find((item) => item.taskId === taskId);
+  if (!task || snapshot.progress[taskId] === 100) throw new Error("此任務已不存在或已完工。");
+  if (!members.members.some((member) => member.id === memberId)) throw new Error("找不到組員。");
+  if (task.assignees.some((a) => a.memberId === memberId)) return;
+  const updated = DraftTask.parse({
+    ...task,
+    assignees: [...task.assignees, { memberId, part: null }],
+  });
+  writeSnapshot("active", mid, {
+    ...snapshot,
+    draft: {
+      ...snapshot.draft,
+      tasks: snapshot.draft.tasks.map((item) => (item.taskId === taskId ? updated : item)),
+    },
+  });
+}

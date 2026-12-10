@@ -26,6 +26,9 @@ import { frequencyHref } from "@/components/dashboard/dashboard-model";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { AiQuestionLabel } from "@/components/review/AiQuestionLabel";
 
+import { HelpRequestForm } from "@/components/help/HelpRequestForm";
+import { readMockHelp, mockHelpOutcome } from "@/components/help/mock-help";
+
 export function ProgressReport({
   pid,
   taskId,
@@ -45,6 +48,8 @@ export function ProgressReport({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpSent, setHelpSent] = useState(false);
   const busy = useRef(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const back = personalHref(pid, memberId);
@@ -56,6 +61,14 @@ export function ProgressReport({
           reportStepIndex(result.task.progress);
           setProgress(result.task.progress);
           setData(result);
+          setHelpSent(
+            isMilestoneDemo(pid) &&
+              readMockHelp().some(
+                (r) =>
+                  r.taskId === result.task.id &&
+                  (r.requesterId === result.member.id || mockHelpOutcome(r).kind === "waiting"),
+              ),
+          );
         }
       })
       .catch((err: unknown) => {
@@ -86,6 +99,20 @@ export function ProgressReport({
   }
   const needsFrequency =
     !!data && !data.previous && data.task.reportEveryDays === null && !isMilestoneDemo(pid);
+  const demoHelp = isMilestoneDemo(pid);
+  if (helpOpen && data && demoHelp) {
+    return (
+      <HelpRequestForm
+        pid={pid}
+        data={data}
+        onBack={() => setHelpOpen(false)}
+        onSent={() => {
+          setHelpSent(true);
+          router.replace(personalHref(pid, data.member.id));
+        }}
+      />
+    );
+  }
   return (
     <main className="mx-auto min-h-dvh w-full max-w-[480px] bg-surface text-ink">
       <header className="flex items-center gap-3 border-b border-line px-5 py-4">
@@ -221,10 +248,11 @@ export function ProgressReport({
             </Button>
             <button
               type="button"
-              disabled
-              className="min-h-11 w-full cursor-default rounded-lg bg-violet-700/70 px-3 py-2 text-sm font-bold text-white"
+              disabled={!demoHelp || saving || helpSent || data.task.progress === 100}
+              onClick={() => setHelpOpen(true)}
+              className="min-h-11 w-full cursor-pointer rounded-lg bg-violet-700 px-3 py-2 text-sm font-bold text-white disabled:cursor-default disabled:opacity-70"
             >
-              我需要幫忙（即將開放）
+              {demoHelp ? (helpSent ? "已送出求助" : "我需要協助") : "我需要協助（即將開放）"}
             </button>
           </>
         )}

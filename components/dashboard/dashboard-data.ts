@@ -24,6 +24,8 @@ export type DashboardData = {
   inbox?: ReviewInbox;
   /** 「需要協調」事件（全組） */
   coordination?: CoordinationEvent[];
+  /** 全組 Mock 任務，僅供求助事件呈現。 */
+  mockHelpTasks?: CoordinationTask[];
 };
 export const demoMembers = mockMembers.members;
 
@@ -80,6 +82,7 @@ export async function loadDashboard(
       title: "多媒體人機互動",
       tasks: sortDashboardTasks(mapped.map((task) => mockDeadlineCheck(task, now))),
       coordination: buildCoordinationEvents([], new Set(), taskMap, now, passed),
+      mockHelpTasks: [...taskMap.values()],
     };
   }
   if (!id.safeParse(pid).success) throw new Error("專題識別碼不正確。");

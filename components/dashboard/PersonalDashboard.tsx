@@ -38,6 +38,17 @@ import {
 } from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
 import { CoordinationSection } from "./CoordinationSection";
+import { HelpInboxCard, HelpStatus } from "@/components/help/HelpCards";
+import {
+  readMockHelp,
+  mockHelpOutcome,
+  mockHelpCoordinationEvents,
+  replyMockHelp,
+  type MockHelpRequest,
+} from "@/components/help/mock-help";
+import { joinMockWeek2Task } from "@/components/division/week2-mock-division";
+
+const helpName = (id: string) => demoMembers.find((m) => m.id === id)?.displayName ?? "組員";
 
 const urgencyStyle: Record<Urgency, { row: string; label: string }> = {
   danger: { row: "border-l-danger bg-danger-soft", label: "text-danger" },
@@ -113,12 +124,16 @@ function TaskCard({
   now,
   pid,
   memberId,
+  helpRequest,
+  helpNow = 0,
 }: {
   task: DashboardTask;
   today: string;
   now: Date;
   pid: string;
   memberId: string;
+  helpRequest?: MockHelpRequest;
+  helpNow?: number;
 }) {
   const open = task.progress !== 100;
   const needsFrequency = open && task.reportEveryDays === null;
@@ -171,6 +186,7 @@ function TaskCard({
           </p>
         )}
       </div>
+      {open && helpRequest && <HelpStatus request={helpRequest} name={helpName} now={helpNow} />}
     </Card>
   );
 }
@@ -198,6 +214,14 @@ export function PersonalDashboard({
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState("");
+  const [helpRequests, setHelpRequests] = useState<MockHelpRequest[]>([]);
+  const [helpNow, setHelpNow] = useState(0);
+  useEffect(() => {
+    if (!demo) return;
+    const tick = () => setHelpNow(Date.now());
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [demo]);
   // 按了「已讀」就先從畫面拿掉，不等重新讀取（12/8 決議）
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const autoRead = useRef(new Set<string>());
@@ -208,6 +232,8 @@ export function PersonalDashboard({
       .then((result) => {
         if (!cancelled) {
           setData(result);
+          setHelpRequests(demo ? readMockHelp() : []);
+          setHelpNow(Date.now());
           setReviews(demo ? readReviews(pid) : []);
           setManualQuestions(demo ? readMockQuestions(pid) : []);
           setError("");
@@ -296,19 +322,54 @@ export function PersonalDashboard({
   const mockPending = demo
     ? reviews.filter((r) => r.reviewerId === memberId && r.status === "pending")
     : [];
+  const helpInbox = helpRequests.filter(
+    (r) =>
+      mockHelpOutcome(r, helpNow).kind === "waiting" &&
+      r.answers.some((a) => a.memberId === memberId && a.answer === "pending"),
+  );
+  const helpTaken = helpRequests.filter((r) => {
+    const outcome = mockHelpOutcome(r, helpNow);
+    return (
+      outcome.kind === "accepted" &&
+      outcome.helperId !== memberId &&
+      r.answers.some((a) => a.memberId === memberId && a.answer === "pending")
+    );
+  });
+  const myHelp = (taskId: string) =>
+    helpRequests.find((r) => r.taskId === taskId && r.requesterId === memberId);
+  const coordination = [
+    ...(data?.coordination ?? []),
+    ...(demo
+      ? mockHelpCoordinationEvents(helpRequests, rawData?.mockHelpTasks ?? [], helpNow, shift)
+      : []),
+  ];
   const showWelcome =
     data !== null &&
     data.tasks.length === 0 &&
     actions.length === 0 &&
+    helpInbox.length === 0 &&
+    helpTaken.length === 0 &&
     updates.length === 0 &&
     toReview.length === 0 &&
     mockPending.length === 0 &&
-    !data.coordination?.length;
+    coordination.length === 0;
 
   function refresh() {
     setLoading(true);
     setError("");
     setVersion((value) => value + 1);
+  }
+  function answerHelp(request: MockHelpRequest, answer: "accepted" | "declined") {
+    setReadError("");
+    try {
+      replyMockHelp(request.id, memberId, answer, (r, helperId) =>
+        joinMockWeek2Task(r.milestoneId, r.taskId, helperId),
+      );
+      refresh();
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : "無法回覆求助。");
+      setHelpRequests(readMockHelp());
+    }
   }
   async function markRead(notificationId: string) {
     setReadError("");
@@ -356,24 +417,38 @@ export function PersonalDashboard({
         ) : (
           data && (
             <>
-              <CoordinationSection
-                pid={pid}
-                events={data.coordination ?? []}
-                shiftMinutes={shift}
-              />
-              <Section title="需要你處理" count={actions.length}>
+              <CoordinationSection pid={pid} events={coordination} shiftMinutes={shift} />
+              <Section title="需要你處理" count={actions.length + helpInbox.length}>
                 {readError && (
                   <Banner tone="danger" title="通知操作失敗">
                     {readError}
                   </Banner>
                 )}
-                {actions.length === 0 && <Empty>目前沒有要處理的事。</Empty>}
+                {actions.length === 0 && helpInbox.length === 0 && (
+                  <Empty>目前沒有要處理的事。</Empty>
+                )}
+                {helpInbox.map((request) => (
+                  <HelpInboxCard
+                    key={request.id}
+                    request={request}
+                    name={helpName}
+                    onAnswer={(answer) => answerHelp(request, answer)}
+                  />
+                ))}
                 {actions.map((item) => (
                   <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                 ))}
               </Section>
-              <Section title="最新動態" count={updates.length}>
-                {updates.length === 0 && <Empty>目前沒有新的動態。</Empty>}
+              <Section title="最新動態" count={updates.length + helpTaken.length}>
+                {updates.length === 0 && helpTaken.length === 0 && (
+                  <Empty>目前沒有新的動態。</Empty>
+                )}
+                {helpTaken.map((request) => (
+                  <Card key={request.id} className="space-y-1 p-3">
+                    <p className="text-sm font-bold">{request.taskTitle}</p>
+                    <p className="text-xs text-ink-muted">已經有人自願幫忙了</p>
+                  </Card>
+                ))}
                 {updates.map((item) => (
                   <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                 ))}
@@ -388,6 +463,8 @@ export function PersonalDashboard({
                     now={now}
                     pid={pid}
                     memberId={memberId}
+                    helpRequest={myHelp(task.id)}
+                    helpNow={helpNow}
                   />
                 ))}
                 {completed.length > 0 && (
