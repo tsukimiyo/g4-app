@@ -287,14 +287,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "adopted_draft_id": string | null,"adopted_proposal_id": string | null,"ai_proposals": NonNullable<Json>,"ai_summary": string | null,"coordinator_id": string | null,"emailed_at": string | null,"end_vote_started_at": string | null,"end_vote_started_by": string | null,"id": string,"involved_member_ids": (string)[],"project_id": string,"proposal_version": number,"reason": string,"red_at": string | null,"resolved_at": string | null,"severity": string | null,"source_key": string,"started_at": string,"status": string | null,"task_id": string,"type": string
+                    "adopted_draft_id": string | null,"adopted_proposal_id": string | null,"ai_proposals": NonNullable<Json>,"ai_summary": string | null,"coordinator_id": string | null,"emailed_at": string | null,"end_vote_started_at": string | null,"end_vote_started_by": string | null,"id": string,"involved_member_ids": (string)[],"project_id": string,"proposal_version": number,"reason": string,"red_at": string | null,"resolved_at": string | null,"severity": string | null,"source_key": string,"started_at": string,"status": string | null,"takeover_previous_owner_ids": (string)[] | null,"task_id": string,"type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "adopted_draft_id"?: string | null,"adopted_proposal_id"?: string | null,"ai_proposals"?: NonNullable<Json>,"ai_summary"?: string | null,"coordinator_id"?: string | null,"emailed_at"?: string | null,"end_vote_started_at"?: string | null,"end_vote_started_by"?: string | null,"id"?: string,"involved_member_ids"?: (string)[],"project_id": string,"proposal_version"?: number,"reason": string,"red_at"?: string | null,"resolved_at"?: string | null,"severity"?: never,"source_key": string,"started_at"?: string,"status"?: never,"task_id": string,"type"?: string
+                    "adopted_draft_id"?: string | null,"adopted_proposal_id"?: string | null,"ai_proposals"?: NonNullable<Json>,"ai_summary"?: string | null,"coordinator_id"?: string | null,"emailed_at"?: string | null,"end_vote_started_at"?: string | null,"end_vote_started_by"?: string | null,"id"?: string,"involved_member_ids"?: (string)[],"project_id": string,"proposal_version"?: number,"reason": string,"red_at"?: string | null,"resolved_at"?: string | null,"severity"?: never,"source_key": string,"started_at"?: string,"status"?: never,"takeover_previous_owner_ids"?: (string)[] | null,"task_id": string,"type"?: string
                   }
                   Update: {
-                    "adopted_draft_id"?: string | null,"adopted_proposal_id"?: string | null,"ai_proposals"?: NonNullable<Json>,"ai_summary"?: string | null,"coordinator_id"?: string | null,"emailed_at"?: string | null,"end_vote_started_at"?: string | null,"end_vote_started_by"?: string | null,"id"?: string,"involved_member_ids"?: (string)[],"project_id"?: string,"proposal_version"?: number,"reason"?: string,"red_at"?: string | null,"resolved_at"?: string | null,"severity"?: never,"source_key"?: string,"started_at"?: string,"status"?: never,"task_id"?: string,"type"?: string
+                    "adopted_draft_id"?: string | null,"adopted_proposal_id"?: string | null,"ai_proposals"?: NonNullable<Json>,"ai_summary"?: string | null,"coordinator_id"?: string | null,"emailed_at"?: string | null,"end_vote_started_at"?: string | null,"end_vote_started_by"?: string | null,"id"?: string,"involved_member_ids"?: (string)[],"project_id"?: string,"proposal_version"?: number,"reason"?: string,"red_at"?: string | null,"resolved_at"?: string | null,"severity"?: never,"source_key"?: string,"started_at"?: string,"status"?: never,"takeover_previous_owner_ids"?: (string)[] | null,"task_id"?: string,"type"?: string
                   }
                   Relationships: [
                     {
@@ -777,6 +777,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"week3_ta_email_jobs": {
+                  Row: {
+                    "attempts": number,"event_id": string,"first_attempt_at": string,"last_error": string | null,"lease_token": string | null,"lease_until": string | null,"next_attempt_at": string,"payload": NonNullable<Json>,"provider_id": string | null,"simulated": boolean,"state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"event_id": string,"first_attempt_at"?: string,"last_error"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_attempt_at"?: string,"payload": NonNullable<Json>,"provider_id"?: string | null,"simulated": boolean,"state"?: string
+                  }
+                  Update: {
+                    "attempts"?: number,"event_id"?: string,"first_attempt_at"?: string,"last_error"?: string | null,"lease_token"?: string | null,"lease_until"?: string | null,"next_attempt_at"?: string,"payload"?: NonNullable<Json>,"provider_id"?: string | null,"simulated"?: boolean,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "week3_ta_email_jobs_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: true
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -794,6 +814,9 @@ isOneToOne: false
                            },
 "can_read_week2_channel":
 { Args: { "p_channel_id": string }; Returns: boolean
+                           },
+"claim_week3_ta_email":
+{ Args: { "p_event_id": string,"p_sender": string,"p_site_url": string }; Returns: Json
                            },
 "confirm_division_draft":
 { Args: { "p_comment": string,"p_draft_id": string,"p_expected_updated_at": string,"p_member_id": string,"p_result": string }; Returns: Json
@@ -818,6 +841,9 @@ isOneToOne: false
                            },
 "expire_week3_help":
 { Args: { "p_group_id": string }; Returns: Json
+                           },
+"finish_week3_ta_email":
+{ Args: { "p_error": string,"p_event_id": string,"p_lease_token": string,"p_provider_id": string,"p_success": boolean }; Returns: boolean
                            },
 "is_member":
 { Args: { "p_project_id": string }; Returns: boolean
@@ -905,6 +931,9 @@ isOneToOne: false
                            },
 "week2_time_travel":
 { Args: { "p_member_id": string,"p_minutes": number,"p_project_id": string }; Returns: Json
+                           },
+"week3_contribution_counts":
+{ Args: { "p_project_id": string }; Returns: Json
                            },
 "week3_coordinate_help":
 { Args: { "p_at": string,"p_group_id": string }; Returns: {
