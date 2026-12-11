@@ -84,6 +84,7 @@ export type Database = {
           allow_ai: boolean
           created_at: string
           created_by: string | null
+          event_id: string | null
           id: string
           is_default: boolean
           is_private: boolean
@@ -96,6 +97,7 @@ export type Database = {
           allow_ai?: boolean
           created_at?: string
           created_by?: string | null
+          event_id?: string | null
           id?: string
           is_default?: boolean
           is_private?: boolean
@@ -107,6 +109,7 @@ export type Database = {
           allow_ai?: boolean
           created_at?: string
           created_by?: string | null
+          event_id?: string | null
           id?: string
           is_default?: boolean
           is_private?: boolean
@@ -120,6 +123,13 @@ export type Database = {
             columns: ["created_by", "project_id"]
             isOneToOne: false
             referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "channels_event_fkey"
+            columns: ["event_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "events"
             referencedColumns: ["id", "project_id"]
           },
           {
@@ -233,6 +243,72 @@ export type Database = {
           },
           {
             foreignKeyName: "checkins_task_fkey"
+            columns: ["task_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id", "project_id"]
+          },
+        ]
+      }
+      contributions: {
+        Row: {
+          content: string
+          created_at: string
+          event_id: string | null
+          id: string
+          kind: string
+          member_id: string
+          project_id: string
+          source_key: string
+          task_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          kind: string
+          member_id: string
+          project_id: string
+          source_key: string
+          task_id?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          event_id?: string | null
+          id?: string
+          kind?: string
+          member_id?: string
+          project_id?: string
+          source_key?: string
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contributions_event_fkey"
+            columns: ["event_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "contributions_member_fkey"
+            columns: ["member_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "contributions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contributions_task_fkey"
             columns: ["task_id", "project_id"]
             isOneToOne: false
             referencedRelation: "tasks"
@@ -359,6 +435,293 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_votes: {
+        Row: {
+          choice: string
+          created_at: string
+          event_id: string
+          id: string
+          member_id: string
+          project_id: string
+          updated_at: string
+          version: number
+          vote_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          choice: string
+          created_at?: string
+          event_id: string
+          id?: string
+          member_id: string
+          project_id: string
+          updated_at?: string
+          version?: number
+          vote_type: string
+        }
+        Update: {
+          choice?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          member_id?: string
+          project_id?: string
+          updated_at?: string
+          version?: number
+          vote_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_votes_event_fkey"
+            columns: ["event_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "event_votes_member_fkey"
+            columns: ["member_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "event_votes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          adopted_draft_id: string | null
+          adopted_proposal_id: string | null
+          ai_proposals: NonNullable<Json>
+          ai_summary: string | null
+          coordinator_id: string | null
+          emailed_at: string | null
+          end_vote_started_at: string | null
+          end_vote_started_by: string | null
+          id: string
+          involved_member_ids: string[]
+          project_id: string
+          proposal_version: number
+          reason: string
+          red_at: string | null
+          resolved_at: string | null
+          severity: string | null
+          source_key: string
+          started_at: string
+          status: string | null
+          takeover_previous_owner_ids: string[] | null
+          task_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          adopted_draft_id?: string | null
+          adopted_proposal_id?: string | null
+          ai_proposals?: NonNullable<Json>
+          ai_summary?: string | null
+          coordinator_id?: string | null
+          emailed_at?: string | null
+          end_vote_started_at?: string | null
+          end_vote_started_by?: string | null
+          id?: string
+          involved_member_ids?: string[]
+          project_id: string
+          proposal_version?: number
+          reason: string
+          red_at?: string | null
+          resolved_at?: string | null
+          severity?: never
+          source_key: string
+          started_at?: string
+          status?: never
+          takeover_previous_owner_ids?: string[] | null
+          task_id: string
+          type?: string
+        }
+        Update: {
+          adopted_draft_id?: string | null
+          adopted_proposal_id?: string | null
+          ai_proposals?: NonNullable<Json>
+          ai_summary?: string | null
+          coordinator_id?: string | null
+          emailed_at?: string | null
+          end_vote_started_at?: string | null
+          end_vote_started_by?: string | null
+          id?: string
+          involved_member_ids?: string[]
+          project_id?: string
+          proposal_version?: number
+          reason?: string
+          red_at?: string | null
+          resolved_at?: string | null
+          severity?: never
+          source_key?: string
+          started_at?: string
+          status?: never
+          takeover_previous_owner_ids?: string[] | null
+          task_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_adopted_draft_fkey"
+            columns: ["adopted_draft_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "division_drafts"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "events_coordinator_fkey"
+            columns: ["coordinator_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "events_end_vote_member_fkey"
+            columns: ["end_vote_started_by", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_task_fkey"
+            columns: ["task_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id", "project_id"]
+          },
+        ]
+      }
+      help_request_groups: {
+        Row: {
+          asked_at: string
+          closed_at: string | null
+          content: string
+          event_id: string | null
+          id: string
+          project_id: string
+          requester_id: string
+          status: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asked_at?: string
+          closed_at?: string | null
+          content: string
+          event_id?: string | null
+          id?: string
+          project_id: string
+          requester_id: string
+          status?: string
+          task_id: string
+        }
+        Update: {
+          asked_at?: string
+          closed_at?: string | null
+          content?: string
+          event_id?: string | null
+          id?: string
+          project_id?: string
+          requester_id?: string
+          status?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "help_groups_event_fkey"
+            columns: ["event_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "help_groups_requester_fkey"
+            columns: ["requester_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "help_groups_task_fkey"
+            columns: ["task_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "help_request_groups_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      help_requests: {
+        Row: {
+          group_id: string
+          id: string
+          project_id: string
+          recipient_id: string
+          responded_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          id?: string
+          project_id: string
+          recipient_id: string
+          responded_at?: string | null
+          status?: string
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          project_id?: string
+          recipient_id?: string
+          responded_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "help_requests_group_fkey"
+            columns: ["group_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "help_request_groups"
+            referencedColumns: ["id", "project_id"]
+          },
+          {
+            foreignKeyName: "help_requests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "help_requests_recipient_fkey"
+            columns: ["recipient_id", "project_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id", "project_id"]
           },
         ]
       }
@@ -1054,6 +1417,57 @@ export type Database = {
           },
         ]
       }
+      week3_ta_email_jobs: {
+        Row: {
+          attempts: number
+          event_id: string
+          first_attempt_at: string
+          last_error: string | null
+          lease_token: string | null
+          lease_until: string | null
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          provider_id: string | null
+          simulated: boolean
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          event_id: string
+          first_attempt_at?: string
+          last_error?: string | null
+          lease_token?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          payload: NonNullable<Json>
+          provider_id?: string | null
+          simulated: boolean
+          state?: string
+        }
+        Update: {
+          attempts?: number
+          event_id?: string
+          first_attempt_at?: string
+          last_error?: string | null
+          lease_token?: string | null
+          lease_until?: string | null
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          provider_id?: string | null
+          simulated?: boolean
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "week3_ta_email_jobs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1083,6 +1497,10 @@ export type Database = {
       can_read_week2_channel: {
         Args: { p_channel_id: string }
         Returns: boolean
+      }
+      claim_week3_ta_email: {
+        Args: { p_event_id: string; p_sender: string; p_site_url: string }
+        Returns: Json
       }
       confirm_division_draft: {
         Args: {
@@ -1122,6 +1540,10 @@ export type Database = {
         }
         Returns: Json
       }
+      create_week3_help: {
+        Args: { p_content: string; p_member_id: string; p_task_id: string }
+        Returns: Json
+      }
       delete_week2_milestone: {
         Args: {
           p_member_id: string
@@ -1138,9 +1560,29 @@ export type Database = {
         }
         Returns: Json
       }
+      expire_week3_help: { Args: { p_group_id: string }; Returns: Json }
+      finish_week3_ta_email: {
+        Args: {
+          p_error: string
+          p_event_id: string
+          p_lease_token: string
+          p_provider_id: string
+          p_success: boolean
+        }
+        Returns: boolean
+      }
       is_member: { Args: { p_project_id: string }; Returns: boolean }
       join_project_by_invite: {
         Args: { p_code: string; p_display_name: string; p_user_id: string }
+        Returns: Json
+      }
+      link_week3_event_draft: {
+        Args: {
+          p_draft_id: string
+          p_event_id: string
+          p_expected_version: number
+          p_proposal_id: string
+        }
         Returns: Json
       }
       list_week2_my_tasks: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -1182,6 +1624,16 @@ export type Database = {
         }
         Returns: Json
       }
+      mutate_week3_event: {
+        Args: {
+          p_action: string
+          p_choice: string
+          p_event_id: string
+          p_member_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
       open_week2_draft: {
         Args: {
           p_lock_token: string
@@ -1189,6 +1641,18 @@ export type Database = {
           p_milestone_id: string
           p_project_id: string
         }
+        Returns: Json
+      }
+      publish_week3_proposals: {
+        Args: {
+          p_event_id: string
+          p_expected_version: number
+          p_proposals: Json
+        }
+        Returns: Json
+      }
+      respond_week3_help: {
+        Args: { p_action: string; p_member_id: string; p_request_id: string }
         Returns: Json
       }
       revise_week2_extract: {
@@ -1307,7 +1771,32 @@ export type Database = {
         Args: { p_member_id: string; p_minutes: number; p_project_id: string }
         Returns: Json
       }
+      week3_contribution_counts: {
+        Args: { p_project_id: string }
+        Returns: Json
+      }
+      week3_coordinate_help: {
+        Args: { p_at: string; p_group_id: string }
+        Returns: {
+          asked_at: string
+          closed_at: string | null
+          content: string
+          event_id: string | null
+          id: string
+          project_id: string
+          requester_id: string
+          status: string
+          task_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "help_request_groups"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       week3_deadline_check_at: { Args: { p_task_id: string }; Returns: string }
+      week3_event_channel: { Args: { p_event_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
