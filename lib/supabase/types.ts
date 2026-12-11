@@ -825,6 +825,9 @@ isOneToOne: false
 "join_project_by_invite":
 { Args: { "p_code": string,"p_display_name": string,"p_user_id": string }; Returns: Json
                            },
+"link_week3_event_draft":
+{ Args: { "p_draft_id": string,"p_event_id": string,"p_expected_version": number,"p_proposal_id": string }; Returns: Json
+                           },
 "list_week2_my_tasks":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -852,8 +855,14 @@ isOneToOne: false
 "merge_week2_extract":
 { Args: { "p_import_id": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
                            },
+"mutate_week3_event":
+{ Args: { "p_action": string,"p_choice": string,"p_event_id": string,"p_member_id": string,"p_version": number }; Returns: Json
+                           },
 "open_week2_draft":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
+"publish_week3_proposals":
+{ Args: { "p_event_id": string,"p_expected_version": number,"p_proposals": Json }; Returns: Json
                            },
 "respond_week3_help":
 { Args: { "p_action": string,"p_member_id": string,"p_request_id": string }; Returns: Json
@@ -917,6 +926,9 @@ isOneToOne: false
       } },
 "week3_deadline_check_at":
 { Args: { "p_task_id": string }; Returns: string
+                           },
+"week3_event_channel":
+{ Args: { "p_event_id": string }; Returns: string
                            }
           }
           Enums: {

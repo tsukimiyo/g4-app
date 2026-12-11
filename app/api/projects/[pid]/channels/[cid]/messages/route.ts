@@ -19,6 +19,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid" | "cid">) => {
     switch (error.message) {
       case "CHANNEL_NOT_FOUND": throw new ApiError(404, "CHANNEL_NOT_FOUND", "找不到聊天室");
       case "NOT_MEMBER": throw new ApiError(403, "NOT_MEMBER", "你不是這個專題的組員");
+      case "CHANNEL_READ_ONLY": throw new ApiError(409, "CHANNEL_READ_ONLY", "事件聊天室已改為唯讀");
       case "MESSAGE_INVALID": throw new ApiError(400, "VALIDATION_FAILED", "訊息內容不正確");
       default: throw error;
     }

@@ -80,6 +80,9 @@ export function failWeek2Draft(error: { code?: string; message: string }): never
   switch (error.message) {
     case "MILESTONE_REQUIRED": throw new ApiError(409, "MILESTONE_REQUIRED", "請從里程碑進入新版分工");
     case "MILESTONE_NOT_FOUND": throw new ApiError(404, "MILESTONE_NOT_FOUND", "找不到這個里程碑");
+    case "EVENT_SUBMIT_FORBIDDEN": throw new ApiError(403, "EVENT_SUBMIT_FORBIDDEN", "只有協調者可以送出此事件的分工草稿");
+    case "EVENT_EXPIRED": throw new ApiError(409, "EVENT_EXPIRED", "事件已超過處理期限");
+    case "EVENT_NOT_OPEN": throw new ApiError(409, "EVENT_NOT_OPEN", "事件已結束，不能再送出此草稿");
     case "EDIT_LOCK_LOST": throw new ApiError(409, "EDIT_LOCK_LOST", "編輯權已失效，請重新進入");
     case "DRAFT_INVALID": throw new ApiError(409, "DRAFT_INVALID", "草稿資料已不完整，請重新整理");
   }
