@@ -72,7 +72,20 @@ try {
   const [bAfter, cAfter] = await Promise.all([mine(B), mine(C)]);
   for (const m of [bAfter, cAfter]) { expect(m, 200); assert.equal(m.data.received.find((g) => g.id === gid).status, "accepted"); }
   assert.equal(await countEvents(gid), 0);
-  assert.equal(check(await admin.from("contributions").select("id").eq("task_id", t.id)).length, 0, "no unearned contribution");
+  const recordedHelp = check(
+  await admin
+    .from("contributions")
+    .select("kind,member_id")
+    .eq("task_id", t.id)
+);
+
+assert.equal(
+  recordedHelp.length,
+  1,
+  "acceptance is recorded as help, not completion"
+);
+
+assert.equal(recordedHelp[0].kind, "help");
   pass("Concurrent acceptance adds exactly one helper; others see aggregate result");
 
   const d = await task("All decline");
