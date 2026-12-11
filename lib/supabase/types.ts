@@ -807,11 +807,17 @@ isOneToOne: false
 "create_week2_channel":
 { Args: { "p_allow_ai": boolean,"p_is_private": boolean,"p_member_id": string,"p_member_ids": (string)[],"p_name": string,"p_project_id": string }; Returns: Json
                            },
+"create_week3_help":
+{ Args: { "p_content": string,"p_member_id": string,"p_task_id": string }; Returns: Json
+                           },
 "delete_week2_milestone":
 { Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: undefined
                            },
 "ensure_week2_discussion_channel":
 { Args: { "p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
+"expire_week3_help":
+{ Args: { "p_group_id": string }; Returns: Json
                            },
 "is_member":
 { Args: { "p_project_id": string }; Returns: boolean
@@ -848,6 +854,9 @@ isOneToOne: false
                            },
 "open_week2_draft":
 { Args: { "p_lock_token": string,"p_member_id": string,"p_milestone_id": string,"p_project_id": string }; Returns: Json
+                           },
+"respond_week3_help":
+{ Args: { "p_action": string,"p_member_id": string,"p_request_id": string }; Returns: Json
                            },
 "revise_week2_extract":
 { Args: { "p_draft_id": string,"p_expected_updated_at": string,"p_import_id": string,"p_lock_token": string,"p_member_id": string,"p_open_questions": Json,"p_tasks": Json }; Returns: Json
@@ -888,6 +897,24 @@ isOneToOne: false
 "week2_time_travel":
 { Args: { "p_member_id": string,"p_minutes": number,"p_project_id": string }; Returns: Json
                            },
+"week3_coordinate_help":
+{ Args: { "p_at": string,"p_group_id": string }; Returns: {
+              "asked_at": string,
+"closed_at": string | null,
+"content": string,
+"event_id": string | null,
+"id": string,
+"project_id": string,
+"requester_id": string,
+"status": string,
+"task_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "help_request_groups"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "week3_deadline_check_at":
 { Args: { "p_task_id": string }; Returns: string
                            }
