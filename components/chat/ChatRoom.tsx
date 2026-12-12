@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { PaperclipIcon, SendIcon, SlidersIcon } from "@/components/nav/icons";
 import { PageHeader } from "@/components/nav/PageHeader";
-import { Avatar, Banner, Button, buttonClass, inputClass } from "@/components/ui";
+import { Avatar, Banner, Button, inputClass } from "@/components/ui";
 import { timeLabel } from "@/lib/format-time";
 import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
+import { DivisionRow } from "./DivisionRow";
+import { EventNotice } from "./EventNotice";
 import {
   FILES_READY,
   MAX_FILE_MB,
@@ -189,17 +191,16 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         </p>
       ) : (
         <>
-          {room.channel.milestoneId && (
-            // Milestone 的討論分工聊天室（D，spec-changes #35）：連到 A 的分工頁，已選好這間聊天室
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-muted px-4 py-2">
-              <span className="text-sm text-ink-muted">討論完了嗎？</span>
-              <Link
-                href={`/p/${encodeURIComponent(pid)}/milestones/${encodeURIComponent(room.channel.milestoneId)}/division/edit?mode=add&channelId=${encodeURIComponent(cid)}`}
-                className={buttonClass({ variant: "ghost", size: "sm" })}
-              >
-                整理成分工 ›
-              </Link>
-            </div>
+          {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
+          {room.channel.allowAi && !room.channel.event && (
+            // 整理成分工（D，spec-changes #38、#44）：每個開了 AI 讀取的聊天室都有，連到 A 的分工頁。
+            // 事件聊天室不放：事件是用方案投票處理
+            <DivisionRow
+              pid={pid}
+              cid={cid}
+              milestoneId={room.channel.milestoneId}
+              lastMessageAt={lastAt}
+            />
           )}
           <div
             ref={listRef}
