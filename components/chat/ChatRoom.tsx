@@ -2,7 +2,15 @@
 
 // 聊天室：傳文字、即時收到（spec-changes #35）、傳檔案（目前只有 Mock）。owner：B
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { PaperclipIcon, SendIcon, SlidersIcon } from "@/components/nav/icons";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { Avatar, Banner, Button, inputClass } from "@/components/ui";
@@ -10,7 +18,6 @@ import { timeLabel } from "@/lib/format-time";
 import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
-import { DivisionRow } from "./DivisionRow";
 import { EventNotice } from "./EventNotice";
 import {
   FILES_READY,
@@ -25,6 +32,7 @@ import {
   type RoomChannel,
 } from "./chat-data";
 import { PAGE_SIZE, mergeLatestPage, mergeMessages, type ChatMessage } from "./chat-model";
+import { ChatMarkerRow, useChatDraft } from "./ChatDraft";
 
 type Log = { messages: ChatMessage[]; hasMore: boolean };
 
@@ -41,6 +49,8 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
+  // 上次看到的列表高度：高度變了引發的 scroll 不是組員捲的，不能拿來判斷 nearBottom
+  const listHeight = useRef(0);
   // 載入更早的訊息前，畫面離底部多遠；載入後還原，才會停在原本看的那一則
   const keepFromBottom = useRef<number | null>(null);
 
@@ -107,6 +117,19 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     }
   }, [messages, ready]);
 
+  // 分工草稿展開、收起或多了標記時，列表高度會變：原本在最底下就繼續停在最新訊息
+  useEffect(() => {
+    const list = listRef.current;
+    if (!ready || !list) return;
+    const observer = new ResizeObserver(() => {
+      listHeight.current = list.clientHeight;
+      if (nearBottom.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    for (const child of list.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [ready]);
+
   async function loadMore() {
     const first = messages[0];
     if (!first || loadingMore) return;
@@ -164,6 +187,15 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     }
   }
 
+  // 「整理成分工草稿」（E，Week 3 聊天室 agent）
+  const draft = useChatDraft({
+    pid,
+    cid,
+    channelMilestoneId: room?.channel.milestoneId ?? null,
+    messages,
+    shift,
+  });
+
   return (
     <main className="flex h-dvh flex-col">
       <PageHeader
@@ -171,13 +203,16 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         back={`/p/${encodeURIComponent(pid)}/chat`}
         right={
           room && (
-            <Link
-              href={`/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(cid)}/settings`}
-              aria-label="聊天室設定"
-              className="-m-2 p-2"
-            >
-              <SlidersIcon />
-            </Link>
+            <>
+              {draft.button}
+              <Link
+                href={`/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(cid)}/settings`}
+                aria-label="聊天室設定"
+                className="-m-2 p-2"
+              >
+                <SlidersIcon />
+              </Link>
+            </>
           )
         }
       />
@@ -192,20 +227,12 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
       ) : (
         <>
           {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
-          {room.channel.allowAi && !room.channel.event && (
-            // 整理成分工（D，spec-changes #38、#44）：每個開了 AI 讀取的聊天室都有，連到 A 的分工頁。
-            // 事件聊天室不放：事件是用方案投票處理
-            <DivisionRow
-              pid={pid}
-              cid={cid}
-              milestoneId={room.channel.milestoneId}
-              lastMessageAt={lastAt}
-            />
-          )}
+          {draft.area}
           <div
             ref={listRef}
             onScroll={(e) => {
               const el = e.currentTarget;
+              if (el.clientHeight !== listHeight.current) return;
               nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
             className="flex-1 overflow-y-auto px-4 py-4"
@@ -221,8 +248,15 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
               <p className="text-center text-sm text-ink-muted">還沒有訊息，先打聲招呼吧。</p>
             )}
             <ol aria-live="polite" className="space-y-3">
-              {messages.map((m) => (
-                <MessageRow key={m.id} message={m} people={room.people} shiftMinutes={shift} />
+              {messages.map((m, i) => (
+                <Fragment key={m.id}>
+                  <MessageRow message={m} people={room.people} shiftMinutes={shift} />
+                  {draft.markers
+                    .filter((marker) => marker.index === i)
+                    .map((marker) => (
+                      <ChatMarkerRow key={marker.tone} marker={marker} />
+                    ))}
+                </Fragment>
               ))}
             </ol>
           </div>
