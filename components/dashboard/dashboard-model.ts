@@ -299,3 +299,15 @@ export function coordinationStage(deadlineAt: string, now: Date = new Date()): C
       hours >= 1 ? `已超過 ${hours} 小時` : `已超過 ${Math.max(1, Math.floor(over / 60_000))} 分鐘`,
   };
 }
+
+/** Server owns the stage in Week 3; the clock only formats its current deadline. */
+export function coordinationDisplayStage(
+  event: { deadlineAt: string; severity?: "orange" | "red" },
+  now: Date = new Date(),
+): CoordinationStage {
+  const clock = coordinationStage(event.deadlineAt, now);
+  return {
+    ...clock,
+    escalated: event.severity === undefined ? clock.escalated : event.severity === "red",
+  };
+}

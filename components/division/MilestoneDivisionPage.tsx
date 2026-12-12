@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AiLabel } from "@/components/ui/AiLabel";
 import { Banner, Button, Card, Tag } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { todayInTaipei } from "@/lib/time";
@@ -282,6 +283,23 @@ function DraftSession({
   const [reloadRequired, setReloadRequired] = useState(false);
   const [messages, setMessages] = useState<DivisionEditorProps["messagesByIdx"]>();
   const [evidenceError, setEvidenceError] = useState(false);
+  const [aiDraftId, setAiDraftId] = useState<string | null>(null);
+  useEffect(() => {
+    if (mock || initial.importId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await createClient()
+        .from("events")
+        .select("id")
+        .eq("project_id", pid)
+        .eq("adopted_draft_id", initial.id)
+        .limit(1);
+      if (!cancelled && !error && data?.length) setAiDraftId(initial.id);
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [mock, pid, initial.id, initial.importId]);
   const [title, setTitle] = useState("");
   const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const [deadline, setDeadline] = useState("");
@@ -500,6 +518,9 @@ function DraftSession({
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs text-ink-muted">{milestone.name}</p>
+            {stage === "edit" && (initial.importId || aiDraftId === initial.id) && (
+              <AiLabel mock={mock} />
+            )}
           </div>
         </div>
         {mock && <Tag>Mock 模式</Tag>}

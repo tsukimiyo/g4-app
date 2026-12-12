@@ -27,6 +27,8 @@ import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { AiQuestionLabel } from "@/components/review/AiQuestionLabel";
 
 import { HelpRequestForm } from "@/components/help/HelpRequestForm";
+import { loadHelp, hasHelpRequest } from "@/components/help/help-data";
+import { useProjectReadRefresh } from "@/components/milestone/use-project-read-refresh";
 import { readMockHelp, mockHelpOutcome } from "@/components/help/mock-help";
 
 export function ProgressReport({
@@ -50,6 +52,15 @@ export function ProgressReport({
   const [saving, setSaving] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpSent, setHelpSent] = useState(false);
+  const [helpReadyFor, setHelpReadyFor] = useState("");
+  const [helpError, setHelpError] = useState("");
+  const [helpVersion, setHelpVersion] = useState(0);
+  useProjectReadRefresh(
+    pid,
+    "dashboard",
+    () => setHelpVersion((v) => v + 1),
+    !isMilestoneDemo(pid),
+  );
   const busy = useRef(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const back = personalHref(pid, memberId);
@@ -78,6 +89,27 @@ export function ProgressReport({
       cancelled = true;
     };
   }, [pid, taskId, memberId, kind, reviewId]);
+  useEffect(() => {
+    if (isMilestoneDemo(pid) || !data) return;
+    let cancelled = false;
+    void loadHelp(pid)
+      .then((help) => {
+        if (!cancelled) {
+          setHelpSent(hasHelpRequest(help, data.task.id));
+          setHelpReadyFor(`${pid}:${data.task.id}`);
+          setHelpError("");
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setHelpReadyFor("");
+          setHelpError(err instanceof Error ? err.message : "無法讀取求助狀態");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pid, data, helpVersion]);
   // 12/9：不分例行／自由回報，每次回報都算進目前這一期
   const noteRequired = !!data && requiresReportNote(data.task, Boolean(data.previous));
   async function submit() {
@@ -100,7 +132,7 @@ export function ProgressReport({
   const needsFrequency =
     !!data && !data.previous && data.task.reportEveryDays === null && !isMilestoneDemo(pid);
   const demoHelp = isMilestoneDemo(pid);
-  if (helpOpen && data && demoHelp) {
+  if (helpOpen && data) {
     return (
       <HelpRequestForm
         pid={pid}
@@ -246,13 +278,30 @@ export function ProgressReport({
             >
               送出回報
             </Button>
+            {helpError && (
+              <Banner tone="danger" title="無法讀取求助狀態">
+                {helpError}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => setHelpVersion((v) => v + 1)}
+                >
+                  重試
+                </button>
+              </Banner>
+            )}
             <button
               type="button"
-              disabled={!demoHelp || saving || helpSent || data.task.progress === 100}
+              disabled={
+                (!demoHelp && helpReadyFor !== `${pid}:${data.task.id}`) ||
+                saving ||
+                helpSent ||
+                data.task.progress === 100
+              }
               onClick={() => setHelpOpen(true)}
               className="min-h-11 w-full cursor-pointer rounded-lg bg-violet-700 px-3 py-2 text-sm font-bold text-white disabled:cursor-default disabled:opacity-70"
             >
-              {demoHelp ? (helpSent ? "已送出求助" : "我需要協助") : "我需要協助（即將開放）"}
+              {helpSent ? "已送出求助" : "我需要協助"}
             </button>
           </>
         )}

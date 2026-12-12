@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { eventHref, type LiveHelpItem, type DashboardHelp } from "./help-data";
 import { Button } from "@/components/ui";
 import { mockHelpOutcome, type MockHelpRequest } from "./mock-help";
 
@@ -54,6 +56,64 @@ export function HelpStatus({
         <>
           <span className="text-warn">已轉成協調事件</span>
           <span className="ml-auto text-xs text-ink-muted">查看事件（尚未開放）</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function LiveHelpInboxCard({
+  request,
+  milestoneName,
+  busy,
+  onAnswer,
+}: {
+  request: LiveHelpItem;
+  milestoneName: string;
+  busy: boolean;
+  onAnswer: (action: "accept" | "decline") => void;
+}) {
+  return (
+    <article className="space-y-2 rounded-card border border-warn bg-warn-soft p-3">
+      <h3 className="break-words text-base font-bold">{request.requesterName}需要協助</h3>
+      <p className="text-xs text-ink-muted">
+        {milestoneName}・{request.taskTitle}
+      </p>
+      <p className="whitespace-pre-wrap break-words text-sm">{request.content}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button block variant="ghost" disabled={busy} onClick={() => onAnswer("decline")}>
+          婉拒
+        </Button>
+        <Button block disabled={busy} onClick={() => onAnswer("accept")}>
+          接受
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+export function LiveHelpStatus({ request, help }: { request: LiveHelpItem; help: DashboardHelp }) {
+  const task = help.project.tasks.find((t) => t.id === request.taskId);
+  const names = task?.assigneeIds
+    .map((id) => help.project.members.find((m) => m.id === id)?.displayName ?? "組員")
+    .join("、");
+  return (
+    <div className="flex items-center gap-2 border-t border-line pt-2 text-sm font-medium">
+      {request.status === "pending" ? (
+        <span className="text-ink-muted">◷ 求助詢問中</span>
+      ) : request.status === "accepted" ? (
+        <span className="text-green-700">✓ {names ? `${names}共同負責` : "已有組員接受協助"}</span>
+      ) : (
+        <>
+          <span className="text-warn">已轉成協調事件</span>
+          {request.eventId && (
+            <Link
+              className="ml-auto text-xs underline"
+              href={eventHref(request.projectId, request.eventId)}
+            >
+              查看事件 ›
+            </Link>
+          )}
         </>
       )}
     </div>

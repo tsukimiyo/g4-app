@@ -1,12 +1,13 @@
 "use client";
 
 // owner: D（12/8 組上決議）| 個人頁最上方的「需要協調」：橘色倒數 24 小時，過了轉紅色（Agent 介入）。
-// 「我來協調」「Agent 方案」要等 Week 3 的事件頁，先顯示（尚未開放）。
+// Week 3 正式事件依後端 severity 與 deadlineAt 呈現；舊 Mock 沒有事件 ID。
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { projectNow } from "@/components/time-machine/project-clock";
-import { coordinationStage } from "./dashboard-model";
+import { coordinationDisplayStage } from "./dashboard-model";
+import { eventHref } from "@/components/help/help-data";
 import type { MockHelpCoordinationEvent } from "@/components/help/mock-help";
 
 type DisplayCoordinationEvent = CoordinationEvent | MockHelpCoordinationEvent;
@@ -36,16 +37,20 @@ function CoordinationCard({
   pid,
   event,
   shiftMinutes,
+  memberNames,
 }: {
   pid: string;
   event: DisplayCoordinationEvent;
   shiftMinutes: number;
+  memberNames?: ReadonlyMap<string, string>;
 }) {
   // 時光機：event 的時間已經加上快轉量（shiftDashboardData），「現在」也用專題時間
   const now = projectNow(shiftMinutes, useNow());
-  const stage = coordinationStage(event.deadlineAt, now);
-
-  const tone = stage.escalated
+  const stage = coordinationDisplayStage(event, now);
+  const eventId = event.eventId;
+  const red = stage.escalated;
+  const coordinating = Boolean(event.coordinatorId);
+  const tone = red
     ? {
         box: "border-danger bg-danger-soft",
         text: "text-danger",
@@ -80,13 +85,20 @@ function CoordinationCard({
           >
             {stage.label}
           </span>
-          <p className={`text-xs ${tone.text}`}>
-            {stage.escalated ? "逾時將通知助教" : "逾時將由 AI 介入"}
-          </p>
+          <p className={`text-xs ${tone.text}`}>{red ? "逾時將通知助教" : "逾時將由 AI 介入"}</p>
         </div>
       </div>
 
-      <p className="text-sm">{reasonText[event.reason]}。</p>
+      <p className="text-sm">
+        {reasonText[event.reason]}。
+        {coordinating && (
+          <span className="ml-1 text-xs font-medium text-ink-muted">
+            {event.coordinatorId && memberNames?.get(event.coordinatorId)
+              ? `${memberNames.get(event.coordinatorId)} 協調中`
+              : "協調中"}
+          </span>
+        )}
+      </p>
 
       <div className="flex gap-2">
         <Link
@@ -96,13 +108,22 @@ function CoordinationCard({
           查看任務
         </Link>
 
-        <button
-          type="button"
-          disabled
-          className="min-h-10 flex-1 cursor-not-allowed whitespace-nowrap rounded-lg bg-ink/40 px-2 text-sm font-bold text-surface"
-        >
-          {stage.escalated ? "查看 AI 方案" : "我來協調"}（尚未開放）
-        </button>
+        {eventId ? (
+          <Link
+            href={eventHref(pid, eventId)}
+            className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
+          >
+            查看事件
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="min-h-10 flex-1 cursor-not-allowed whitespace-nowrap rounded-lg bg-ink/40 px-2 text-sm font-bold text-surface"
+          >
+            {red ? "查看 AI 方案" : "我來協調"}（尚未開放）
+          </button>
+        )}
       </div>
     </article>
   );
@@ -112,11 +133,13 @@ export function CoordinationSection({
   pid,
   events,
   shiftMinutes = 0,
+  memberNames,
 }: {
   pid: string;
   events: readonly DisplayCoordinationEvent[];
   /** 時光機快轉的分鐘數（測試專題）；events 的時間要已經加上 */
   shiftMinutes?: number;
+  memberNames?: ReadonlyMap<string, string>;
 }) {
   return (
     <section aria-label="需要協調" className="space-y-2 pt-4">
@@ -132,7 +155,13 @@ export function CoordinationSection({
       {events.length === 0 && <p className="py-1 text-sm text-ink-muted">目前沒有需要協調的事。</p>}
 
       {events.map((event) => (
-        <CoordinationCard key={event.key} pid={pid} event={event} shiftMinutes={shiftMinutes} />
+        <CoordinationCard
+          key={event.key}
+          pid={pid}
+          event={event}
+          shiftMinutes={shiftMinutes}
+          memberNames={memberNames}
+        />
       ))}
     </section>
   );

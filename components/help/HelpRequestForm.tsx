@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Banner, Button, Card, Field, Textarea } from "@/components/ui";
 import { loadMilestones } from "@/components/milestone/milestone-data";
 import type { ReportData } from "@/components/report/report-data";
+import { createHelp, hasHelpRequest, loadHelp } from "./help-data";
+import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { createMockHelp } from "./mock-help";
 
 export function HelpRequestForm({
@@ -20,11 +22,20 @@ export function HelpRequestForm({
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const busy = useRef(false);
   async function submit() {
-    if (saving || !content.trim()) return;
+    if (busy.current || !content.trim()) return;
+    busy.current = true;
     setSaving(true);
     setError("");
     try {
+      if (!isMilestoneDemo(pid)) {
+        if (hasHelpRequest(await loadHelp(pid), data.task.id))
+          throw new Error("此任務已有求助紀錄，請返回個人頁查看。");
+        await createHelp(data.task.id, content);
+        onSent();
+        return;
+      }
       const project = await loadMilestones(pid);
       const task = project.tasks.find((t) => t.id === data.task.id);
       if (!task || task.progress === 100) throw new Error("此任務已不存在或已完工。");
@@ -42,6 +53,7 @@ export function HelpRequestForm({
     } catch (err) {
       setError(err instanceof Error ? err.message : "求助失敗，請重試。");
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }

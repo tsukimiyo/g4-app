@@ -15,10 +15,13 @@ import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-co
 import { pendingQuestions } from "@/components/review/question-read";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
 import { mockDeadlineCheck } from "./mock-deadline-check";
+import { loadDashboardHelp, type DashboardHelp } from "@/components/help/help-data";
 import mockMembers from "@/mocks/members.json";
 
 export type DashboardData = {
   title: string;
+  help?: DashboardHelp;
+  helpError?: string;
   tasks: DashboardTask[];
   notifications?: Notification[];
   inbox?: ReviewInbox;
@@ -98,7 +101,7 @@ export async function loadDashboard(
     .eq("id", pid)
     .maybeSingle();
   if (error || !project) throw new Error("無法讀取專題，請確認組員權限。");
-  const [response, notifications, inbox, coordination] = await Promise.all([
+  const [response, notifications, inbox, coordination, help] = await Promise.all([
     fetch("/api/tasks/mine", { cache: "no-store" }),
     includeInbox
       ? fetch(`/api/notifications?projectId=${encodeURIComponent(pid)}&limit=100`, {
@@ -110,6 +113,14 @@ export async function loadDashboard(
       : null,
     includeInbox
       ? fetch(`/api/projects/${encodeURIComponent(pid)}/coordination`, { cache: "no-store" })
+      : null,
+    includeInbox
+      ? loadDashboardHelp(pid)
+          .then((help) => ({ help, helpError: undefined }))
+          .catch((err: unknown) => ({
+            help: undefined,
+            helpError: err instanceof Error ? err.message : "無法讀取求助",
+          }))
       : null,
   ]);
   if (!response.ok) throw new Error("無法讀取我的任務，請重新整理。");
@@ -127,6 +138,7 @@ export async function loadDashboard(
   const events = coordination ? CoordinationList.parse(await coordination.json()).events : [];
   return {
     title: project.title,
+    ...help,
     tasks: sortDashboardTasks(projectTasks(result.tasks, pid)),
     notifications: noticeRows,
     coordination: events,
