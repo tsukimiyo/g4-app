@@ -4,6 +4,7 @@
 import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
+import { runEventPass } from "@/lib/events/machine";
 import { runReminderPass } from "@/lib/reviews/reminders";
 import { TimeTravelInput, TimeTravelResult } from "@/lib/schemas/week2-time-machine";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -27,10 +28,12 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
   }
   const shifted = data as { timeShiftMinutes: number; shiftedDays: number };
   const reminders = await runReminderPass(db, { projectId: pid });
+  const events = await runEventPass(db, { projectId: pid });
   return json(
     TimeTravelResult.parse({
       ...shifted,
       reminders,
+      events,
     }),
   );
 });

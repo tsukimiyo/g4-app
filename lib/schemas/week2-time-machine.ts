@@ -1,6 +1,6 @@
 // owner: D | 時光機（測試專題才能用；12/8 組上決議）。做法見 migration week2_time_machine
 import { z } from "zod";
-import { ReminderPassResult } from "./week2-reminders";
+import { EventPassResult, ReminderPassResult } from "./week2-reminders";
 
 /** 畫面上的快轉按鈕（分鐘） */
 export const TIME_TRAVEL_STEPS = [
@@ -30,6 +30,8 @@ export const TimeTravelResult = z.object({
   shiftedDays: z.number().int().nonnegative(),
   /** 快轉後馬上跑一次排程（提醒、檢查分配、錯過重新回報） */
   reminders: ReminderPassResult.omit({ ranAt: true }),
+  /** Week 3 事件排程（轉紅色、寄信給助教等） */
+  events: EventPassResult,
 });
 export type TimeTravelResult = z.infer<typeof TimeTravelResult>;
 

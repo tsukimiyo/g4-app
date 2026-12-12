@@ -9,6 +9,7 @@ import { id } from "./common";
  * - report_missed：例行回報私下提醒後 24 小時，還是沒有補回報（截止 + 26 小時）
  * - deadline_passed：任務截止日已過（截止日隔天 00:00 起），還沒完工
  * - check_missed：截止前檢查超過 12 小時還沒有回報（Week 3，spec-changes #44）
+ * - help_unanswered：求助 24 小時沒人自願幫忙，或全部婉拒（Week 3，C 的求助 RPC 開的事件）
  */
 export const CoordinationReason = z.enum([
   "disputed",
@@ -16,6 +17,7 @@ export const CoordinationReason = z.enum([
   "report_missed",
   "deadline_passed",
   "check_missed",
+  "help_unanswered",
 ]);
 export type CoordinationReason = z.infer<typeof CoordinationReason>;
 
@@ -33,8 +35,13 @@ export const CoordinationEvent = z.object({
   /** 任務負責人（任務本來就公開；檢查人身分永遠不回傳） */
   assignees: z.array(z.object({ memberId: id, displayName: z.string() })),
   startedAt: z.string(),
-  /** startedAt + 24 小時；過了還沒結束 → 紅色 */
+  /** 倒數的截止：橘色 = 開始 + 24 小時（之後轉紅色）；紅色 = 轉紅 + 24 小時（之後寄信給助教） */
   deadlineAt: z.string(),
+  // Week 3：資料來自 events 表（D 的排程寫入）。eventId 連到 B 的事件頁 /p/[pid]/events/[eventId]
+  eventId: id.optional(),
+  severity: z.enum(["orange", "red"]).optional(),
+  /** 出面協調的組員；還沒有 = null */
+  coordinatorId: id.nullable().optional(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEvent>;
 

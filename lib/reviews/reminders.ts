@@ -220,6 +220,8 @@ export type MissedReport = {
   startsAt: number;
   /** 沒做的是截止前檢查 */
   deadlineCheck: boolean;
+  /** 任務目前的負責人（事件的當事人） */
+  assigneeIds: string[];
   /** 最後一次回報的 id（沒有 = null）；再回報一次就換一個 key，事件結束 */
   lastCheckinId: string | null;
 };
@@ -270,6 +272,7 @@ export async function findMissedReports(
         period,
         startsAt: period + missedGraceMs(schedule, period),
         deadlineCheck: isDeadlineCheck(schedule, period),
+        assigneeIds: t.task_assignees.map((a) => a.member_id),
         lastCheckinId: report?.id ?? null,
       });
     }
@@ -296,7 +299,13 @@ async function remindMissedReports(db: Db, now: number, projectId?: string): Pro
   return sent;
 }
 
-export type PassedDeadline = { taskId: string; projectId: string; title: string; deadline: string };
+export type PassedDeadline = {
+  taskId: string;
+  projectId: string;
+  title: string;
+  deadline: string;
+  assigneeIds: string[];
+};
 
 /** 生效中、截止日（台北日期）已過、還沒完工的任務（不論有沒有設回報頻率） */
 export async function findPassedDeadlines(
@@ -314,13 +323,19 @@ export async function findPassedDeadlines(
   for (let i = 0; i < draftIds.length; i += 100) {
     const { data, error } = await db
       .from("tasks")
-      .select("id, project_id, title, deadline")
+      .select("id, project_id, title, deadline, task_assignees(member_id)")
       .in("draft_id", draftIds.slice(i, i + 100))
       .lt("deadline", today)
       .lt("progress", 100);
     if (error) throw error;
     for (const t of data ?? [])
-      out.push({ taskId: t.id, projectId: t.project_id, title: t.title, deadline: t.deadline });
+      out.push({
+        taskId: t.id,
+        projectId: t.project_id,
+        title: t.title,
+        deadline: t.deadline,
+        assigneeIds: t.task_assignees.map((a) => a.member_id),
+      });
   }
   return out;
 }

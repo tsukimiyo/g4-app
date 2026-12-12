@@ -156,7 +156,10 @@ try {
   assert.equal(t5.data.reminders.deadlineMissed, 2, "通知全組");
   const [late] = await passedEvents();
   assert.equal(late?.taskId, tid);
-  assert.equal(Date.parse(late.startedAt), Date.parse(`${taipei(Date.now() - DAY - MIN)}T00:00:00+08:00`) + DAY, "從截止日隔天 00:00 開始倒數");
+  // 從截止日隔天 00:00 開始倒數，但最多往前算 1 小時（Week 3：事件寫進 events 表，lib/rules/event-sync.ts）
+  const deadlineEnd = Date.parse(`${taipei(Date.now() - DAY - MIN)}T00:00:00+08:00`) + DAY;
+  assert.ok(Date.now() - Date.parse(late.startedAt) <= 62 * MIN, "最多往前算 1 小時");
+  assert.ok(Date.parse(late.startedAt) >= deadlineEnd, "從截止日隔天 00:00 之後開始");
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 60 }), 200);
   assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "deadline_missed")).length, 2, "同一件事不重複通知");
   expect(await request("/api/checkins", B, { taskId: tid, progress: 100, kind: "free" }), 201);

@@ -29,6 +29,9 @@ export const NotificationKind = z.enum([
   "report_overdue",
   "report_missed",
   "deadline_missed",
+  // Week 3（D，lib/events/machine.ts）：橘色 24 小時沒結束轉紅色；紅色 24 小時沒解決已通知助教
+  "event_red",
+  "event_emailed",
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 

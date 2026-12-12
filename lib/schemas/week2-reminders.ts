@@ -27,3 +27,18 @@ export const ReminderPassResult = z.object({
   deadlineMissed: z.number().int().nonnegative(),
 });
 export type ReminderPassResult = z.infer<typeof ReminderPassResult>;
+
+/** Week 3 事件排程（lib/events/machine.ts 的 runEventPass）：cron 與時光機的回傳 */
+export const EventPassResult = z.object({
+  /** 求助 24 小時沒人接受 → 轉成需要協調 */
+  helpExpired: z.number().int().nonnegative(),
+  /** 新開的需要協調事件 */
+  created: z.number().int().nonnegative(),
+  /** 情況自己消失、沒人協調 → 自動結束 */
+  autoResolved: z.number().int().nonnegative(),
+  /** 橘色 24 小時沒結束 → 轉紅色 */
+  turnedRed: z.number().int().nonnegative(),
+  /** 紅色 24 小時沒結束 → 寄信給助教（測試專題是模擬） */
+  emailed: z.number().int().nonnegative(),
+});
+export type EventPassResult = z.infer<typeof EventPassResult>;
