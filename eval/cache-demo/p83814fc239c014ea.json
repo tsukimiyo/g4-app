@@ -1,0 +1,139 @@
+{
+  "kind": "proposals",
+  "key": "p83814fc239c014ea",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T12:00:19.433Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "6e8f45d7-a313-4b5d-9369-5ddf49d94d5e",
+      "name": "品妤"
+    },
+    {
+      "id": "697c182b-192e-4a73-abef-c220614da0b6",
+      "name": "柏翰"
+    },
+    {
+      "id": "f36a5e58-a4ac-4c59-aa0e-266d6b7c8c6c",
+      "name": "詩涵"
+    },
+    {
+      "id": "81ff0b5d-6f54-447c-8b79-bb423956ceff",
+      "name": "育誠"
+    },
+    {
+      "id": "3ca69c28-8117-4c02-8493-021301b82d7f",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "撰寫說明文字"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "品妤協助製作設定頁",
+        "summary": "詩涵完成轉場，品妤加入製作設定頁；任務延至 12/14。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "f36a5e58-a4ac-4c59-aa0e-266d6b7c8c6c",
+                "part": "完成轉場"
+              },
+              {
+                "memberId": "6e8f45d7-a313-4b5d-9369-5ddf49d94d5e",
+                "part": "製作設定頁"
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤接設定頁",
+        "summary": "詩涵保留轉場，品妤另接設定頁；兩項工作都在 12/14 完成。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成 prototype 轉場",
+            "owners": [
+              {
+                "memberId": "f36a5e58-a4ac-4c59-aa0e-266d6b7c8c6c",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          },
+          {
+            "target": "new",
+            "title": "製作設定頁",
+            "owners": [
+              {
+                "memberId": "6e8f45d7-a313-4b5d-9369-5ddf49d94d5e",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤接手整份 prototype",
+        "summary": "品妤接手畫面、設定頁及轉場；詩涵協助育誠完成說明文字。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "6e8f45d7-a313-4b5d-9369-5ddf49d94d5e",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          },
+          {
+            "target": "t3",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "81ff0b5d-6f54-447c-8b79-bb423956ceff",
+                "part": "校訂既有文字"
+              },
+              {
+                "memberId": "f36a5e58-a4ac-4c59-aa0e-266d6b7c8c6c",
+                "part": "補寫剩餘文字"
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      }
+    ]
+  }
+}

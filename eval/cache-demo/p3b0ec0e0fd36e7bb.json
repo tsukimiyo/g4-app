@@ -1,0 +1,139 @@
+{
+  "kind": "proposals",
+  "key": "p3b0ec0e0fd36e7bb",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T12:00:46.807Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "0fae5878-1907-480a-80ff-e674e9014ca9",
+      "name": "品妤"
+    },
+    {
+      "id": "086a02ee-2719-4b40-ba07-e0dd58ad6af0",
+      "name": "柏翰"
+    },
+    {
+      "id": "b07990b8-e7e7-4588-8c94-697db36b6daf",
+      "name": "詩涵"
+    },
+    {
+      "id": "cf73e08a-e6c0-433d-bd21-d850712c4042",
+      "name": "育誠"
+    },
+    {
+      "id": "01e26f62-4eb9-45b3-8f7a-c15735d5f2ca",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "撰寫說明文字"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "品妤協助冠廷錄製剪輯",
+        "summary": "冠廷錄製、品妤剪輯；影片等 prototype 畫面完成後製作，品妤工作增加。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "01e26f62-4eb9-45b3-8f7a-c15735d5f2ca",
+                "part": "錄製畫面"
+              },
+              {
+                "memberId": "0fae5878-1907-480a-80ff-e674e9014ca9",
+                "part": "剪輯影片"
+              }
+            ],
+            "deadline": "2026-12-15"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "冠廷錄製、品妤剪輯",
+        "summary": "冠廷錄製 prototype 畫面，品妤接手剪輯並上傳，品妤工作增加。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "錄製 prototype 畫面",
+            "owners": [
+              {
+                "memberId": "01e26f62-4eb9-45b3-8f7a-c15735d5f2ca",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          },
+          {
+            "target": "new",
+            "title": "剪輯影片並上傳",
+            "owners": [
+              {
+                "memberId": "0fae5878-1907-480a-80ff-e674e9014ca9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤接手影片、冠廷協助畫面",
+        "summary": "品妤負責錄製與剪輯；冠廷協助詩涵檢查影片所需的 prototype 畫面。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "0fae5878-1907-480a-80ff-e674e9014ca9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          },
+          {
+            "target": "t3",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "b07990b8-e7e7-4588-8c94-697db36b6daf",
+                "part": "完成畫面"
+              },
+              {
+                "memberId": "01e26f62-4eb9-45b3-8f7a-c15735d5f2ca",
+                "part": "檢查畫面"
+              }
+            ],
+            "deadline": "2026-12-12"
+          }
+        ]
+      }
+    ]
+  }
+}

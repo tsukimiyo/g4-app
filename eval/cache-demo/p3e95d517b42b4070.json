@@ -1,0 +1,141 @@
+{
+  "kind": "proposals",
+  "key": "p3e95d517b42b4070",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T11:59:54.244Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "f6df25b0-8e8c-4aa8-ad17-1088c2b0baf9",
+      "name": "品妤"
+    },
+    {
+      "id": "d6baa48e-a23a-45de-948d-f6af7972f15a",
+      "name": "柏翰"
+    },
+    {
+      "id": "a4bd2889-4649-4a61-8eaa-117722cc4bde",
+      "name": "詩涵"
+    },
+    {
+      "id": "9260d92a-bd9c-4150-ac90-0852e5b9cdc9",
+      "name": "育誠"
+    },
+    {
+      "id": "92151cb1-5862-4022-8a68-77a73c34efad",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "拆分說明與文件核對",
+        "summary": "育誠處理已有頁面與文件核對，品妤補寫其餘頁面。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成首頁與登入頁說明",
+            "owners": null,
+            "deadline": "2026-12-13"
+          },
+          {
+            "target": "new",
+            "title": "完成其餘畫面說明",
+            "owners": [
+              {
+                "memberId": "f6df25b0-8e8c-4aa8-ad17-1088c2b0baf9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-16"
+          },
+          {
+            "target": "new",
+            "title": "核對順序並提供文件位置",
+            "owners": [
+              {
+                "memberId": "9260d92a-bd9c-4150-ac90-0852e5b9cdc9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-17"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤加入共同撰寫",
+        "summary": "育誠處理已有頁面，品妤補寫其餘頁面；兩人核對順序並提供文件位置。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "9260d92a-bd9c-4150-ac90-0852e5b9cdc9",
+                "part": "首頁與登入頁"
+              },
+              {
+                "memberId": "f6df25b0-8e8c-4aa8-ad17-1088c2b0baf9",
+                "part": "其餘畫面"
+              }
+            ],
+            "deadline": "2026-12-17"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤接手其餘畫面",
+        "summary": "育誠確認已有說明；品妤補寫其餘頁面、核對順序並提供文件位置。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "確認首頁與登入頁說明",
+            "owners": [
+              {
+                "memberId": "9260d92a-bd9c-4150-ac90-0852e5b9cdc9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          },
+          {
+            "target": "new",
+            "title": "補齊其餘畫面說明",
+            "owners": [
+              {
+                "memberId": "f6df25b0-8e8c-4aa8-ad17-1088c2b0baf9",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-17"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "kind": "proposals",
+  "key": "pb9ffabfba8eadfca",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T11:59:02.668Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "8867e070-4a9f-49ea-84a7-04216e5cc772",
+      "name": "品妤"
+    },
+    {
+      "id": "8fa9dbdc-8097-4157-b0c9-556ae8854437",
+      "name": "柏翰"
+    },
+    {
+      "id": "4d878218-586e-460e-be2f-00fce1a0690e",
+      "name": "詩涵"
+    },
+    {
+      "id": "a6d126ce-e2f1-4e5f-9283-0e0f4a542052",
+      "name": "育誠"
+    },
+    {
+      "id": "abc5f21e-5400-4550-a310-899117a9dcfe",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "撰寫說明文字"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "品妤與詩涵分工完成畫面",
+        "summary": "詩涵完成設定頁，品妤負責轉場；品妤需新增這項工作。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "4d878218-586e-460e-be2f-00fce1a0690e",
+                "part": "設定頁"
+              },
+              {
+                "memberId": "8867e070-4a9f-49ea-84a7-04216e5cc772",
+                "part": "畫面轉場"
+              }
+            ],
+            "deadline": "2026-12-12"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤接手必要畫面",
+        "summary": "品妤完成設定頁及必要頁面切換，省略動態轉場效果。",
+        "dropped": "動態轉場效果，保留必要頁面切換",
+        "changes": [
+          {
+            "target": "problem",
+            "title": "製作 prototype 必要畫面",
+            "owners": [
+              {
+                "memberId": "8867e070-4a9f-49ea-84a7-04216e5cc772",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-12"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤與柏翰分做畫面",
+        "summary": "品妤完成設定頁，柏翰完成轉場；兩人各新增一項工作。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成 prototype 設定頁",
+            "owners": [
+              {
+                "memberId": "8867e070-4a9f-49ea-84a7-04216e5cc772",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-12"
+          },
+          {
+            "target": "new",
+            "title": "完成 prototype 轉場",
+            "owners": [
+              {
+                "memberId": "8fa9dbdc-8097-4157-b0c9-556ae8854437",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-12"
+          }
+        ]
+      }
+    ]
+  }
+}

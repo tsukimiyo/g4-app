@@ -1,0 +1,124 @@
+{
+  "kind": "proposals",
+  "key": "p4a76c5fc47077258",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T11:59:25.030Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "37d1ffb0-e84f-49ae-8101-1da6c39e6ab6",
+      "name": "品妤"
+    },
+    {
+      "id": "bedfcc68-7c30-43ec-82a6-303e5d557dae",
+      "name": "柏翰"
+    },
+    {
+      "id": "4948df98-35bd-454f-9518-c1b330d72770",
+      "name": "詩涵"
+    },
+    {
+      "id": "cdbc730a-e37a-4265-9687-8ec2d696ad88",
+      "name": "育誠"
+    },
+    {
+      "id": "10b1c3a7-7918-4935-aa8e-e33c6c2acaef",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "撰寫說明文字"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "冠廷錄製、品妤剪輯",
+        "summary": "待 prototype 畫面完成後，冠廷錄製，品妤剪輯並上傳；品妤增加影片工作。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "10b1c3a7-7918-4935-aa8e-e33c6c2acaef",
+                "part": "錄製畫面"
+              },
+              {
+                "memberId": "37d1ffb0-e84f-49ae-8101-1da6c39e6ab6",
+                "part": "剪輯並上傳"
+              }
+            ],
+            "deadline": null
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤接手精簡影片",
+        "summary": "品妤待 prototype 畫面完成後錄製並上傳核心操作影片，期限延至 12/14。",
+        "dropped": "旁白與特效",
+        "changes": [
+          {
+            "target": "problem",
+            "title": "錄製核心操作影片",
+            "owners": [
+              {
+                "memberId": "37d1ffb0-e84f-49ae-8101-1da6c39e6ab6",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤錄製、柏翰剪輯",
+        "summary": "品妤待 prototype 畫面完成後錄製，柏翰接續剪輯上傳；影片完成日延至 12/14。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "錄製操作畫面",
+            "owners": [
+              {
+                "memberId": "37d1ffb0-e84f-49ae-8101-1da6c39e6ab6",
+                "part": null
+              }
+            ],
+            "deadline": null
+          },
+          {
+            "target": "new",
+            "title": "剪輯並上傳影片",
+            "owners": [
+              {
+                "memberId": "bedfcc68-7c30-43ec-82a6-303e5d557dae",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      }
+    ]
+  }
+}

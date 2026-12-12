@@ -1,0 +1,152 @@
+{
+  "kind": "proposals",
+  "key": "p421c010be164166c",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T11:59:39.236Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "2aab2323-2de2-4086-83ea-9b3394430a60",
+      "name": "品妤"
+    },
+    {
+      "id": "ef1ae42f-2117-405b-a834-5be69d6beb9c",
+      "name": "柏翰"
+    },
+    {
+      "id": "c7398c2a-1368-40d5-bd77-3c69ffed58ce",
+      "name": "詩涵"
+    },
+    {
+      "id": "21bb9e82-1e62-43a0-bf5a-e4129f313502",
+      "name": "育誠"
+    },
+    {
+      "id": "a5316bdb-6297-4910-b35a-920659b9370f",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "撰寫說明文字"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "詩涵與品妤拆分畫面",
+        "summary": "分別交付主要畫面、設定頁和轉場；品妤協助設定頁，轉場先確認現況。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "整理主要畫面並分享連結",
+            "owners": null,
+            "deadline": "2026-12-11"
+          },
+          {
+            "target": "new",
+            "title": "完成設定頁並更新連結",
+            "owners": [
+              {
+                "memberId": "2aab2323-2de2-4086-83ea-9b3394430a60",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          },
+          {
+            "target": "new",
+            "title": "確認並完成轉場",
+            "owners": [
+              {
+                "memberId": "c7398c2a-1368-40d5-bd77-3c69ffed58ce",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤共同負責畫面",
+        "summary": "詩涵負責主要畫面與設定頁，品妤確認並完成轉場；兩人更新連結並回報。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "c7398c2a-1368-40d5-bd77-3c69ffed58ce",
+                "part": "主要畫面與設定頁"
+              },
+              {
+                "memberId": "2aab2323-2de2-4086-83ea-9b3394430a60",
+                "part": "確認並完成轉場"
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤接手設定頁和轉場",
+        "summary": "詩涵整理主要畫面連結；品妤接手設定頁，並確認及完成轉場。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "整理主要畫面並分享連結",
+            "owners": [
+              {
+                "memberId": "c7398c2a-1368-40d5-bd77-3c69ffed58ce",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-11"
+          },
+          {
+            "target": "new",
+            "title": "完成設定頁並更新連結",
+            "owners": [
+              {
+                "memberId": "2aab2323-2de2-4086-83ea-9b3394430a60",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          },
+          {
+            "target": "new",
+            "title": "確認並完成轉場",
+            "owners": [
+              {
+                "memberId": "2aab2323-2de2-4086-83ea-9b3394430a60",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-14"
+          }
+        ]
+      }
+    ]
+  }
+}

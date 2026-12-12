@@ -1,0 +1,139 @@
+{
+  "kind": "proposals",
+  "key": "p7875e93061429e40",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T12:00:32.950Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "27b74893-6ae7-48b9-88f6-3b3bd8b654c2",
+      "name": "品妤"
+    },
+    {
+      "id": "57d56c36-69c4-48f4-811d-42b9b52b217b",
+      "name": "柏翰"
+    },
+    {
+      "id": "ee9daecc-6fd7-4dd5-a88a-63bdc3d7ce41",
+      "name": "詩涵"
+    },
+    {
+      "id": "e0c6691e-2e92-4eef-8789-1a326b84446c",
+      "name": "育誠"
+    },
+    {
+      "id": "15d5425a-058d-45cf-acc4-523f288bc0ea",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "詩涵協助核對畫面說明",
+        "summary": "育誠完成說明，詩涵依其製作的畫面核對內容；詩涵需兼顧畫面製作。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "e0c6691e-2e92-4eef-8789-1a326b84446c",
+                "part": "完成說明文字"
+              },
+              {
+                "memberId": "ee9daecc-6fd7-4dd5-a88a-63bdc3d7ce41",
+                "part": "核對畫面內容"
+              }
+            ],
+            "deadline": "2026-12-18"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "育誠寫說明、詩涵核對",
+        "summary": "育誠完成各畫面文字，詩涵依其製作的畫面核對並回報差異；詩涵需兼顧畫面製作。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成各畫面說明文字",
+            "owners": [
+              {
+                "memberId": "e0c6691e-2e92-4eef-8789-1a326b84446c",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-16"
+          },
+          {
+            "target": "new",
+            "title": "核對畫面說明並回報差異",
+            "owners": [
+              {
+                "memberId": "ee9daecc-6fd7-4dd5-a88a-63bdc3d7ce41",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-18"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "詩涵接手說明、育誠協作畫面",
+        "summary": "詩涵製作畫面，改由她完成說明；育誠轉而協助完成 prototype 畫面。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "ee9daecc-6fd7-4dd5-a88a-63bdc3d7ce41",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-19"
+          },
+          {
+            "target": "t3",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "ee9daecc-6fd7-4dd5-a88a-63bdc3d7ce41",
+                "part": "製作畫面"
+              },
+              {
+                "memberId": "e0c6691e-2e92-4eef-8789-1a326b84446c",
+                "part": "協助完成畫面"
+              }
+            ],
+            "deadline": "2026-12-16"
+          }
+        ]
+      }
+    ]
+  }
+}

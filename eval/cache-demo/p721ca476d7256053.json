@@ -1,0 +1,124 @@
+{
+  "kind": "proposals",
+  "key": "p721ca476d7256053",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T11:59:11.168Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "89f6d761-5190-4879-a4ea-a0d264675e9a",
+      "name": "品妤"
+    },
+    {
+      "id": "070b465c-c542-46e3-939b-7fa1683063ae",
+      "name": "柏翰"
+    },
+    {
+      "id": "b74c294e-be73-413c-b3ac-93575a77096c",
+      "name": "詩涵"
+    },
+    {
+      "id": "e4207c68-62e9-41c6-8ee0-09792a761b99",
+      "name": "育誠"
+    },
+    {
+      "id": "0d0bec7e-d96c-4b1a-a1a3-7c9bf1579a01",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "錄製影片"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "品妤與育誠分寫畫面說明",
+        "summary": "依畫面順序分前後半補齊說明，品妤加入分工。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "e4207c68-62e9-41c6-8ee0-09792a761b99",
+                "part": "前半畫面說明"
+              },
+              {
+                "memberId": "89f6d761-5190-4879-a4ea-a0d264675e9a",
+                "part": "後半畫面說明"
+              }
+            ],
+            "deadline": "2026-12-15"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤接手基本畫面說明",
+        "summary": "品妤接手並補齊各畫面基本功能與操作說明，範圍縮小。",
+        "dropped": "進階操作示例與延伸背景說明",
+        "changes": [
+          {
+            "target": "problem",
+            "title": "撰寫畫面基本說明",
+            "owners": [
+              {
+                "memberId": "89f6d761-5190-4879-a4ea-a0d264675e9a",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "品妤柏翰分寫畫面說明",
+        "summary": "依畫面順序分前後半，各自補齊既有草稿；品妤和柏翰工作增加。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "補完前半畫面說明",
+            "owners": [
+              {
+                "memberId": "89f6d761-5190-4879-a4ea-a0d264675e9a",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          },
+          {
+            "target": "new",
+            "title": "補完後半畫面說明",
+            "owners": [
+              {
+                "memberId": "070b465c-c542-46e3-939b-7fa1683063ae",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-15"
+          }
+        ]
+      }
+    ]
+  }
+}

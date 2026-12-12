@@ -1,0 +1,141 @@
+{
+  "kind": "proposals",
+  "key": "pd09384c796e6a9cc",
+  "promptVersion": "v7",
+  "model": "gpt-6.1-terra",
+  "createdAt": "2026-12-12T12:00:06.901Z",
+  "today": "2026-12-11",
+  "members": [
+    {
+      "id": "a8847858-2900-4d31-8ee5-4579ece10d73",
+      "name": "品妤"
+    },
+    {
+      "id": "2730a301-fabb-47ed-875a-0abef28df108",
+      "name": "柏翰"
+    },
+    {
+      "id": "ef0850ab-7fba-42e7-a855-6f35e05f3837",
+      "name": "詩涵"
+    },
+    {
+      "id": "3d2ec4ce-704d-46a9-b376-2f6b96590c59",
+      "name": "育誠"
+    },
+    {
+      "id": "b81da550-dd16-4ee5-9e26-a4150bd7b64e",
+      "name": "冠廷"
+    }
+  ],
+  "otherTasks": [
+    {
+      "key": "t1",
+      "title": "整理教授 feedback"
+    },
+    {
+      "key": "t2",
+      "title": "修改流程圖"
+    },
+    {
+      "key": "t3",
+      "title": "製作 prototype 畫面"
+    },
+    {
+      "key": "t4",
+      "title": "撰寫說明文字"
+    }
+  ],
+  "output": {
+    "proposals": [
+      {
+        "template": "a",
+        "title": "冠廷分段完成影片",
+        "summary": "冠廷先上傳腳本，12/12錄影，再整理上傳影片；工作仍由冠廷負責。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成並上傳影片腳本",
+            "owners": null,
+            "deadline": "2026-12-11"
+          },
+          {
+            "target": "new",
+            "title": "錄製影片素材",
+            "owners": [
+              {
+                "memberId": "b81da550-dd16-4ee5-9e26-a4150bd7b64e",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-12"
+          },
+          {
+            "target": "new",
+            "title": "整理並上傳影片",
+            "owners": [
+              {
+                "memberId": "b81da550-dd16-4ee5-9e26-a4150bd7b64e",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          }
+        ]
+      },
+      {
+        "template": "b",
+        "title": "品妤協助冠廷錄影",
+        "summary": "冠廷上傳腳本並錄影，品妤協錄及上傳影片；12/12開錄，品妤工作增加。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": null,
+            "owners": [
+              {
+                "memberId": "b81da550-dd16-4ee5-9e26-a4150bd7b64e",
+                "part": "上傳腳本及錄影"
+              },
+              {
+                "memberId": "a8847858-2900-4d31-8ee5-4579ece10d73",
+                "part": "協錄及上傳影片"
+              }
+            ],
+            "deadline": null
+          }
+        ]
+      },
+      {
+        "template": "c",
+        "title": "冠廷交腳本品妤接錄影",
+        "summary": "冠廷上傳已寫好的腳本，品妤12/12開始錄影並上傳影片，品妤工作增加。",
+        "dropped": null,
+        "changes": [
+          {
+            "target": "problem",
+            "title": "完成並上傳影片腳本",
+            "owners": [
+              {
+                "memberId": "b81da550-dd16-4ee5-9e26-a4150bd7b64e",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-11"
+          },
+          {
+            "target": "new",
+            "title": "錄製並上傳影片",
+            "owners": [
+              {
+                "memberId": "a8847858-2900-4d31-8ee5-4579ece10d73",
+                "part": null
+              }
+            ],
+            "deadline": "2026-12-13"
+          }
+        ]
+      }
+    ]
+  }
+}
