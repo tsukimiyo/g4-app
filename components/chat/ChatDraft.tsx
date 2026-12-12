@@ -7,9 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AiLabel } from "@/components/ui/AiLabel";
 import { Banner, Button, cx } from "@/components/ui";
-import { shiftIso } from "@/components/time-machine/display-time";
 import { projectNow } from "@/components/time-machine/project-clock";
-import { timeLabel } from "@/lib/format-time";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import { MOCK_MODE } from "@/lib/mock-mode";
 import { todayInTaipei } from "@/lib/time";
@@ -161,7 +159,6 @@ export function useChatDraft({
   const activeMid = sessionMid ?? pending?.milestoneId ?? null;
   const milestone = data?.milestones.find((m) => m.id === activeMid) ?? null;
   const nameOf = (mid: string) => data?.milestones.find((m) => m.id === mid)?.name ?? "Milestone";
-  const timeOf = (iso: string) => timeLabel(shiftIso(iso, shift), projectNow(shift));
 
   // 草稿摘要：這次的變動幾項、幾項還沒負責人（從伺服器上的草稿算，收起時也看得到）
   const pendingActive = pending ? (data?.activeByMilestone.get(pending.milestoneId) ?? []) : [];
@@ -184,7 +181,7 @@ export function useChatDraft({
     if (!data.allowAi) {
       setMessage({
         tone: "info",
-        text: "這個聊天室沒有開啟 AI 讀取聊天紀錄，可以在聊天室設定裡開啟。",
+        text: "請先到聊天室設定開啟 AI 讀取。",
       });
       return;
     }
@@ -199,7 +196,7 @@ export function useChatDraft({
 
   function collapse() {
     if (busy && !wantGenerate) return; // 整理到一半不要收起，免得看不到結果
-    if (unsaved && !window.confirm("還有修改沒存到，確定收起？")) return;
+    if (unsaved && !window.confirm("修改還沒存好，確定收起？")) return;
     setOpen(false);
     setWantGenerate(false);
   }
@@ -221,7 +218,7 @@ export function useChatDraft({
     setOpen(false);
     setSessionMid(null);
     setWantGenerate(false);
-    setMessage({ tone: "info", text: "這份草稿剛剛由其他組員提交了。" });
+    setMessage({ tone: "info", text: "草稿已由其他組員提交。" });
     reload();
   }, [reload]);
 
@@ -268,11 +265,13 @@ export function useChatDraft({
             "bg-info-soft",
           )}
         >
+          <AiLabel />
           <span className="min-w-0 flex-1">
+            {" "}
             {pending && pending.milestoneId === milestone.id
-              ? `全組共用草稿 → ${milestone.name}・${changeCount} 項・整理到 ${timeOf(pending.until)}` +
-                (missingOwner ? `・${missingOwner} 項待選負責人` : "")
-              : `「${milestone.name}」的分工草稿`}
+              ? `${milestone.name} 草稿・${changeCount} 項` +
+                (missingOwner ? `・${missingOwner} 項沒人負責` : "")
+              : `${milestone.name} 草稿`}
           </span>
           <span aria-hidden="true" className="text-xs">
             {open ? "收起 ▴" : "展開 ▾"}
@@ -284,10 +283,8 @@ export function useChatDraft({
           aria-label="選擇 Milestone"
           className="relative z-10 flex flex-col gap-2.5 border-b border-line bg-surface-muted px-4 pt-3.5 pb-4 shadow-lg"
         >
-          <p className="text-[15px] font-bold">這份草稿要套用到哪個 Milestone？</p>
-          <p className="text-xs text-ink-muted">
-            選好才會開始整理。之後按「更新草稿」都會用同一個 Milestone。
-          </p>
+          <p className="text-[15px] font-bold">整理到哪個 Milestone？</p>
+
           {pickable.length === 0 && (
             <p className="text-sm text-ink-muted">還沒有 Milestone，請先到 Milestone 頁新增。</p>
           )}
@@ -305,7 +302,7 @@ export function useChatDraft({
               <span className="text-sm font-bold">
                 {m.name}
                 {m.id === channelMilestoneId && (
-                  <span className="ml-2 text-xs font-normal text-info">這間聊天室的 Milestone</span>
+                  <span className="ml-2 text-xs font-normal text-info">本聊天室</span>
                 )}
               </span>
               <span className="text-xs text-ink-muted">
@@ -324,12 +321,6 @@ export function useChatDraft({
           aria-label="分工草稿"
           className="relative z-10 max-h-[70dvh] space-y-3 overflow-y-auto border-b border-line bg-surface-muted px-4 pt-3 pb-4 shadow-lg"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <AiLabel />
-            <span className="text-xs text-ink-muted">
-              AI 讀上次送出分工後的聊天訊息整理；組員改過的欄位，按「更新草稿」也不會被蓋掉
-            </span>
-          </div>
           <ChatDraftSession
             key={milestone.id}
             pid={pid}
@@ -370,7 +361,7 @@ export function useChatDraft({
       )}
       {submitted && (
         <div className="mx-4 mt-2 space-y-1 rounded-xl bg-ok-soft px-3 py-2 text-sm">
-          <p>已提交到「{nameOf(submitted.mid)}」。新任務要先設定回報頻率，組員才能回報。</p>
+          <p>已提交到「{nameOf(submitted.mid)}」</p>
           <div className="flex gap-3 text-xs">
             <Link
               href={`${milestoneHref(pid, submitted.mid)}/division/frequency?draftId=${encodeURIComponent(submitted.draftId)}`}
@@ -400,7 +391,7 @@ export function useChatDraft({
     markers.push({
       index: markerIndex(messages, pending.until),
       tone: "draft",
-      text: `草稿整理到這裡（${changeCount} 項）`,
+      text: "整理到這裡",
     });
   }
 

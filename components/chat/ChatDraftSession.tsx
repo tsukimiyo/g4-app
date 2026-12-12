@@ -81,7 +81,7 @@ type View = { server: Week2Draft | null; tasks: DraftTask[] };
 
 const SAVE_DELAY_MS = 800;
 const RETRY_DELAY_MS = 3000;
-const NO_NEW = "上次送出分工之後，聊天室還沒有新的訊息。";
+const NO_NEW = "沒有新訊息可以整理。";
 
 const KIND_LABEL: Record<TaskKind, { text: string; className: string }> = {
   add: { text: "草稿・新增", className: "bg-ok-soft text-ok" },
@@ -266,7 +266,7 @@ export function ChatDraftSession({
       if (cause instanceof LeaseCancelledError || gone.current) return;
       if (cause instanceof DraftClosedError) onClosed();
       else {
-        setError(`${errorMessage(cause)} 會自動再試一次。`);
+        setError(`${errorMessage(cause)} 會自動重試。`);
         setRetries((n) => n + 1); // 合併後重存是安全的：已經存進去的修改不會重複
       }
     } finally {
@@ -428,8 +428,7 @@ export function ChatDraftSession({
 
   async function submit() {
     if (readOnly || unsaved || job !== null || !tasks.length || blocking.length) return;
-    if (!window.confirm(`送出後「${milestone.name}」的分工立即生效，不需全組確認。確定送出？`))
-      return;
+    if (!window.confirm(`提交後「${milestone.name}」的分工會立即生效，確定嗎？`)) return;
     if (!start("submit")) return;
     try {
       const draftId = await withMilestoneLease(
@@ -447,7 +446,7 @@ export function ChatDraftSession({
         lease,
       );
       if (draftId === null) {
-        setError("剛剛有人改了這份草稿，請看一下最新內容再提交。");
+        setError("有人剛改過草稿，確認後再提交。");
       } else {
         writeSeenDraft(draftId, null);
         onSubmitted(draftId);
@@ -456,8 +455,8 @@ export function ChatDraftSession({
       if (cause instanceof LeaseCancelledError) return;
       if (cause instanceof DraftClosedError) onClosed();
       else if (cause instanceof Week2ApiError && cause.code === "DRAFT_HAS_WARNINGS")
-        setError("分工還有問題，請先處理上方的提醒。");
-      else setError(`${errorMessage(cause)} 請先確認分工表目前的狀態，再決定要不要重新提交。`);
+        setError("請先處理上方的提醒。");
+      else setError(`${errorMessage(cause)} 請先看分工表是否已更新，再重試。`);
     } finally {
       end();
     }
@@ -499,20 +498,18 @@ export function ChatDraftSession({
               <Avatar key={m.id} member={m} size="xs" />
             ))}
           </span>
-          {here.map((m) => m.displayName).join("、")} 也在看這份草稿
+          {here.map((m) => m.displayName).join("、")} 也在看
         </div>
       )}
       {(generating || integratingName) && (
         <p role="status" className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info">
-          {generating
-            ? "AI 正在整理聊天室的新訊息…"
-            : `${integratingName} 正在用 AI 整理，完成後會自動更新，再繼續編輯。`}
+          {generating ? "AI 整理中…" : `${integratingName} 正在用 AI 整理…`}
         </p>
       )}
       {blockedBy && (
         <p role="status" className="rounded-lg bg-warn-soft px-3 py-2 text-sm">
-          {blockedBy} 正在編輯「{milestone.name}」的分工，對方完成後會自動
-          {job === "generate" ? "開始整理" : job === "submit" ? "提交" : "儲存你的修改"}。
+          {blockedBy} 正在編輯，結束後會自動
+          {job === "generate" ? "整理" : job === "submit" ? "提交" : "儲存"}。
         </p>
       )}
       {loadError && <Banner tone="danger" title={loadError} />}
@@ -531,7 +528,7 @@ export function ChatDraftSession({
       ) : (
         <>
           {changed.length === 0 && !working && tasks.length > 0 && (
-            <p className="text-sm text-ink-muted">這份草稿還沒有變動。</p>
+            <p className="text-sm text-ink-muted">沒有變動</p>
           )}
           {/* AI 還沒整理完時不要顯示空的清單，看起來會像整理完卻沒有結果 */}
           {(changed.length > 0 || (tasks.length === 0 && !working)) && (
@@ -573,7 +570,7 @@ export function ChatDraftSession({
           )}
           {removed.length > 0 && (
             <p className="text-xs text-ink-muted">
-              送出後會刪除：{removed.map((t) => t.title).join("、")}
+              提交後會刪除：{removed.map((t) => t.title).join("、")}
             </p>
           )}
         </>
@@ -585,11 +582,7 @@ export function ChatDraftSession({
       )}
       {view.server && !working && (
         <p role="status" className="text-xs text-ink-muted">
-          {job === "save" && !blockedBy
-            ? "儲存中…"
-            : dirty
-              ? "還沒儲存"
-              : "已儲存・全組都可以一起改"}
+          {job === "save" && !blockedBy ? "儲存中…" : dirty ? "還沒儲存" : "已儲存"}
         </p>
       )}
       <div className="flex gap-2">
