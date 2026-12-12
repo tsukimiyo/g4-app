@@ -1,0 +1,65 @@
+{
+  "id": "disputed-twice",
+  "note": "回報被質疑兩次：兩次疑問都問結論和 demo 截圖（方案要依疑問拆或改派這兩塊）；品妤手上的都做完了（最有空）",
+  "today": "2026-12-11",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "製作期中簡報",
+      "owners": ["思妤"],
+      "deadline": "2026-12-13",
+      "progress": 80
+    },
+    {
+      "title": "製作可點擊原型",
+      "owners": ["品妤"],
+      "deadline": "2026-12-08",
+      "progress": 100
+    },
+    {
+      "title": "串接後端 API",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-13",
+      "progress": 60
+    },
+    {
+      "title": "錄製 demo 影片",
+      "owners": ["家豪"],
+      "deadline": "2026-12-14",
+      "progress": 30
+    }
+  ],
+  "problem": "製作期中簡報",
+  "reason": "disputed",
+  "latestNote": "大部分做完了，還在整理",
+  "reportHistory": [
+    {
+      "kind": "report",
+      "at": "2026-12-09T21:00:00+08:00",
+      "progress": 75,
+      "note": "簡報大部分做完了"
+    },
+    {
+      "kind": "question",
+      "at": "2026-12-10T09:10:00+08:00",
+      "text": "可以附上目前的簡報連結嗎？想確認結論和 demo 截圖的部分"
+    },
+    {
+      "kind": "rereport",
+      "at": "2026-12-10T20:40:00+08:00",
+      "progress": 75,
+      "note": "大部分做完了，還在整理"
+    },
+    {
+      "kind": "question",
+      "at": "2026-12-11T08:30:00+08:00",
+      "text": "雲端上還是只有前 6 頁，結論和 demo 截圖目前完成了嗎？"
+    }
+  ],
+  "shouldMention": [["結論"], ["截圖"]]
+}

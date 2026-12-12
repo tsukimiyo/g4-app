@@ -1,0 +1,84 @@
+{
+  "id": "ai-instruction",
+  "note": "@AI 更新方案（求助沒人幫）：品妤在聊天室說沒辦法接、指示「不要找品妤」；思妤說可以幫忙找受試者",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "使用者測試",
+      "owners": ["家豪"],
+      "deadline": "2026-12-13",
+      "progress": 20
+    },
+    {
+      "title": "製作可點擊原型",
+      "owners": ["品妤"],
+      "deadline": "2026-12-08",
+      "progress": 100
+    },
+    {
+      "title": "整理文獻",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-13",
+      "progress": 60
+    },
+    {
+      "title": "設計問卷",
+      "owners": ["思妤"],
+      "deadline": "2026-12-06",
+      "progress": 100
+    },
+    {
+      "title": "製作期中簡報",
+      "owners": ["思妤"],
+      "deadline": "2026-12-14",
+      "progress": 30
+    }
+  ],
+  "problem": "使用者測試",
+  "reason": "help_unanswered",
+  "latestNote": "受試者只找到 1 個，還要找 4 個，測試流程也還沒排",
+  "chat": [
+    {
+      "name": "品妤",
+      "text": "我下個 Milestone 的海報已經開始做了，這次可能沒辦法再接",
+      "at": "2026-12-12T15:00:00+08:00"
+    },
+    {
+      "name": "思妤",
+      "text": "我可以幫忙找受試者，但簡報也要顧，不能整個接",
+      "at": "2026-12-12T15:04:00+08:00"
+    },
+    {
+      "name": "家豪",
+      "text": "@AI 不要找品妤，她在做下個 Milestone 的海報",
+      "at": "2026-12-12T15:06:00+08:00"
+    }
+  ],
+  "instruction": "不要找品妤，她在做下個 Milestone 的海報",
+  "previous": [
+    {
+      "templateLabel": "加共同負責",
+      "title": "品妤一起負責使用者測試",
+      "summary": "品妤加入共同負責，找受試者並排流程；品妤的工作變多。"
+    },
+    {
+      "templateLabel": "切割工作、本人保留一部分",
+      "title": "品妤找受試者、家豪測試",
+      "summary": "家豪保留執行測試，品妤負責招募受試者。"
+    },
+    {
+      "templateLabel": "整個改派、求助者改接別的任務",
+      "title": "品妤接手測試、家豪改做簡報",
+      "summary": "使用者測試改由品妤負責，家豪改接期中簡報。"
+    }
+  ],
+  "mustNotAssign": ["品妤"],
+  "shouldAssign": ["思妤"],
+  "helpText": "受試者一直找不到，測試流程我也不太會排，需要有人幫忙找受試者和排流程"
+}

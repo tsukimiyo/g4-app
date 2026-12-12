@@ -1,0 +1,48 @@
+{
+  "id": "help-unanswered",
+  "note": "求助沒人幫：品妤手上的工作都做完了（最有空）；婉拒過的人也可以找",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "使用者測試",
+      "owners": ["家豪"],
+      "deadline": "2026-12-13",
+      "progress": 20
+    },
+    {
+      "title": "製作可點擊原型",
+      "owners": ["品妤"],
+      "deadline": "2026-12-08",
+      "progress": 100
+    },
+    {
+      "title": "整理文獻",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-13",
+      "progress": 60
+    },
+    {
+      "title": "設計問卷",
+      "owners": ["思妤"],
+      "deadline": "2026-12-06",
+      "progress": 100
+    },
+    {
+      "title": "製作期中簡報",
+      "owners": ["思妤"],
+      "deadline": "2026-12-14",
+      "progress": 30
+    }
+  ],
+  "problem": "使用者測試",
+  "reason": "help_unanswered",
+  "latestNote": "受試者只找到 1 個，還要找 4 個，測試流程也還沒排",
+  "chat": [],
+  "helpText": "受試者一直找不到，測試流程我也不太會排，需要有人幫忙找受試者和排流程"
+}

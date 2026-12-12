@@ -1,0 +1,70 @@
+{
+  "id": "demo-disputed-text",
+  "note": "demo 專題（script-silent-member）：回報被質疑兩次，問題任務「撰寫說明文字」（育誠）",
+  "today": "2026-12-11",
+  "milestone": {
+    "name": "期末專題",
+    "startDate": "2026-11-30",
+    "endDate": "2026-12-20"
+  },
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "tasks": [
+    {
+      "title": "整理教授 feedback",
+      "owners": ["品妤"],
+      "deadline": "2026-12-04",
+      "progress": 100
+    },
+    {
+      "title": "修改流程圖",
+      "owners": ["柏翰"],
+      "deadline": "2026-12-07",
+      "progress": 100
+    },
+    {
+      "title": "製作 prototype 畫面",
+      "owners": ["詩涵"],
+      "deadline": "2026-12-10",
+      "progress": 80
+    },
+    {
+      "title": "撰寫說明文字",
+      "owners": ["育誠"],
+      "deadline": "2026-12-10",
+      "progress": 50
+    },
+    {
+      "title": "錄製影片",
+      "owners": ["冠廷"],
+      "deadline": "2026-12-13",
+      "progress": 0
+    }
+  ],
+  "problem": "撰寫說明文字",
+  "reason": "disputed",
+  "latestNote": "寫了一半，還在改",
+  "reportHistory": [
+    {
+      "kind": "report",
+      "at": "2026-12-09T21:00:00+08:00",
+      "progress": 50,
+      "note": "每個畫面的說明寫了一半"
+    },
+    {
+      "kind": "question",
+      "at": "2026-12-10T09:00:00+08:00",
+      "text": "說明文字放在哪個檔案？想對一下畫面順序"
+    },
+    {
+      "kind": "rereport",
+      "at": "2026-12-10T21:00:00+08:00",
+      "progress": 50,
+      "note": "寫了一半，還在改"
+    },
+    {
+      "kind": "question",
+      "at": "2026-12-11T08:30:00+08:00",
+      "text": "文件裡只有首頁和登入頁的說明，其他頁目前寫了嗎？"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "relevance",
+  "note": "有人消失，相關的人不是最有空的人：思妤最有空但做的是問卷；品妤拍了 demo 畫面、宥廷上個 Milestone 剪過宣傳影片（至少一個方案要找品妤）",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "剪輯 demo 影片",
+      "owners": ["家豪"],
+      "deadline": "2026-12-13",
+      "progress": 30
+    },
+    {
+      "title": "拍攝 demo 畫面",
+      "owners": ["品妤"],
+      "deadline": "2026-12-09",
+      "progress": 100
+    },
+    {
+      "title": "製作海報",
+      "owners": ["品妤"],
+      "deadline": "2026-12-14",
+      "progress": 70
+    },
+    {
+      "title": "設計問卷",
+      "owners": ["思妤"],
+      "deadline": "2026-12-06",
+      "progress": 100
+    },
+    {
+      "title": "串接後端 API",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-13",
+      "progress": 40
+    }
+  ],
+  "pastTasks": [
+    {
+      "title": "剪輯宣傳影片",
+      "owners": ["宥廷"]
+    },
+    {
+      "title": "訪談受試者",
+      "owners": ["思妤"]
+    }
+  ],
+  "problem": "剪輯 demo 影片",
+  "reason": "report_missed",
+  "latestNote": "素材都匯進去了，開頭剪好，還沒配字幕跟音樂",
+  "shouldAssign": ["品妤"]
+}

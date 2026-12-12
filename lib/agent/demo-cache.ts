@@ -87,7 +87,10 @@ export async function readDemoCache(
   return { ...file, output: LlmDivisionOutput.parse(file.output) };
 }
 
-export async function writeDemoCache(file: DemoCacheFile): Promise<string> {
+/** 分工抽取（DemoCacheFile）與紅色方案（ProposalsCacheFile）的快取都用這個寫 */
+export async function writeDemoCache(
+  file: DemoCacheFile | { kind: "proposals"; key: string },
+): Promise<string> {
   await mkdir(CACHE_DIR, { recursive: true });
   const filePath = path.join(CACHE_DIR, `${file.key}.json`);
   await writeFile(filePath, `${JSON.stringify(file, null, 2)}\n`, "utf8");

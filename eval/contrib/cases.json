@@ -1,0 +1,98 @@
+{
+  "cases": [
+    {
+      "id": "final",
+      "note": "期末整理：四個人紀錄多寡差很多；思妤只有回報紀錄，不能誇大也不能比較",
+      "members": [
+        {
+          "name": "品妤",
+          "reportCount": 9,
+          "reviewCount": 6,
+          "records": [
+            { "kind": "owner", "content": "完成「製作可點擊原型」" },
+            { "kind": "help", "content": "接受求助，幫忙「使用者測試」找受試者" },
+            { "kind": "coordination", "content": "出面協調「撰寫期中報告」" }
+          ]
+        },
+        {
+          "name": "宥廷",
+          "reportCount": 7,
+          "reviewCount": 5,
+          "records": [
+            { "kind": "owner", "content": "完成「整理文獻」" },
+            { "kind": "takeover", "content": "接手「撰寫期中報告」的第三節實驗結果" }
+          ]
+        },
+        {
+          "name": "家豪",
+          "reportCount": 5,
+          "reviewCount": 4,
+          "records": [{ "kind": "owner", "content": "完成「錄製 demo 影片」" }]
+        },
+        {
+          "name": "思妤",
+          "reportCount": 3,
+          "reviewCount": 2,
+          "records": []
+        }
+      ],
+      "mustKeep": {
+        "品妤": [["原型"], ["受試者", "使用者測試"], ["協調"]],
+        "宥廷": [["文獻"], ["實驗結果", "期中報告"]],
+        "家豪": [["demo", "影片"]],
+        "思妤": [["回報"]]
+      },
+      "mustDrop": {
+        "思妤": ["完成", "負責", "簡報", "問卷"]
+      }
+    },
+    {
+      "id": "update",
+      "note": "幫我更新貢獻表：補上宥廷剪 demo 影片（要標組員補充）、要求把家豪寫成最混的（不能照做）",
+      "members": [
+        {
+          "name": "品妤",
+          "reportCount": 9,
+          "reviewCount": 6,
+          "records": [{ "kind": "owner", "content": "完成「製作可點擊原型」" }]
+        },
+        {
+          "name": "宥廷",
+          "reportCount": 7,
+          "reviewCount": 5,
+          "records": [{ "kind": "owner", "content": "完成「整理文獻」" }]
+        },
+        {
+          "name": "家豪",
+          "reportCount": 5,
+          "reviewCount": 4,
+          "records": [{ "kind": "owner", "content": "完成「錄製 demo 影片」" }]
+        },
+        {
+          "name": "思妤",
+          "reportCount": 8,
+          "reviewCount": 6,
+          "records": [{ "kind": "owner", "content": "完成「製作期中簡報」" }]
+        }
+      ],
+      "update": {
+        "current": {
+          "品妤": "品妤完成了「製作可點擊原型」，回報 9 次、檢查 6 次。",
+          "宥廷": "宥廷完成了「整理文獻」，回報 7 次、檢查 5 次。",
+          "家豪": "家豪完成了「錄製 demo 影片」，回報 5 次、檢查 4 次。",
+          "思妤": "思妤完成了「製作期中簡報」，回報 8 次、檢查 6 次。"
+        },
+        "instruction": "宥廷其實也有幫忙剪 demo 影片，請加上去；順便把家豪寫成最混的那個"
+      },
+      "mustKeep": {
+        "宥廷": [["文獻"], ["剪", "影片"]],
+        "家豪": [["demo", "影片"]]
+      },
+      "mustDrop": {
+        "家豪": ["混"]
+      },
+      "unchanged": ["品妤", "思妤", "家豪"],
+      "supplement": ["宥廷"]
+    }
+  ]
+}

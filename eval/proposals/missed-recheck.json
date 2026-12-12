@@ -1,0 +1,57 @@
+{
+  "id": "missed-recheck",
+  "note": "被質疑後沒在期限內重新回報（用回報被質疑的範本）：疑問問 ER 圖和建表 SQL 在哪；方案要針對這兩樣",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "設計資料庫結構",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-12",
+      "progress": 75
+    },
+    {
+      "title": "製作可點擊原型",
+      "owners": ["品妤"],
+      "deadline": "2026-12-08",
+      "progress": 100
+    },
+    {
+      "title": "串接後端 API",
+      "owners": ["家豪"],
+      "deadline": "2026-12-14",
+      "progress": 30
+    },
+    {
+      "title": "設計問卷",
+      "owners": ["思妤"],
+      "deadline": "2026-12-06",
+      "progress": 100
+    }
+  ],
+  "problem": "設計資料庫結構",
+  "reason": "missed",
+  "latestNote": "資料表都設計好了",
+  "reportHistory": [
+    {
+      "kind": "report",
+      "at": "2026-12-10T21:00:00+08:00",
+      "progress": 75,
+      "note": "資料表都設計好了"
+    },
+    {
+      "kind": "question",
+      "at": "2026-12-11T08:00:00+08:00",
+      "text": "目前看不到 ER 圖和建表的 SQL，可以放上來嗎？串接 API 需要用到"
+    }
+  ],
+  "shouldMention": [
+    ["ER 圖", "ER圖"],
+    ["SQL", "建表"]
+  ]
+}

@@ -69,6 +69,27 @@ export type StructuredResult<S extends z.ZodType> = {
 
 const DEFAULT_MAX_TOKENS = 16000;
 
+/** 每次呼叫用掉的 token（eval 算費用用；拒答、截斷的呼叫也算，因為一樣會收費） */
+export type LlmUsage = { model: string; inputTokens: number; outputTokens: number };
+let usageListener: ((usage: LlmUsage) => void) | null = null;
+
+/** eval 用：註冊一個 listener 收每次呼叫的用量；傳 null 取消 */
+export function setLlmUsageListener(listener: ((usage: LlmUsage) => void) | null): void {
+  usageListener = listener;
+}
+
+function reportUsage(
+  model: string,
+  usage: { input_tokens?: number | null; output_tokens?: number | null } | null | undefined,
+): void {
+  if (!usageListener || !usage) return;
+  usageListener({
+    model,
+    inputTokens: usage.input_tokens ?? 0,
+    outputTokens: usage.output_tokens ?? 0,
+  });
+}
+
 export async function generateStructured<S extends z.ZodType>(
   call: StructuredCall<S>,
 ): Promise<StructuredResult<S>> {
@@ -105,6 +126,7 @@ async function generateWithAnthropic<S extends z.ZodType>(
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
   });
+  reportUsage(response.model ?? model, response.usage);
 
   if (response.stop_reason === "refusal") {
     throw new LlmError("REFUSAL", "模型拒絕回應這份內容");
@@ -149,6 +171,7 @@ async function generateWithOpenAI<S extends z.ZodType>(
     }
     throw err;
   }
+  reportUsage(model, response.usage);
 
   const refused = response.output.some(
     (item) => item.type === "message" && item.content.some((c) => c.type === "refusal"),

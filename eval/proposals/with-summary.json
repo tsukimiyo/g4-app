@@ -1,0 +1,42 @@
+{
+  "id": "with-summary",
+  "note": "轉紅色前有人協調、部分說好：摘要說品妤排版校對已說好（要保留、要有方案找品妤）；結論誰寫、延期到 12/16 都還沒決定（延期超過 Milestone）",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "撰寫期中報告",
+      "owners": ["思妤"],
+      "deadline": "2026-12-10",
+      "progress": 50
+    },
+    {
+      "title": "製作可點擊原型",
+      "owners": ["品妤"],
+      "deadline": "2026-12-08",
+      "progress": 100
+    },
+    {
+      "title": "整理文獻",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-09",
+      "progress": 100
+    },
+    {
+      "title": "錄製 demo 影片",
+      "owners": ["家豪"],
+      "deadline": "2026-12-14",
+      "progress": 40
+    }
+  ],
+  "problem": "撰寫期中報告",
+  "reason": "deadline_passed",
+  "latestNote": "前兩節寫完了，第三節實驗結果和結論還沒寫",
+  "coordinationSummary": "問題：思妤這週考試較多，報告只寫完前兩節\n討論出的做法：\n・品妤負責排版和校對，12/13 前完成\n還沒決定的事：\n・延期到 12/16 的提議未獲同意\n・第三節的結論由誰寫尚未決定",
+  "shouldAssign": ["品妤"]
+}

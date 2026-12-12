@@ -1,0 +1,40 @@
+{
+  "id": "report-missed",
+  "note": "有人消失：兩次沒回報、沒有人在聊天室發言；思妤手上沒有未完成的任務（最有空）",
+  "today": "2026-12-12",
+  "milestone": {
+    "name": "期中原型",
+    "startDate": "2026-12-01",
+    "endDate": "2026-12-14"
+  },
+  "members": ["品妤", "宥廷", "家豪", "思妤"],
+  "tasks": [
+    {
+      "title": "製作海報",
+      "owners": ["品妤"],
+      "deadline": "2026-12-14",
+      "progress": 10
+    },
+    {
+      "title": "串接後端 API",
+      "owners": ["宥廷"],
+      "deadline": "2026-12-13",
+      "progress": 70
+    },
+    {
+      "title": "錄製 demo 影片",
+      "owners": ["家豪"],
+      "deadline": "2026-12-14",
+      "progress": 50
+    },
+    {
+      "title": "設計問卷",
+      "owners": ["思妤"],
+      "deadline": "2026-12-06",
+      "progress": 100
+    }
+  ],
+  "problem": "製作海報",
+  "reason": "report_missed",
+  "latestNote": "版面草稿做好了，還沒放截圖和文字"
+}

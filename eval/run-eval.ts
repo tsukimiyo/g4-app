@@ -7,6 +7,10 @@
 //   pnpm eval --runs=5                 每份逐字稿跑 5 次，看結果穩不穩定（費用 × 5）
 //   pnpm eval --neutral                改跑「有疑問」中性改寫的評估（見 run-eval-neutral.ts，可加 --runs=N）
 //   pnpm eval --revise                 改跑「依逐字稿修改現有分工」的評估（見 run-eval-revise.ts，可加 --runs=N、案例名稱）
+//   pnpm eval --week3                  改跑 Week 3 AI：紅色事件方案、協調摘要、期末貢獻整理（見 run-eval-week3.ts；
+//                                      也可只跑 --proposals / --summary / --contrib，費用上限 --budget=1）
+//   pnpm eval --proposals-demo --save-cache
+//                                      跑 eval/proposals-demo/（demo 專題的紅色事件），把方案存進 eval/cache-demo/
 //
 // 流程：對 eval/gold/*.json 逐一
 //   1. parseTxt() → 用 gold 的 members 名字直接對應（不經過發言者對應頁）
@@ -183,6 +187,24 @@ async function main() {
   if (args.includes("--revise")) {
     const { runReviseEval } = await import("./run-eval-revise");
     await runReviseEval(EVAL_DIR, runs, filters);
+    return;
+  }
+  const week3 = (["proposals", "summary", "contrib"] as const).filter(
+    (m) =>
+      args.includes("--week3") ||
+      args.includes(`--${m}`) ||
+      (m === "proposals" && args.includes("--proposals-demo")),
+  );
+  if (week3.length > 0) {
+    const budgetArg = args.find((a) => a.startsWith("--budget="));
+    const budget = budgetArg ? Number(budgetArg.slice("--budget=".length)) : 1;
+    if (!(budget > 0 && budget <= 5))
+      throw new Error("--budget 要是 0–5 之間的金額（美元），例如 --budget=0.5");
+    const { runWeek3Eval } = await import("./run-eval-week3");
+    await runWeek3Eval(EVAL_DIR, [...week3], runs, filters, budget, {
+      saveCache,
+      proposalsDir: args.includes("--proposals-demo") ? "proposals-demo" : "proposals",
+    });
     return;
   }
 

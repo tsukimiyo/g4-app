@@ -1,0 +1,47 @@
+{
+  "id": "demo-help-video",
+  "note": "demo 專題（script-silent-member）：求助沒人幫，問題任務「錄製影片」（冠廷）",
+  "today": "2026-12-11",
+  "milestone": {
+    "name": "期末專題",
+    "startDate": "2026-11-30",
+    "endDate": "2026-12-20"
+  },
+  "members": ["品妤", "柏翰", "詩涵", "育誠", "冠廷"],
+  "tasks": [
+    {
+      "title": "整理教授 feedback",
+      "owners": ["品妤"],
+      "deadline": "2026-12-04",
+      "progress": 100
+    },
+    {
+      "title": "修改流程圖",
+      "owners": ["柏翰"],
+      "deadline": "2026-12-07",
+      "progress": 100
+    },
+    {
+      "title": "製作 prototype 畫面",
+      "owners": ["詩涵"],
+      "deadline": "2026-12-10",
+      "progress": 80
+    },
+    {
+      "title": "撰寫說明文字",
+      "owners": ["育誠"],
+      "deadline": "2026-12-10",
+      "progress": 50
+    },
+    {
+      "title": "錄製影片",
+      "owners": ["冠廷"],
+      "deadline": "2026-12-13",
+      "progress": 0
+    }
+  ],
+  "problem": "錄製影片",
+  "reason": "help_unanswered",
+  "latestNote": "還沒開始，要等 prototype 畫面",
+  "helpText": "我不太會剪片，需要有人一起錄跟剪"
+}
