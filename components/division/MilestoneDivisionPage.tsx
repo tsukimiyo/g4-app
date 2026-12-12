@@ -17,11 +17,7 @@ import {
 import { classifyMilestoneWarnings, type ActiveDeadline } from "./milestone-deadline-warnings";
 import { MilestoneChatImport } from "./MilestoneChatImport";
 import { MilestoneTranscriptImport } from "./MilestoneTranscriptImport";
-import {
-  DiscussionButton,
-  MilestoneSourceChoices,
-  type NewTaskSource,
-} from "./MilestoneSourceChoices";
+import { MilestoneSourceChoices, type NewTaskSource } from "./MilestoneSourceChoices";
 import {
   assertImportScope,
   extractMilestoneTranscript,
@@ -230,12 +226,6 @@ function LeaseSession({
         <Card className="space-y-2 py-8 text-center">
           <p className="font-bold">{state.editorName} 正在編輯</p>
           <p className="text-sm text-ink-muted">對方離開後將自動進入。</p>
-          <DiscussionButton
-            pid={pid}
-            mid={mid}
-            milestoneName={context.milestone.name}
-            mock={mock}
-          />
         </Card>
       ) : openError || state.kind === "lost" || state.kind === "error" ? (
         <>
@@ -525,16 +515,6 @@ function DraftSession({
         </>
       )}
       {stage === "source" && (
-        <button
-          type="button"
-          disabled={readOnly}
-          className="text-sm text-ink-muted"
-          onClick={() => setStage("edit")}
-        >
-          ← 返回任務清單
-        </button>
-      )}
-      {stage === "source" && (
         <MilestoneSourceChoices
           pid={pid}
           mid={mid}
@@ -728,7 +708,6 @@ function DraftSession({
             }
             canDeleteMilestoneTask={(task) => canDeleteMilestoneTask(task, active)}
             onPendingChange={setEditorPending}
-            onAdd={() => setStage("source")}
             readOnly={readOnly}
             onChange={(next) => {
               if (!readOnly && getToken()) {

@@ -23,10 +23,20 @@ export function Week2DivisionActions({
     if (pid === "demo" && mockMilestone) registerMockMilestoneScope(mockMilestone);
   }
   return (
-    <div className="grid grid-cols-2 gap-2">
-      {/* 新增與調整在同一個畫面：清單底下的「＋ 新增任務」選來源（討論、聊天室、逐字稿、手動） */}
-      <Link href={`${base}/edit`} onClick={register} className={buttonClass({ block: true })}>
-        分工
+    <div className="grid grid-cols-3 gap-2">
+      <Link
+        href={`${base}/edit?mode=add`}
+        onClick={register}
+        className={buttonClass({ block: true })}
+      >
+        ＋ 新增任務
+      </Link>
+      <Link
+        href={`${base}/edit`}
+        onClick={register}
+        className={buttonClass({ block: true, variant: "ghost" })}
+      >
+        調整任務
       </Link>
       <Link
         href={`${base}/frequency`}
