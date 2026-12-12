@@ -49,7 +49,20 @@ export const mockNotifications: Notification[] = [
   },
 ];
 
-type MockChannel = ChatChannel & { allowAi: boolean; memberIds: string[] };
+/** 事件聊天室帶著事件內容（形狀同 components/chat/chat-data.ts 的 ChannelEvent，closed 另外記） */
+export type MockChannelEvent = {
+  id: string;
+  type: "help" | "coordination";
+  taskTitle: string | null;
+  reason: string;
+  severity: "orange" | "red";
+  expiresAt: string | null;
+};
+type MockChannel = ChatChannel & {
+  allowAi: boolean;
+  memberIds: string[];
+  event?: MockChannelEvent;
+};
 
 export const mockChannels: MockChannel[] = [
   {
@@ -117,6 +130,31 @@ export function mockCreateChannel(input: {
   mockChannels.push(channel);
   mockMessages[channel.id] = [];
   return { channel };
+}
+
+/** 已結束（解決或寄信）的 Mock 事件；事件聊天室據此變成只能看 */
+export const mockClosedEvents = new Set<string>();
+
+/** 我來協調：照 C 的 week3_event_channel 開一個全組的「協調事件」聊天室，同一事件只開一次 */
+export function mockEventChannel(event: MockChannelEvent): string {
+  const old = mockChannels.find((c) => c.event?.id === event.id);
+  if (old) {
+    old.event = event;
+    return old.id;
+  }
+  const kind = event.type === "help" ? "求助" : "需要協調";
+  const channel: MockChannel = {
+    id: `mock-event-${Date.now()}`,
+    name: event.taskTitle ? `${kind}：${event.taskTitle}` : kind,
+    isPrivate: false,
+    isDefault: false,
+    allowAi: true,
+    memberIds: [],
+    event,
+  };
+  mockChannels.push(channel);
+  mockMessages[channel.id] = [];
+  return channel.id;
 }
 
 export function mockAddMembers(channelId: string, memberIds: string[]) {

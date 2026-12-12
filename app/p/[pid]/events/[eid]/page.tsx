@@ -1,15 +1,16 @@
-import { PagePlaceholder } from "@/components/ui/PagePlaceholder";
+import { EventView } from "@/components/events/EventView";
 
-// owner：B（W2）
-export default async function Page({ params }: { params: Promise<{ pid: string; eid: string }> }) {
-  const p = await params;
+// owner：B（Week 3，spec-changes #44）。轉紅色、寄信給助教的通知都連到這裡
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ pid: string; eid: string }>;
+  searchParams: Promise<{ mock?: string | string[] }>;
+}) {
+  const { pid, eid } = await params;
+  const { mock } = await searchParams;
   return (
-    <PagePlaceholder
-      title="事件"
-      owner="B"
-      week="W2"
-      description="求助與需要協調事件：橘／紅、倒數、我來協調、方案卡、討論串。"
-      params={p}
-    />
+    <EventView key={eid} pid={pid} eid={eid} mock={typeof mock === "string" ? mock : undefined} />
   );
 }

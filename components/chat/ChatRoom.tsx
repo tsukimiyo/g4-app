@@ -18,6 +18,7 @@ import { timeLabel } from "@/lib/format-time";
 import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
+import { EventNotice } from "./EventNotice";
 import {
   FILES_READY,
   MAX_FILE_MB,
@@ -225,6 +226,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         </p>
       ) : (
         <>
+          {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
           {draft.area}
           <div
             ref={listRef}

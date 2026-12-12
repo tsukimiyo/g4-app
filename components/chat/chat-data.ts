@@ -1,9 +1,19 @@
 // 聊天室的讀寫：讀走 Supabase（RLS：私人聊天室只有成員讀得到），寫走 C 的 API。owner：B
 import { postJson } from "@/lib/api-client";
 import { MOCK_MODE, mockMembers } from "@/lib/mock-mode";
-import { mockAddMembers, mockChannels, mockMe, mockMessages, mockSendFile } from "@/lib/mock-week2";
+import milestonesMock from "@/mocks/milestones.json";
+import {
+  mockAddMembers,
+  mockChannels,
+  mockClosedEvents,
+  mockMe,
+  mockMessages,
+  mockSendFile,
+} from "@/lib/mock-week2";
 import { id as idSchema } from "@/lib/schemas/common";
 import { createClient } from "@/lib/supabase/client";
+import { eventChannelName } from "@/components/events/event-model";
+import { eventDeadline } from "@/lib/rules/event-rules";
 import { PAGE_SIZE, sortChannels, type ChatChannel, type ChatMessage } from "./chat-model";
 
 export type ChatMember = { id: string; displayName: string; color: string };
@@ -70,14 +80,19 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
   const db = createClient();
   const { data, error } = await db
     .from("channels")
-    .select("id, name, is_private, is_default")
+    .select("id, name, is_private, is_default, event_id")
     .eq("project_id", pid)
     .order("created_at");
   if (error) throw new Error(LOAD_FAILED);
+  const events = await loadChannelEvents(data.flatMap((c) => (c.event_id ? [c.event_id] : [])));
+  const nameOf = (c: (typeof data)[number]) => {
+    const event = c.event_id ? events.get(c.event_id) : undefined;
+    return event ? eventChannelName(event.type, event.taskTitle) : c.name;
+  };
   const channels = sortChannels(
     data.map((c) => ({
       id: c.id,
-      name: c.name,
+      name: nameOf(c),
       isPrivate: c.is_private,
       isDefault: c.is_default,
     })),
@@ -120,30 +135,125 @@ export async function countUnreadMessages(pid: string): Promise<number> {
 }
 
 /** milestoneId：這間是哪個 Milestone 的「討論分工」聊天室（D，spec-changes #35）；一般聊天室為 null */
-export type RoomChannel = ChatChannel & { milestoneId: string | null };
+/** 事件聊天室（Week 3）的事件內容；closed = 已解決或已寄信（聊天室照樣可以聊，公告改成已結束） */
+export type ChannelEvent = {
+  id: string;
+  closed: boolean;
+  type: "help" | "coordination";
+  taskTitle: string | null;
+  reason: string;
+  severity: "orange" | "red";
+  /** 倒數截止（橘色到轉紅、紅色到寄信）；已結束 = null */
+  expiresAt: string | null;
+};
+
+export type RoomChannel = ChatChannel & {
+  milestoneId: string | null;
+  /** 開了 AI 讀取才能整理成分工（C 的 imports/chat 會檢查） */
+  allowAi: boolean;
+  event: ChannelEvent | null;
+};
+
+export type MilestoneOption = { id: string; name: string; startDate: string; endDate: string };
+
+/** 整理成分工要套用到哪個 Milestone：新的在前 */
+export async function loadMilestoneOptions(pid: string): Promise<MilestoneOption[]> {
+  if (MOCK_MODE) {
+    return milestonesMock.milestones
+      .map(({ id, name, startDate, endDate }) => ({ id, name, startDate, endDate }))
+      .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  }
+  const { data, error } = await createClient()
+    .from("milestones")
+    .select("id, name, start_date, end_date")
+    .eq("project_id", pid)
+    .order("start_date", { ascending: false });
+  if (error) throw new Error("讀不到 Milestone，請稍後再試");
+  return data.map((m) => ({
+    id: m.id,
+    name: m.name,
+    startDate: m.start_date,
+    endDate: m.end_date,
+  }));
+}
 
 export async function loadChannel(pid: string, cid: string): Promise<RoomChannel> {
   if (MOCK_MODE) {
     const channel = mockChannels.find((c) => c.id === cid);
     if (!channel) throw new Error("找不到這個聊天室");
-    return { ...channel, milestoneId: null };
+    return {
+      id: channel.id,
+      name: channel.name,
+      isPrivate: channel.isPrivate,
+      isDefault: channel.isDefault,
+      milestoneId: null,
+      allowAi: channel.allowAi,
+      event: channel.event
+        ? { ...channel.event, closed: mockClosedEvents.has(channel.event.id) }
+        : null,
+    };
   }
   assertId(pid, cid);
   const { data, error } = await createClient()
     .from("channels")
-    .select("id, name, is_private, is_default, milestone_id")
+    .select("id, name, is_private, is_default, milestone_id, event_id, allow_ai")
     .eq("project_id", pid)
     .eq("id", cid)
     .maybeSingle();
   if (error) throw new Error(LOAD_FAILED);
   if (!data) throw new Error("找不到這個聊天室，或你不在裡面");
+  const event = data.event_id
+    ? (await loadChannelEvents([data.event_id])).get(data.event_id)
+    : null;
   return {
     id: data.id,
-    name: data.name,
+    name: event ? eventChannelName(event.type, event.taskTitle) : data.name,
     isPrivate: data.is_private,
     isDefault: data.is_default,
     milestoneId: data.milestone_id,
+    allowAi: data.allow_ai,
+    event: event ?? null,
   };
+}
+
+const ms = (v: string | null) => (v === null ? null : Date.parse(v));
+
+/** 事件聊天室用：事件內容與任務名稱（RLS：組員讀得到） */
+async function loadChannelEvents(eventIds: string[]): Promise<Map<string, ChannelEvent>> {
+  const result = new Map<string, ChannelEvent>();
+  if (eventIds.length === 0) return result;
+  const db = createClient();
+  const { data: events } = await db
+    .from("events")
+    .select("id, type, reason, severity, task_id, started_at, red_at, resolved_at, emailed_at")
+    .in("id", eventIds);
+  if (!events?.length) return result;
+  const { data: tasks } = await db
+    .from("tasks")
+    .select("id, title")
+    .in(
+      "id",
+      events.map((e) => e.task_id),
+    );
+  const titles = new Map((tasks ?? []).map((t) => [t.id, t.title]));
+  for (const e of events) {
+    const deadline = eventDeadline({
+      startedAt: Date.parse(e.started_at),
+      redAt: ms(e.red_at),
+      resolvedAt: ms(e.resolved_at),
+      emailedAt: ms(e.emailed_at),
+    });
+    result.set(e.id, {
+      id: e.id,
+      closed: e.resolved_at !== null || e.emailed_at !== null,
+      type: e.type === "help" ? "help" : "coordination",
+      taskTitle: titles.get(e.task_id) ?? null,
+      reason: e.reason,
+      severity: e.severity === "red" ? "red" : "orange",
+      expiresAt: deadline === null ? null : new Date(deadline).toISOString(),
+    });
+  }
+  return result;
 }
 
 export type ChannelDetail = ChatChannel & {
