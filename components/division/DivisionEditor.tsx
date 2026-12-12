@@ -4,7 +4,7 @@
 // 只接收資料與 callback，不直接 fetch API。
 // 後續求助、協調、助教介入及確認頁面皆可重用。
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { nanoid } from "nanoid";
 
 import type { Assignee, DraftTask } from "@/lib/schemas/division";
@@ -36,6 +36,10 @@ export type DivisionEditorProps = {
   >;
   onChange: (tasks: DraftTask[]) => void;
   readOnly?: boolean;
+  /** 任務名稱下方的附註（聊天室草稿用來標「草稿・新增／修改」）；不給就不顯示 */
+  taskNote?: (task: DraftTask) => ReactNode;
+  /** tasks 只是部分任務時，給整份分工來判斷誰還沒有工作；不給就用 tasks */
+  coverageTasks?: DraftTask[];
 };
 
 // 將警告代碼轉換成使用者看得懂的文字。
@@ -104,6 +108,8 @@ export function DivisionEditor({
   canDeleteMilestoneTask,
   getMilestoneTaskProgress,
   onPendingChange,
+  taskNote,
+  coverageTasks = tasks,
 }: DivisionEditorProps) {
   const editorId = useId();
   const deadlineRangeClosed = Boolean(deadlineRange && deadlineRange.min > deadlineRange.max);
@@ -125,7 +131,7 @@ export function DivisionEditor({
   // 根據所有任務計算組員是否已有工作。
   const memberCoverage = members.map((member) => ({
     ...member,
-    hasTask: tasks.some((task) =>
+    hasTask: coverageTasks.some((task) =>
       task.assignees.some((assignee) => assignee.memberId === member.id),
     ),
   }));
@@ -380,6 +386,7 @@ export function DivisionEditor({
                         </button>
                       )}
                     </div>
+                    {taskNote?.(task)}
                   </div>
 
                   {/* 右側：負責人，每兩人換行 */}
