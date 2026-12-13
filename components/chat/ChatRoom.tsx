@@ -17,6 +17,7 @@ import { Avatar, Banner, Button, inputClass } from "@/components/ui";
 import { timeLabel } from "@/lib/format-time";
 import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
 import { projectNow } from "@/components/time-machine/project-clock";
+import type { LiveChanges } from "@/lib/hooks/refresh-queue";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import { EventNotice } from "./EventNotice";
 import {
@@ -84,15 +85,20 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     };
   }, [pid, cid, applyLatest]);
 
-  const refresh = useCallback(() => {
-    Promise.all([loadMessages(cid), loadPeople(pid)]).then(
-      ([latest, people]) => {
-        applyLatest(latest);
-        setRoom((old) => old && { ...old, people });
-      },
-      () => undefined, // 下一次變動或切回分頁時會再試
-    );
-  }, [pid, cid, applyLatest]);
+  const refresh = useCallback(
+    (changes: LiveChanges) => {
+      // 新訊息不用重讀組員；組員有變動（或不確定）才讀
+      const membersChanged = changes === null || changes.some((c) => c.table === "members");
+      return Promise.all([loadMessages(cid), membersChanged ? loadPeople(pid) : null]).then(
+        ([latest, people]) => {
+          applyLatest(latest);
+          if (people) setRoom((old) => old && { ...old, people });
+        },
+        () => undefined, // 下一次變動或切回分頁時會再試
+      );
+    },
+    [pid, cid, applyLatest],
+  );
   useLiveRefresh(
     [
       { table: "messages", filter: `channel_id=eq.${cid}` },

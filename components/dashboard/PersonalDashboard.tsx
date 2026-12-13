@@ -12,11 +12,15 @@ import { projectToday, useTimeShift } from "@/components/time-machine/display-ti
 import { projectNow } from "@/components/time-machine/project-clock";
 import { shiftDashboardData } from "@/components/time-machine/shift-dashboard";
 import {
+  applyDashboardParts,
   demoMembers,
   loadDashboard,
+  loadDashboardParts,
   markDashboardRead,
   type DashboardData,
 } from "./dashboard-data";
+import { partsToRefresh, type DashboardContext } from "./dashboard-refresh";
+import type { LiveChanges } from "@/lib/hooks/refresh-queue";
 import {
   REPRESENTED_KINDS,
   actionItems,
@@ -233,6 +237,17 @@ function TaskCard({
   );
 }
 
+function dashboardContext(data: DashboardData): DashboardContext {
+  const help = data.help;
+  return {
+    myTaskIds: new Set(data.tasks.map((t) => t.id)),
+    helpTaskIds: new Set([...(help?.sent ?? []), ...(help?.received ?? [])].map((r) => r.taskId)),
+    coordinationTaskIds: new Set((data.coordination ?? []).map((e) => e.taskId)),
+    meId: help?.project.meId,
+    hasQuestions: (data.source?.inbox?.questions.length ?? 0) > 0,
+  };
+}
+
 export function PersonalDashboard({
   pid,
   initialMemberId = "",
@@ -270,10 +285,35 @@ export function PersonalDashboard({
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [helpTakenRead, setHelpTakenRead] = useState<string[]>([]);
   const autoRead = useRef(new Set<string>());
-  useProjectReadRefresh(pid, "dashboard", () => setVersion((value) => value + 1));
+  // 整頁讀取（第一次、自己操作後）；只更新一部分的要等它讀完，才不會被較舊的整頁資料蓋掉
+  const fullLoad = useRef<{ id: number; done: Promise<unknown> }>({
+    id: 0,
+    done: Promise.resolve(),
+  });
+  useProjectReadRefresh(pid, "dashboard", refreshChanged);
+  /** 只重新讀取和這次變動有關的部分 */
+  async function refreshChanged(changes: LiveChanges) {
+    await fullLoad.current.done;
+    if (demo || !rawData) {
+      setVersion((value) => value + 1);
+      return;
+    }
+    const parts = partsToRefresh(changes, dashboardContext(rawData));
+    if (parts.length === 0) return;
+    const { id } = fullLoad.current;
+    try {
+      const loaded = await loadDashboardParts(pid, parts);
+      // 等待時又整頁讀了一次：那份比較新
+      if (fullLoad.current.id !== id) return;
+      setData((current) => current && applyDashboardParts(pid, current, loaded));
+      setHelpNow(Date.now());
+    } catch {
+      // 背景更新失敗：保留畫面上的資料，下一次變動或切回分頁時再試
+    }
+  }
   useEffect(() => {
     let cancelled = false;
-    void loadDashboard(pid, memberId)
+    const done = loadDashboard(pid, memberId)
       .then((result) => {
         if (!cancelled) {
           setHelpTakenRead(readHelpTaken());
@@ -294,6 +334,7 @@ export function PersonalDashboard({
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    fullLoad.current = { id: fullLoad.current.id + 1, done };
     return () => {
       cancelled = true;
     };
@@ -305,10 +346,11 @@ export function PersonalDashboard({
     const ids = data.notifications
       .filter((n) => !n.readAt && REPRESENTED_KINDS.includes(n.kind) && !autoRead.current.has(n.id))
       .map((n) => n.id);
-    for (const nid of ids) {
-      autoRead.current.add(nid);
-      void markDashboardRead(nid).catch(() => autoRead.current.delete(nid));
-    }
+    if (ids.length === 0) return;
+    for (const nid of ids) autoRead.current.add(nid);
+    void markDashboardRead(ids).catch(() => {
+      for (const nid of ids) autoRead.current.delete(nid);
+    });
   }, [data, demo]);
 
   const now = projectNow(shift);
@@ -468,7 +510,7 @@ export function PersonalDashboard({
     setReadError("");
     setDismissed((old) => new Set(old).add(notificationId));
     try {
-      await markDashboardRead(notificationId);
+      await markDashboardRead([notificationId]);
     } catch (err) {
       setDismissed((old) => {
         const next = new Set(old);

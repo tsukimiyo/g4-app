@@ -1,4 +1,5 @@
 // owner: A | Read-only dashboard adapter. No notification or schedule assumptions.
+import { browserUserId } from "@/lib/auth/browser-user";
 import { createClient } from "@/lib/supabase/client";
 import { id } from "@/lib/schemas/common";
 import { MyTasksResult } from "@/lib/schemas/week2-chat";
@@ -16,6 +17,7 @@ import { pendingQuestions } from "@/components/review/question-read";
 import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/coordination";
 import { mockDeadlineCheck } from "./mock-deadline-check";
 import { loadDashboardHelp, type DashboardHelp } from "@/components/help/help-data";
+import { DASHBOARD_PARTS, type DashboardPart } from "./dashboard-refresh";
 import mockMembers from "@/mocks/members.json";
 
 export type DashboardData = {
@@ -29,6 +31,8 @@ export type DashboardData = {
   coordination?: CoordinationEvent[];
   /** 全組 Mock 任務，僅供求助事件呈現。 */
   mockHelpTasks?: CoordinationTask[];
+  /** 只重新讀取一部分時要用的原始資料 */
+  source?: { userId: string; inbox?: ReviewInbox };
 };
 export const demoMembers = mockMembers.members;
 
@@ -89,73 +93,107 @@ export async function loadDashboard(
     };
   }
   if (!id.safeParse(pid).success) throw new Error("專題識別碼不正確。");
-  const db = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await db.auth.getUser();
-  if (authError || !user) throw new Error("請先登入。");
-  const { data: project, error } = await db
-    .from("projects")
-    .select("id, title")
-    .eq("id", pid)
-    .maybeSingle();
-  if (error || !project) throw new Error("無法讀取專題，請確認組員權限。");
-  const [response, notifications, inbox, coordination, help] = await Promise.all([
-    fetch("/api/tasks/mine", { cache: "no-store" }),
-    includeInbox
-      ? fetch(`/api/notifications?projectId=${encodeURIComponent(pid)}&limit=100`, {
-          cache: "no-store",
-        })
-      : null,
-    includeInbox
-      ? fetch(`/api/projects/${encodeURIComponent(pid)}/reviews`, { cache: "no-store" })
-      : null,
-    includeInbox
-      ? fetch(`/api/projects/${encodeURIComponent(pid)}/coordination`, { cache: "no-store" })
-      : null,
-    includeInbox
-      ? loadDashboardHelp(pid)
-          .then((help) => ({ help, helpError: undefined }))
-          .catch((err: unknown) => ({
-            help: undefined,
-            helpError: err instanceof Error ? err.message : "無法讀取求助",
-          }))
-      : null,
+  const userId = await browserUserId();
+  if (!userId) throw new Error("請先登入。");
+  const [project, parts] = await Promise.all([
+    createClient().from("projects").select("id, title").eq("id", pid).maybeSingle(),
+    loadDashboardParts(pid, includeInbox ? DASHBOARD_PARTS : ["tasks"]),
   ]);
-  if (!response.ok) throw new Error("無法讀取我的任務，請重新整理。");
-  const result = MyTasksResult.parse(await response.json());
-  if (
-    (notifications && !notifications.ok) ||
-    (inbox && !inbox.ok) ||
-    (coordination && !coordination.ok)
-  )
-    throw new Error("無法讀取待處理事項，請重新整理。");
-  const noticeRows = notifications
-    ? NotificationList.parse(await notifications.json()).notifications
-    : [];
-  const reviewInbox = inbox ? ReviewInbox.parse(await inbox.json()) : undefined;
-  const events = coordination ? CoordinationList.parse(await coordination.json()).events : [];
+  if (project.error || !project.data) throw new Error("無法讀取專題，請確認組員權限。");
+  return applyDashboardParts(
+    pid,
+    {
+      title: project.data.title,
+      tasks: [],
+      notifications: [],
+      coordination: [],
+      source: { userId },
+    },
+    parts,
+  );
+}
+
+type LoadedParts = {
+  tasks?: DashboardTask[];
+  notifications?: Notification[];
+  inbox?: ReviewInbox;
+  coordination?: CoordinationEvent[];
+  help?: { help?: DashboardHelp; helpError?: string };
+};
+
+async function readPart(url: string, failed: string): Promise<unknown> {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error(failed);
+  return response.json();
+}
+
+/** 只讀取指定的部分；沒有指定的欄位不會出現在結果裡 */
+export async function loadDashboardParts(
+  pid: string,
+  wanted: readonly DashboardPart[],
+): Promise<LoadedParts> {
+  const base = `/api/projects/${encodeURIComponent(pid)}`;
+  const inboxFailed = "無法讀取待處理事項，請重新整理。";
+  const out: LoadedParts = {};
+  const loaders: Record<DashboardPart, () => Promise<void>> = {
+    tasks: async () => {
+      const body = await readPart("/api/tasks/mine", "無法讀取我的任務，請重新整理。");
+      out.tasks = sortDashboardTasks(projectTasks(MyTasksResult.parse(body).tasks, pid));
+    },
+    notifications: async () => {
+      const url = `/api/notifications?projectId=${encodeURIComponent(pid)}&limit=100`;
+      out.notifications = NotificationList.parse(await readPart(url, inboxFailed)).notifications;
+    },
+    reviews: async () => {
+      out.inbox = ReviewInbox.parse(await readPart(`${base}/reviews`, inboxFailed));
+    },
+    coordination: async () => {
+      const body = await readPart(`${base}/coordination`, inboxFailed);
+      out.coordination = CoordinationList.parse(body).events;
+    },
+    help: async () => {
+      out.help = await loadDashboardHelp(pid).then(
+        (help) => ({ help, helpError: undefined }),
+        (err: unknown) => ({
+          help: undefined,
+          helpError: err instanceof Error ? err.message : "無法讀取求助",
+        }),
+      );
+    },
+  };
+  await Promise.all(wanted.map((part) => loaders[part]()));
+  return out;
+}
+
+/** 把重新讀取的部分放進目前的資料；疑問是否處理過要看通知與檢查兩邊，所以每次重新判斷 */
+export function applyDashboardParts(
+  pid: string,
+  current: DashboardData,
+  { inbox, help, ...rest }: LoadedParts,
+): DashboardData {
+  const next: DashboardData = { ...current, ...rest, ...help };
+  if (!current.source) return next;
+  const raw = inbox ?? current.source.inbox;
   return {
-    title: project.title,
-    ...help,
-    tasks: sortDashboardTasks(projectTasks(result.tasks, pid)),
-    notifications: noticeRows,
-    coordination: events,
-    inbox: reviewInbox
-      ? {
-          ...reviewInbox,
-          questions: pendingQuestions(pid, user.id, reviewInbox.questions, noticeRows),
-        }
-      : undefined,
+    ...next,
+    source: { ...current.source, inbox: raw },
+    inbox: raw && {
+      ...raw,
+      questions: pendingQuestions(
+        pid,
+        current.source.userId,
+        raw.questions,
+        next.notifications ?? [],
+      ),
+    },
   };
 }
 
-export async function markDashboardRead(notificationId: string) {
+export async function markDashboardRead(notificationIds: readonly string[]) {
   const response = await fetch("/api/notifications/read", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids: [notificationId] }),
+    body: JSON.stringify({ ids: notificationIds }),
   });
   if (!response.ok) throw new Error("無法標記已讀，請再試一次。");
   return MarkNotificationsReadResult.parse(await response.json());

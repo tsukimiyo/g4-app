@@ -11,10 +11,17 @@ import {
   mockSendFile,
 } from "@/lib/mock-week2";
 import { id as idSchema } from "@/lib/schemas/common";
+import { browserUserId } from "@/lib/auth/browser-user";
 import { createClient } from "@/lib/supabase/client";
 import { eventChannelName } from "@/components/events/event-model";
 import { eventDeadline } from "@/lib/rules/event-rules";
-import { PAGE_SIZE, sortChannels, type ChatChannel, type ChatMessage } from "./chat-model";
+import {
+  PAGE_SIZE,
+  sortChannels,
+  unreadFilter,
+  type ChatChannel,
+  type ChatMessage,
+} from "./chat-model";
 
 export type ChatMember = { id: string; displayName: string; color: string };
 export type ChatPeople = { me: ChatMember; members: ChatMember[] };
@@ -29,10 +36,8 @@ export async function loadPeople(pid: string): Promise<ChatPeople> {
   if (MOCK_MODE) return { me: mockMe, members: mockMembers };
   assertId(pid);
   const db = createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user) throw new Error("請先登入");
+  const userId = await browserUserId();
+  if (!userId) throw new Error("請先登入");
   const { data, error } = await db
     .from("members")
     .select("id, display_name, color, user_id")
@@ -40,7 +45,7 @@ export async function loadPeople(pid: string): Promise<ChatPeople> {
     .order("joined_at");
   if (error) throw new Error(LOAD_FAILED);
   const members = data.map((m) => ({ id: m.id, displayName: m.display_name, color: m.color }));
-  const meRow = data.find((m) => m.user_id === user.id);
+  const meRow = data.find((m) => m.user_id === userId);
   const me = members.find((m) => m.id === meRow?.id);
   if (!me) throw new Error("你不是這個專題的組員");
   return { me, members };
@@ -77,15 +82,22 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
           ).length,
     }));
   }
-  const people = await loadPeople(pid);
-  const { me } = people;
   const db = createClient();
-  const { data, error } = await db
-    .from("channels")
-    .select("id, name, is_private, is_default, event_id, created_at")
-    .eq("project_id", pid)
-    .order("created_at");
+  // 每間聊天室的最新一則一起讀，不用一間一間問
+  const [people, { data, error }] = await Promise.all([
+    loadPeople(pid),
+    db
+      .from("channels")
+      .select(
+        "id, name, is_private, is_default, event_id, created_at, messages!messages_channel_fkey(sender_id, content, created_at)",
+      )
+      .eq("project_id", pid)
+      .order("created_at")
+      .order("created_at", { referencedTable: "messages", ascending: false })
+      .limit(1, { referencedTable: "messages" }),
+  ]);
   if (error) throw new Error(LOAD_FAILED);
+  const { me } = people;
   const events = await loadChannelEvents(data.flatMap((c) => (c.event_id ? [c.event_id] : [])));
   const nameOf = (c: (typeof data)[number]) => {
     const event = c.event_id ? events.get(c.event_id) : undefined;
@@ -97,26 +109,22 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
     isPrivate: c.is_private,
     isDefault: c.is_default,
     createdAt: c.created_at,
+    last: c.messages[0],
   }));
   const rows = await Promise.all(
-    channels.map(async ({ createdAt, ...channel }) => {
-      const [{ data: last }, unread] = await Promise.all([
-        db
-          .from("messages")
-          .select("sender_id, content, created_at")
-          .eq("channel_id", channel.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        isMuted(channel.id)
-          ? Promise.resolve({ count: 0 })
-          : db
-              .from("messages")
-              .select("id", { count: "exact", head: true })
-              .eq("channel_id", channel.id)
-              .neq("sender_id", me.id)
-              .gt("created_at", lastRead(channel.id)),
-      ]);
+    channels.map(async ({ createdAt, last, ...channel }) => {
+      // 最新一則都讀過了（或靜音）就沒有未讀，不用再問資料庫
+      const since = lastRead(channel.id);
+      const mayHaveUnread =
+        !!last && !isMuted(channel.id) && Date.parse(last.created_at) > Date.parse(since);
+      const unread = mayHaveUnread
+        ? await db
+            .from("messages")
+            .select("id", { count: "exact", head: true })
+            .eq("channel_id", channel.id)
+            .neq("sender_id", me.id)
+            .gt("created_at", since)
+        : { count: 0 };
       const latest = preview(
         last ? { senderId: last.sender_id, content: last.content } : undefined,
         people,
@@ -132,10 +140,44 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
   return sortChannels(rows).map(({ activityAt: _activityAt, ...row }) => row);
 }
 
-/** 導覽列用：所有聊天室的未讀總數；讀不到時當成 0 */
+// 組員的 id 不會變，記在記憶體裡，導覽列每次算未讀不用再查
+const myMemberIds = new Map<string, string>();
+
+async function myMemberId(pid: string): Promise<string | null> {
+  const userId = await browserUserId();
+  if (!userId) return null;
+  const key = `${pid}:${userId}`;
+  const known = myMemberIds.get(key);
+  if (known) return known;
+  const { data } = await createClient()
+    .from("members")
+    .select("id")
+    .eq("project_id", pid)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (data) myMemberIds.set(key, data.id);
+  return data?.id ?? null;
+}
+
+/** 導覽列用：所有聊天室的未讀總數；讀不到時當成 0。只要兩個查詢，不用載入整個聊天室列表 */
 export async function countUnreadMessages(pid: string): Promise<number> {
   try {
-    return (await loadChannels(pid)).reduce((sum, c) => sum + c.unread, 0);
+    if (MOCK_MODE) return (await loadChannels(pid)).reduce((sum, c) => sum + c.unread, 0);
+    assertId(pid);
+    const db = createClient();
+    const [me, channels] = await Promise.all([
+      myMemberId(pid),
+      db.from("channels").select("id").eq("project_id", pid),
+    ]);
+    const open = (channels.data ?? []).filter((c) => !isMuted(c.id));
+    if (!me || open.length === 0) return 0;
+    const { count } = await db
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", pid)
+      .neq("sender_id", me)
+      .or(unreadFilter(open.map((c) => ({ id: c.id, since: lastRead(c.id) }))));
+    return count ?? 0;
   } catch {
     return 0;
   }
@@ -232,17 +274,11 @@ async function loadChannelEvents(eventIds: string[]): Promise<Map<string, Channe
   const db = createClient();
   const { data: events } = await db
     .from("events")
-    .select("id, type, reason, severity, task_id, started_at, red_at, resolved_at, emailed_at")
+    .select(
+      "id, type, reason, severity, task_id, started_at, red_at, resolved_at, emailed_at, tasks!events_task_fkey(title)",
+    )
     .in("id", eventIds);
   if (!events?.length) return result;
-  const { data: tasks } = await db
-    .from("tasks")
-    .select("id, title")
-    .in(
-      "id",
-      events.map((e) => e.task_id),
-    );
-  const titles = new Map((tasks ?? []).map((t) => [t.id, t.title]));
   for (const e of events) {
     const deadline = eventDeadline({
       startedAt: Date.parse(e.started_at),
@@ -254,7 +290,7 @@ async function loadChannelEvents(eventIds: string[]): Promise<Map<string, Channe
       id: e.id,
       closed: e.resolved_at !== null || e.emailed_at !== null,
       type: e.type === "help" ? "help" : "coordination",
-      taskTitle: titles.get(e.task_id) ?? null,
+      taskTitle: e.tasks?.title ?? null,
       reason: e.reason,
       severity: e.severity === "red" ? "red" : "orange",
       expiresAt: deadline === null ? null : new Date(deadline).toISOString(),

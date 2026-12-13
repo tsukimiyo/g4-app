@@ -5,18 +5,19 @@ import { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
 import { bestEffort } from "@/lib/notifications/notify";
 import { after } from "next/server";
 import { processReviewJob } from "@/lib/reviews/dispatch";
+import { syncEventsSoon } from "@/lib/events/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
 export const POST = handle(async (req: Request) => {
-  await requireUser();
+  const user = await requireUser();
   const input = await parseBody(req, SubmitCheckinInput);
   const db = createAdminClient();
   const { data: task, error: readError } = await db.from("tasks")
     .select("project_id").eq("id", input.taskId).maybeSingle();
   if (readError) throw readError;
   if (!task) throw new ApiError(404, "TASK_NOT_FOUND", "找不到這項任務");
-  const { member } = await requireMember(task.project_id);
+  const { member } = await requireMember(task.project_id, user);
   const { data, error } = await db.rpc("submit_week2_checkin", {
     p_task_id: input.taskId, p_member_id: member.id,
     // 12/9 組上回饋：不分例行／自由回報，每次回報都算進目前這一期（同一期可以回報很多次）
@@ -45,6 +46,7 @@ export const POST = handle(async (req: Request) => {
   // is retried by /api/cron/tick, so it must not fail this response.
   // 12/14: runs after the response (after) so the reporter doesn't wait ~7 database round trips.
   after(() => bestEffort(() => processReviewJob(db, c.id)));
+  syncEventsSoon(c.project_id);
   return json({ checkin: { id: c.id, projectId: c.project_id, taskId: c.task_id,
     memberId: c.member_id, progress: c.progress, note: c.note, kind: c.kind,
     period: c.period, round: c.round, parentCheckinId: c.parent_checkin_id,

@@ -1,5 +1,5 @@
 // owner: D | Week 3 需要協調事件的排程（spec-changes #44、#45）。只能在權限檢查之後、用 admin client 呼叫。
-// /api/cron/tick、時光機、/api/projects/[pid]/coordination 共用（runEventPass）。
+// /api/cron/tick、時光機共用 runEventPass；回報等寫入之後與讀取「需要協調」時只跑 syncEvents（時機見 lib/events/sync.ts）。
 //
 // 每次執行依序：
 // 1. 求助 24 小時沒人接受 → C 的 expire_week3_help（它自己開「求助沒人接」事件）

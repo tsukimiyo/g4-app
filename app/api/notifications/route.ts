@@ -15,13 +15,13 @@ const Query = z.object({
 });
 
 export const GET = handle(async (req: Request) => {
-  await requireUser();
+  const user = await requireUser();
   const url = new URL(req.url);
   const query = Query.parse({
     projectId: url.searchParams.get("projectId") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined,
   });
-  if (query.projectId) await requireMember(query.projectId);
+  if (query.projectId) await requireMember(query.projectId, user);
 
   // RLS 只會回傳登入者自己的通知
   const db = await createClient();

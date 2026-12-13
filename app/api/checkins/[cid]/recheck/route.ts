@@ -11,17 +11,18 @@ import { bestEffort } from "@/lib/notifications/notify";
 import { after } from "next/server";
 import { processReviewJob } from "@/lib/reviews/dispatch";
 import { RecheckInput } from "@/lib/schemas/week2-reviews";
+import { syncEventsSoon } from "@/lib/events/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
-  await requireUser();
+  const user = await requireUser();
   const cid = routeId((await ctx.params).cid);
   const db = createAdminClient();
   const found = await db.from("checkins").select("project_id").eq("id", cid).maybeSingle();
   if (found.error) throw found.error;
   if (!found.data) throw new ApiError(404, "CHECKIN_NOT_FOUND", "找不到這筆回報");
-  const { member } = await requireMember(found.data.project_id);
+  const { member } = await requireMember(found.data.project_id, user);
   const input = await parseBody(req, RecheckInput);
 
   const { data, error } = await db.rpc("submit_week2_recheck", {
@@ -62,6 +63,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
   const c = data as Database["public"]["Tables"]["checkins"]["Row"];
   // 12/14：分配檢查人在回應之後跑（after），重新回報不用等；失敗由排程補做
   after(() => bestEffort(() => processReviewJob(db, c.id)));
+  syncEventsSoon(c.project_id);
   return json(
     {
       checkin: {

@@ -50,3 +50,10 @@ export function mergeLatestPage(
     existing.length > 0 && latest.length >= pageSize && !latest.some((m) => known.has(m.id));
   return { messages: mergeMessages(replaced ? [] : existing, latest), replaced };
 }
+
+/** 每間聊天室各自「讀到哪裡」之後的訊息（PostgREST 的 or 條件） */
+export function unreadFilter(channels: readonly { id: string; since: string }[]): string {
+  return channels
+    .map(({ id, since }) => `and(channel_id.eq.${id},created_at.gt."${since}")`)
+    .join(",");
+}

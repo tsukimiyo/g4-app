@@ -45,12 +45,12 @@ export function useEventRoom({
 
   const reload = useCallback(() => {
     if (!eid) return;
-    loadEvent(pid, eid).then(
+    return loadEvent(pid, eid).then(
       (page) => setDetail(page.detail),
       () => undefined, // 讀不到就不顯示操作；上方的公告還在，點進去看事件頁
     );
   }, [pid, eid]);
-  useEffect(reload, [reload]);
+  useEffect(() => void reload(), [reload]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);

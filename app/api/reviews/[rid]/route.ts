@@ -10,10 +10,11 @@ import { bestEffort, notifyMembers, notifyProject } from "@/lib/notifications/no
 import { neutralQuestion } from "@/lib/reviews/neutral";
 import { RECHECK_WINDOW_MS } from "@/lib/rules/report-schedule";
 import { ReviewResult, ReviewResultInput } from "@/lib/schemas/week2-reviews";
+import { syncEventsSoon } from "@/lib/events/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
-  await requireUser();
+  const user = await requireUser();
   const rid = routeId((await ctx.params).rid);
   const db = createAdminClient();
   const found = await db
@@ -25,7 +26,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
   const notFound = new ApiError(404, "REVIEW_NOT_FOUND", "找不到這筆檢查");
   if (!found.data) throw notFound;
   const review = found.data;
-  const { member } = await requireMember(review.project_id);
+  const { member } = await requireMember(review.project_id, user);
   if (review.reviewer_id !== member.id || review.kind !== "assigned") throw notFound;
   if (review.result !== null) throw new ApiError(409, "ALREADY_REVIEWED", "這筆檢查已經送出");
 
@@ -52,6 +53,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
   if (updated.error) throw updated.error;
   if (!updated.data) throw new ApiError(409, "ALREADY_REVIEWED", "這筆檢查已經送出");
 
+  syncEventsSoon(review.project_id);
   if (input.result === "question") {
     const shown = updated.data.neutral_question ?? updated.data.question ?? "";
     const pid = review.project_id;

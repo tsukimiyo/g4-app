@@ -58,12 +58,7 @@ export function ProgressReport({
   const [helpReadyFor, setHelpReadyFor] = useState("");
   const [helpError, setHelpError] = useState("");
   const [helpVersion, setHelpVersion] = useState(0);
-  useProjectReadRefresh(
-    pid,
-    "dashboard",
-    () => setHelpVersion((v) => v + 1),
-    !isMilestoneDemo(pid),
-  );
+  useProjectReadRefresh(pid, "help", () => setHelpVersion((v) => v + 1), !isMilestoneDemo(pid));
   const busy = useRef(false);
   const attempt = useRef<{ payload: string; id: string } | null>(null);
   const back = personalHref(pid, memberId);

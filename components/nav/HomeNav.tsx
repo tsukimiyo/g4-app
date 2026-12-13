@@ -15,12 +15,12 @@ export function HomeNav({ tab }: { tab: "tasks" | "projects" }) {
   const enabled = tab !== "tasks";
   const reload = useCallback(() => {
     if (!enabled) return;
-    getJson<{ tasks: MyTask[] }>("/api/tasks/mine").then(
+    return getJson<{ tasks: MyTask[] }>("/api/tasks/mine").then(
       ({ tasks }) => setUrgent(countNewUrgent(tasks)),
       () => setUrgent(0), // 讀不到就不顯示，不要讓導覽列壞掉
     );
   }, [enabled]);
-  useEffect(reload, [reload]);
+  useEffect(() => void reload(), [reload]);
   useLiveRefresh([{ table: "tasks" }, { table: "task_assignees" }], reload, { enabled });
 
   return (

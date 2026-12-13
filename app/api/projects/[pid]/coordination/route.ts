@@ -1,12 +1,12 @@
 // GET /api/projects/[pid]/coordination — 個人頁最上方的「需要協調」（全組可看）
 // owner: D（12/8 組上決議；Week 3 改成讀 events 表，spec-changes #44、#45）
-// 先跑一次這個專題的事件同步（lib/events/machine.ts 的 syncEvents：新開、自動結束），
+// 先確認這個專題的事件同步過（lib/events/sync.ts：剛寫入過或超過 15 秒才重跑），
 // 再回傳還沒結束、還沒寄信的事件；和 C 的 /api/projects/[pid]/events 是同一張表。
 // 只回傳任務與負責人，永遠不回傳檢查人或疑問原文。轉紅色、寄信由排程負責，這裡只讀。
 import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember } from "@/lib/api/auth";
 import { handle, json, type Ctx } from "@/lib/api/http";
-import { syncEvents } from "@/lib/events/machine";
+import { ensureEventsFresh } from "@/lib/events/sync";
 import { eventDeadline } from "@/lib/rules/event-rules";
 import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -15,7 +15,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
   const pid = routeId((await ctx.params).pid);
   await requireMember(pid);
   const db = createAdminClient();
-  await syncEvents(db, Date.now(), pid);
+  await ensureEventsFresh(pid);
 
   const { data, error } = await db
     .from("events")

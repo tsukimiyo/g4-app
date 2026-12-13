@@ -75,13 +75,11 @@ function ProjectNav({ pid, tab }: { pid: string; tab: ProjectTab }) {
   const reloadNews = useCallback(() => {
     // 人就在個人頁：視為已經看到
     if (tab === "personal") rememberPersonalSeen(pid);
-    void countNewNotifications(pid).then(setNews);
+    return countNewNotifications(pid).then(setNews);
   }, [pid, tab]);
-  const reloadMessages = useCallback(() => {
-    void countUnreadMessages(pid).then(setMessages);
-  }, [pid]);
-  useEffect(reloadNews, [reloadNews]);
-  useEffect(reloadMessages, [reloadMessages]);
+  const reloadMessages = useCallback(() => countUnreadMessages(pid).then(setMessages), [pid]);
+  useEffect(() => void reloadNews(), [reloadNews]);
+  useEffect(() => void reloadMessages(), [reloadMessages]);
   useLiveRefresh([{ table: "notifications", filter: `project_id=eq.${pid}` }], reloadNews);
   useLiveRefresh([{ table: "messages", filter: `project_id=eq.${pid}` }], reloadMessages);
 

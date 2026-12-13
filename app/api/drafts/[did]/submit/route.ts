@@ -9,6 +9,7 @@ import { loadAssignments } from "@/lib/notifications/assignments";
 import { divisionBody, myTaskChanges, type Assignments } from "@/lib/notifications/task-changes";
 import { notifyFrequencyNeeded } from "@/lib/notifications/frequency-needed";
 import { ConfirmResult } from "@/lib/schemas/api";
+import { syncEventsSoon } from "@/lib/events/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   checkTaskIntegrity,
@@ -47,6 +48,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     });
     if (error) failWeek2Draft(error);
     const result = Week2SubmitResult.parse(data);
+    syncEventsSoon(row.project_id);
     // Activation is committed; a notification failure must not turn this into an error response.
     await bestEffort(async () => {
       const after = await loadAssignments(db, result.milestoneId);

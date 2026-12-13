@@ -228,7 +228,12 @@ try {
   assert.deepEqual(missed.map((n) => n.member_id).sort(), [a, b, c].sort());
   // 需要協調以真實時間判斷：把期限調到 1 小時前
   check(await admin.from("reviews").update({ recheck_due_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", rB1.id));
-  const missedEvent = (await get(`/api/projects/${pid}/coordination`, C)).data.events.find((e) => e.reason === "missed");
+  // 時間到了才成立的情況（這裡直接改資料庫模擬），讀取時最多 15 秒才重新同步一次（lib/events/sync.ts）
+  let missedEvent;
+  for (const until = Date.now() + 20_000; !missedEvent && Date.now() < until; ) {
+    missedEvent = (await get(`/api/projects/${pid}/coordination`, C)).data.events.find((e) => e.reason === "missed");
+    if (!missedEvent) await new Promise((r) => setTimeout(r, 1000));
+  }
   assert.equal(missedEvent?.key, `missed:${b1.data.checkin.id}`);
   pass("Test-mode reminders: 09:00 on the due day and the next morning, assignees only, deduplicated; missed re-report notifies everyone");
 

@@ -21,19 +21,21 @@ export const GET = handle(async () => {
   if (ids.length === 0) return json({ tasks });
   const now = Date.now();
   const admin = createAdminClient();
-  const rows = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const r = await admin
-      .from("tasks")
-      .select(
-        "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes)",
-      )
-      .in("id", ids.slice(i, i + 100));
-    if (r.error) throw r.error;
-    rows.push(...(r.data ?? []));
-  }
-  const schedule = new Map(rows.map((r) => [r.id, scheduleTask(r)]));
-  const filled = await filledPeriods(admin, ids, now);
+  const readSchedules = async () => {
+    const rows = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const r = await admin
+        .from("tasks")
+        .select(
+          "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes)",
+        )
+        .in("id", ids.slice(i, i + 100));
+      if (r.error) throw r.error;
+      rows.push(...(r.data ?? []));
+    }
+    return new Map(rows.map((r) => [r.id, scheduleTask(r)]));
+  };
+  const [schedule, filled] = await Promise.all([readSchedules(), filledPeriods(admin, ids, now)]);
   return json(
     MyTasksResult.parse({
       tasks: tasks.map((t) => {

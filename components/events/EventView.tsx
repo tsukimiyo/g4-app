@@ -34,7 +34,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
   const router = useRouter();
 
   const reload = useCallback(() => {
-    loadEvent(pid, eid, mock).then(
+    return loadEvent(pid, eid, mock).then(
       (p) => {
         setPage(p);
         setLoadError(null);
@@ -42,7 +42,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
       (e: unknown) => setLoadError(e instanceof Error ? e.message : "讀取事件失敗"),
     );
   }, [pid, eid, mock]);
-  useEffect(reload, [reload]);
+  useEffect(() => void reload(), [reload]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);

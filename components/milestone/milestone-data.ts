@@ -1,5 +1,6 @@
 // owner: A | Week 2 milestone read model. Writes only through C's API.
 import { z } from "zod";
+import { browserUserId } from "@/lib/auth/browser-user";
 import { createClient } from "@/lib/supabase/client";
 import {
   Milestone,
@@ -56,18 +57,11 @@ function readDemo(): MilestoneData {
 export async function loadMilestones(pid: string): Promise<MilestoneData> {
   if (isMilestoneDemo(pid)) return readDemo();
   if (!id.safeParse(pid).success) throw new Error("專題識別碼不正確。");
+  const userId = await browserUserId();
+  if (!userId) throw new Error("請先登入後再查看 Milestone。");
   const db = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await db.auth.getUser();
-  if (authError || !user) throw new Error("請先登入後再查看 Milestone。");
-
-  const project = await db.from("projects").select("id").eq("id", pid).maybeSingle();
-  if (project.error) throw new Error("無法讀取專題。");
-  if (!project.data) throw new Error("找不到專題，或你不是此專題的組員。");
-
-  const [milestones, members, drafts] = await Promise.all([
+  const [project, milestones, members, drafts, tasks] = await Promise.all([
+    db.from("projects").select("id").eq("id", pid).maybeSingle(),
     db
       .from("milestones")
       .select("*")
@@ -81,30 +75,25 @@ export async function loadMilestones(pid: string): Promise<MilestoneData> {
       .eq("project_id", pid)
       .eq("status", "active")
       .not("milestone_id", "is", null),
+    // 生效中分工的任務與負責人一次讀完，不用等上面的結果
+    db
+      .from("tasks")
+      .select(
+        "id, title, deadline, progress, milestone_id, draft_id, report_every_days, division_drafts!tasks_draft_id_fkey!inner(status), task_assignees(member_id)",
+      )
+      .eq("project_id", pid)
+      .eq("division_drafts.status", "active")
+      .order("deadline")
+      .order("id"),
   ]);
+  if (project.error) throw new Error("無法讀取專題。");
+  if (!project.data) throw new Error("找不到專題，或你不是此專題的組員。");
   if (milestones.error || members.error || drafts.error) {
     throw new Error("無法讀取 Milestone 資料，請確認 Week 2 migration 已套用。");
   }
 
-  const draftRows = drafts.data ?? [];
-  const draftIds = draftRows.map((draft) => draft.id);
-  const tasks = draftIds.length
-    ? await db
-        .from("tasks")
-        .select("id, title, deadline, progress, milestone_id, draft_id, report_every_days")
-        .eq("project_id", pid)
-        .in("draft_id", draftIds)
-        .order("deadline")
-        .order("id")
-    : null;
-  if (tasks?.error) throw new Error("無法讀取任務資料。");
-
-  const taskRows = selectActiveTasks(tasks?.data ?? [], draftRows);
-  const taskIds = taskRows.map((task) => task.id);
-  const assignees = taskIds.length
-    ? await db.from("task_assignees").select("task_id, member_id").in("task_id", taskIds)
-    : null;
-  if (assignees?.error) throw new Error("無法讀取任務負責人。");
+  if (tasks.error) throw new Error("無法讀取任務資料。");
+  const taskRows = selectActiveTasks(tasks.data ?? [], drafts.data ?? []);
 
   return {
     milestones: (milestones.data ?? []).map((row) =>
@@ -119,7 +108,7 @@ export async function loadMilestones(pid: string): Promise<MilestoneData> {
         updatedAt: row.updated_at,
       }),
     ),
-    meId: (members.data ?? []).find((row) => row.user_id === user.id)?.id,
+    meId: (members.data ?? []).find((row) => row.user_id === userId)?.id,
     members: (members.data ?? []).map((row) => ({
       id: row.id,
       displayName: row.display_name,
@@ -132,9 +121,7 @@ export async function loadMilestones(pid: string): Promise<MilestoneData> {
       progress: row.progress,
       milestoneId: row.milestone_id!,
       reportEveryDays: row.report_every_days,
-      assigneeIds: (assignees?.data ?? [])
-        .filter((assignee) => assignee.task_id === row.id)
-        .map((assignee) => assignee.member_id),
+      assigneeIds: row.task_assignees.map((assignee) => assignee.member_id),
     })),
   };
 }

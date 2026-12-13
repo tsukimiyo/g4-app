@@ -21,9 +21,15 @@ export type CurrentMember = {
   display_name: string;
 };
 
-/** 必須是該專題的組員；回傳 user 與 member 列 */
-export async function requireMember(projectId: string) {
-  const user = await requireUser();
+/**
+ * 必須是該專題的組員；回傳 user 與 member 列。
+ * 同一個請求前面已經呼叫過 requireUser() 的話，把結果傳進來，不用再問一次 Auth 伺服器。
+ */
+export async function requireMember(
+  projectId: string,
+  verified?: Awaited<ReturnType<typeof requireUser>>,
+) {
+  const user = verified ?? (await requireUser());
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("members")

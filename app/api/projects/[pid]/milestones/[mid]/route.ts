@@ -7,6 +7,7 @@ import { milestoneBody, myTaskChanges, type Assignments } from "@/lib/notificati
 import { shortDate } from "@/lib/format-time";
 import { id } from "@/lib/schemas/common";
 import { UpdateMilestoneInput } from "@/lib/schemas/week2";
+import { syncEventsSoon } from "@/lib/events/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { failMilestone, milestoneFromRow } from "../_shared";
@@ -46,6 +47,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx<"pid" | "mid">) => {
   if (error) failMilestone(error);
   const result = data as unknown as { milestone: MilestoneRow; clampedTasks: number };
   const milestone = milestoneFromRow(result.milestone);
+  if (result.clampedTasks > 0) syncEventsSoon(pid);
   const changes = [
     input.name !== undefined && `名稱改為「${milestone.name}」`,
     (input.startDate !== undefined || input.endDate !== undefined) &&

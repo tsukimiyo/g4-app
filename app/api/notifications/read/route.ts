@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const POST = handle(async (req: Request) => {
   const user = await requireUser();
   const input = await parseBody(req, MarkNotificationsReadInput);
-  if ("all" in input && input.projectId) await requireMember(input.projectId);
+  if ("all" in input && input.projectId) await requireMember(input.projectId, user);
 
   const db = createAdminClient();
   const mine = await db.from("members").select("id").eq("user_id", user.id);

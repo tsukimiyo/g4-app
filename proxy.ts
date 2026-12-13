@@ -8,7 +8,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // 排除靜態檔、圖片與 cron 入口
-    "/((?!_next/static|_next/image|favicon.ico|samples/|api/cron/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // 排除靜態檔、圖片與 API。API 不用在這裡驗證：每支 Route Handler 第一步就呼叫 requireUser／requireMember，
+    // 那裡會驗證登入並刷新 session cookie；經過 proxy 只是每個請求多問一次 Auth 伺服器
+    "/((?!_next/static|_next/image|favicon.ico|samples/|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

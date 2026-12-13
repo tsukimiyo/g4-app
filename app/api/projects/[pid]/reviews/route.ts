@@ -41,27 +41,42 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
   const checkinIds = [
     ...new Set([...(assigned.data ?? []), ...(received.data ?? [])].map((r) => r.checkin_id)),
   ];
-  const checkins = checkinIds.length
-    ? await db
-        .from("checkins")
-        .select(
-          "id, task_id, member_id, progress, note, kind, created_at, parent_checkin_id, tasks(title)",
-        )
-        .in("id", checkinIds)
-    : { data: [], error: null };
+  // 疑問開的需要協調事件（round 2 = disputed、round 1 逾期沒重新回報 = missed）結束了 → 不用再處理
+  const eventKeys = (received.data ?? []).flatMap((r) => [
+    `disputed:${r.checkin_id}`,
+    `missed:${r.checkin_id}`,
+  ]);
+  const none = { data: [], error: null };
+  const [checkins, rechecked, closedEvents] = await Promise.all([
+    checkinIds.length
+      ? db
+          .from("checkins")
+          .select(
+            "id, task_id, member_id, progress, note, kind, created_at, parent_checkin_id, tasks(title)",
+          )
+          .in("id", checkinIds)
+      : none,
+    checkinIds.length
+      ? db.from("checkins").select("parent_checkin_id").in("parent_checkin_id", checkinIds)
+      : none,
+    eventKeys.length
+      ? db
+          .from("events")
+          .select("source_key")
+          .eq("project_id", pid)
+          .in("source_key", eventKeys)
+          .or("resolved_at.not.is.null,emailed_at.not.is.null")
+      : none,
+  ]);
   if (checkins.error) throw checkins.error;
-  const byId = new Map((checkins.data ?? []).map((c) => [c.id, c]));
-
-  const rechecked = checkinIds.length
-    ? await db.from("checkins").select("parent_checkin_id").in("parent_checkin_id", checkinIds)
-    : { data: [], error: null };
   if (rechecked.error) throw rechecked.error;
+  if (closedEvents.error) throw closedEvents.error;
+  const byId = new Map((checkins.data ?? []).map((c) => [c.id, c]));
   const recheckedIds = new Set((rechecked.data ?? []).map((c) => c.parent_checkin_id));
 
-  const toReview = [];
-  for (const r of assigned.data ?? []) {
+  const readAssigned = async (r: NonNullable<typeof assigned.data>[number]) => {
     const c = byId.get(r.checkin_id);
-    if (!c) continue;
+    if (!c) return [];
     const previous = await db
       .from("checkins")
       .select("progress")
@@ -83,40 +98,29 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
       if (first.error) throw first.error;
       previousQuestion = first.data?.neutral_question ?? first.data?.question ?? null;
     }
-    toReview.push({
-      reviewId: r.id,
-      round: r.round,
-      createdAt: r.created_at,
-      previousQuestion,
-      checkin: {
-        id: c.id,
-        taskId: c.task_id,
-        taskTitle: c.tasks?.title ?? "",
-        memberId: c.member_id,
-        memberName: names.get(c.member_id) ?? "已退出的組員",
-        progress: c.progress,
-        previousProgress: previous.data?.progress ?? null,
-        note: c.note,
-        kind: c.kind,
-        createdAt: c.created_at,
+    return [
+      {
+        reviewId: r.id,
+        round: r.round,
+        createdAt: r.created_at,
+        previousQuestion,
+        checkin: {
+          id: c.id,
+          taskId: c.task_id,
+          taskTitle: c.tasks?.title ?? "",
+          memberId: c.member_id,
+          memberName: names.get(c.member_id) ?? "已退出的組員",
+          progress: c.progress,
+          previousProgress: previous.data?.progress ?? null,
+          note: c.note,
+          kind: c.kind,
+          createdAt: c.created_at,
+        },
       },
-    });
-  }
+    ];
+  };
+  const toReview = (await Promise.all((assigned.data ?? []).map(readAssigned))).flat();
 
-  // 疑問開的需要協調事件（round 2 = disputed、round 1 逾期沒重新回報 = missed）結束了 → 不用再處理
-  const eventKeys = (received.data ?? []).flatMap((r) => [
-    `disputed:${r.checkin_id}`,
-    `missed:${r.checkin_id}`,
-  ]);
-  const closedEvents = eventKeys.length
-    ? await db
-        .from("events")
-        .select("source_key")
-        .eq("project_id", pid)
-        .in("source_key", eventKeys)
-        .or("resolved_at.not.is.null,emailed_at.not.is.null")
-    : { data: [], error: null };
-  if (closedEvents.error) throw closedEvents.error;
   const closedKeys = new Set((closedEvents.data ?? []).map((e) => e.source_key));
 
   const questions = (received.data ?? []).flatMap((r) => {
