@@ -8,7 +8,7 @@ import { failWeek2Draft } from "@/app/api/drafts/_week2";
 import { routeId } from "@/app/api/drafts/_shared";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
-  await requireUser();
+  const user = await requireUser();
   const did = routeId((await ctx.params).did);
   const input = await parseBody(req, ConfirmInput);
   if (input.result === "change_requested" && !input.comment.trim()) {
@@ -23,7 +23,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     .maybeSingle();
   if (readError) throw readError;
   if (!row) throw new ApiError(404, "DRAFT_NOT_FOUND", "找不到這份草稿");
-  const { member } = await requireMember(row.project_id);
+  const { member } = await requireMember(row.project_id, user);
   if (row.milestone_id !== null) throw new ApiError(410, "CONFIRM_REMOVED", "里程碑分工送出即生效，不需確認");
   if (row.status !== "pending")
     throw new ApiError(409, "DRAFT_LOCKED", "只有等待確認中的草稿可以確認或提出修改");

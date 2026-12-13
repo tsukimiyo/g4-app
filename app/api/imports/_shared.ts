@@ -17,7 +17,7 @@ export type ImportRow = Database["public"]["Tables"]["transcript_imports"]["Row"
  *   不是上傳這份逐字稿的人 → 403 NOT_IMPORTER（發言者對應與抽取由上傳的人在同一次編輯中完成）
  */
 export async function loadImport(db: Db, iid: string) {
-  await requireUser();
+  const user = await requireUser();
   const { data, error } = await db
     .from("transcript_imports")
     .select("*")
@@ -27,10 +27,10 @@ export async function loadImport(db: Db, iid: string) {
   if (!data) throw new ApiError(404, "IMPORT_NOT_FOUND", "找不到這份逐字稿");
   const row = data as ImportRow;
   if (row.milestone_id === null) {
-    const { member } = await requireCreator(row.project_id);
+    const { member } = await requireCreator(row.project_id, user);
     return { row, member };
   }
-  const { member } = await requireMember(row.project_id);
+  const { member } = await requireMember(row.project_id, user);
   if (row.created_by !== member.id) {
     throw new ApiError(403, "NOT_IMPORTER", "只有上傳這份逐字稿的人可以繼續操作");
   }

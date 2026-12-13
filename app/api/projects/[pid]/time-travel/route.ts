@@ -8,9 +8,8 @@ import { requireMember } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { bestEffort } from "@/lib/notifications/notify";
 import { after } from "next/server";
-import { openContributionReviews } from "@/lib/contrib/review";
-import { runEventAiPass, runEventPass } from "@/lib/events/machine";
-import { runReminderPass } from "@/lib/reviews/reminders";
+import { runEventAiPass } from "@/lib/events/machine";
+import { runScheduledPass } from "@/lib/events/scheduled-pass";
 import { TimeTravelInput, TimeTravelResult } from "@/lib/schemas/week2-time-machine";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -35,10 +34,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
     throw error;
   }
   const shifted = data as { timeShiftMinutes: number; shiftedDays: number };
-  const reminders = await runReminderPass(db, { projectId: pid });
-  const events = await runEventPass(db, { projectId: pid, deferAi: true });
-  // 失敗不影響快轉（例如雲端還沒套用貢獻表的 migration）
-  await bestEffort(() => openContributionReviews(db, Date.now(), pid));
+  const { reminders, events } = await runScheduledPass(db, { projectId: pid, deferAi: true });
   after(() => bestEffort(() => runEventAiPass(db, { projectId: pid })));
   return json(
     TimeTravelResult.parse({

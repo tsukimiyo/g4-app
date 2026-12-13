@@ -11,7 +11,7 @@ import { AskQuestionInput, AskQuestionResult } from "@/lib/schemas/week2-reviews
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
-  await requireUser();
+  const user = await requireUser();
   const cid = routeId((await ctx.params).cid);
   const db = createAdminClient();
   const found = await db
@@ -22,7 +22,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
   if (found.error) throw found.error;
   if (!found.data) throw new ApiError(404, "CHECKIN_NOT_FOUND", "找不到這筆回報");
   const checkin = found.data;
-  const { member } = await requireMember(checkin.project_id);
+  const { member } = await requireMember(checkin.project_id, user);
   if (checkin.member_id === member.id) {
     throw new ApiError(400, "OWN_CHECKIN", "不能對自己的回報提問");
   }

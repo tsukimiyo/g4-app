@@ -33,7 +33,7 @@ import { readUpload } from "@/lib/transcript/read-upload";
  */
 export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
   const pid = routeId((await ctx.params).pid);
-  const { member } = await requireMember(pid);
+  const { user, member } = await requireMember(pid);
 
   let form: FormData;
   try {
@@ -52,7 +52,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
       lockToken: week2.lockToken,
     });
   } else {
-    await requireCreator(pid);
+    await requireCreator(pid, user);
   }
   const upload = await readUpload(form.get("file"));
   if (!upload.ok) throw new ApiError(upload.status, upload.code, upload.message);

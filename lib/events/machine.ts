@@ -13,7 +13,7 @@ import "server-only";
 import { generateEventProposals, prepareAdoptedDraft, summarizeEvent } from "@/lib/events/agent";
 import { notifyProject } from "@/lib/notifications/notify";
 import { notifyWeek3Ta } from "@/lib/notifications/ta-email";
-import { deadlineEndsAt, findMissedReports, findPassedDeadlines } from "@/lib/reviews/reminders";
+import { deadlineEndsAt, loadPassData, type PassData } from "@/lib/reviews/reminders";
 import { EVENT_WINDOW_MS } from "@/lib/rules/event-rules";
 import { planEventSync, type EventCandidate, type ExistingEvent } from "@/lib/rules/event-sync";
 import type { EventPassResult } from "@/lib/schemas/week2-reminders";
@@ -34,15 +34,18 @@ export async function runEventPass(
     now = Date.now(),
     projectId,
     deferAi = false,
+    data,
   }: {
     now?: number;
     projectId?: string;
     /** 時光機：AI 方案與方案轉草稿（每個要幾秒到幾十秒）不在這裡跑，改由呼叫端在回應後跑 runEventAiPass */
     deferAi?: boolean;
+    /** 和提醒排程共用的查詢結果（同一次排程才可以共用） */
+    data?: PassData;
   } = {},
 ): Promise<EventPassResult> {
   const helpExpired = await expireHelp(db, now, projectId);
-  const { created, autoResolved } = await syncEvents(db, now, projectId);
+  const { created, autoResolved } = await syncEvents(db, now, projectId, data);
   const turnedRed = await turnRed(db, now, projectId);
   const { proposals, drafts } = deferAi
     ? { proposals: 0, drafts: 0 }
@@ -89,10 +92,11 @@ export async function findEventCandidates(
   db: Db,
   now: number,
   projectId?: string,
+  data: PassData = loadPassData(db, now, projectId),
 ): Promise<EventCandidate[]> {
   const [missed, passed, reviewed] = await Promise.all([
-    findMissedReports(db, now, projectId),
-    findPassedDeadlines(db, now, projectId),
+    data.missed,
+    data.passed,
     reviewCandidates(db, now, projectId),
   ]);
   return [
@@ -201,8 +205,9 @@ export async function syncEvents(
   db: Db,
   now: number,
   projectId?: string,
+  data?: PassData,
 ): Promise<{ created: number; autoResolved: number }> {
-  const candidates = await findEventCandidates(db, now, projectId);
+  const candidates = await findEventCandidates(db, now, projectId, data);
   const existing = await existingEvents(db, candidates, projectId);
   const plan = planEventSync(candidates, existing, now);
 

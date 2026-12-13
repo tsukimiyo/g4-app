@@ -16,10 +16,10 @@ import {
 } from "@/app/api/drafts/_shared";
 
 export const PATCH = handle(async (req: Request, ctx: Ctx<"did">) => {
-  await requireUser();
+  const user = await requireUser();
   const did = routeId((await ctx.params).did);
   const db = createAdminClient();
-  const current = await readDraftForDispatch(db, did);
+  const current = await readDraftForDispatch(db, did, user);
   if (current.row.milestone_id !== null) {
     const { row, member } = current;
     if (row.status !== "draft") throw new ApiError(409, "DRAFT_LOCKED", "草稿已生效，不能編輯");
@@ -34,7 +34,7 @@ export const PATCH = handle(async (req: Request, ctx: Ctx<"did">) => {
     if (error) failWeek2Draft(error);
     return json(week2DraftResponse(data as Database["public"]["Tables"]["division_drafts"]["Row"], context));
   }
-  const { row, member } = await loadDraft(db, did);
+  const { row, member } = await loadDraft(db, did, user);
   const input = await parseBody(req, UpdateDraftInput);
   const context = await projectContext(db, row.project_id);
   await checkTaskIntegrity(db, row, input.tasks, context.members);

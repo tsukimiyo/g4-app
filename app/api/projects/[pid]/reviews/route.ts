@@ -74,36 +74,45 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
   const byId = new Map((checkins.data ?? []).map((c) => [c.id, c]));
   const recheckedIds = new Set((rechecked.data ?? []).map((c) => c.parent_checkin_id));
 
-  const readAssigned = async (r: NonNullable<typeof assigned.data>[number]) => {
+  // 我要檢查的回報：同一項任務的歷次回報、第一輪的疑問各一次查完，不要一筆一筆問
+  const pending = (assigned.data ?? []).flatMap((r) => byId.get(r.checkin_id) ?? []);
+  const parentIds = pending.flatMap((c) => c.parent_checkin_id ?? []);
+  const [history, firstRounds] = await Promise.all([
+    pending.length
+      ? db
+          .from("checkins")
+          .select("task_id, progress, created_at")
+          .in("task_id", [...new Set(pending.map((c) => c.task_id))])
+          .order("created_at", { ascending: false })
+      : none,
+    parentIds.length
+      ? db
+          .from("reviews")
+          .select("checkin_id, question, neutral_question")
+          .in("checkin_id", parentIds)
+          .eq("kind", "assigned")
+      : none,
+  ]);
+  if (history.error) throw history.error;
+  if (firstRounds.error) throw firstRounds.error;
+  const questionOf = new Map(
+    (firstRounds.data ?? []).map((f) => [f.checkin_id, f.neutral_question ?? f.question]),
+  );
+
+  const toReview = (assigned.data ?? []).flatMap((r) => {
     const c = byId.get(r.checkin_id);
     if (!c) return [];
-    const previous = await db
-      .from("checkins")
-      .select("progress")
-      .eq("task_id", c.task_id)
-      .lt("created_at", c.created_at)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (previous.error) throw previous.error;
-    // 第二輪：附上第一輪的疑問（改寫後的文字），讓檢查人對照重新回報的說明
-    let previousQuestion: string | null = null;
-    if (c.parent_checkin_id) {
-      const first = await db
-        .from("reviews")
-        .select("question, neutral_question")
-        .eq("checkin_id", c.parent_checkin_id)
-        .eq("kind", "assigned")
-        .maybeSingle();
-      if (first.error) throw first.error;
-      previousQuestion = first.data?.neutral_question ?? first.data?.question ?? null;
-    }
+    // 新到舊排序，第一筆比這次早的就是上一次回報
+    const previous = (history.data ?? []).find(
+      (h) => h.task_id === c.task_id && h.created_at < c.created_at,
+    );
     return [
       {
         reviewId: r.id,
         round: r.round,
         createdAt: r.created_at,
-        previousQuestion,
+        // 第二輪：附上第一輪的疑問（改寫後的文字），讓檢查人對照重新回報的說明
+        previousQuestion: (c.parent_checkin_id && questionOf.get(c.parent_checkin_id)) || null,
         checkin: {
           id: c.id,
           taskId: c.task_id,
@@ -111,15 +120,14 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
           memberId: c.member_id,
           memberName: names.get(c.member_id) ?? "已退出的組員",
           progress: c.progress,
-          previousProgress: previous.data?.progress ?? null,
+          previousProgress: previous?.progress ?? null,
           note: c.note,
           kind: c.kind,
           createdAt: c.created_at,
         },
       },
     ];
-  };
-  const toReview = (await Promise.all((assigned.data ?? []).map(readAssigned))).flat();
+  });
 
   const closedKeys = new Set((closedEvents.data ?? []).map((e) => e.source_key));
 

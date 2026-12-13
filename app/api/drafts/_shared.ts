@@ -1,7 +1,7 @@
 // owner: C (W1). Helpers for draft routes; no changes to shared contracts.
 import "server-only";
 import { ApiError } from "@/lib/api/http";
-import { requireCreator } from "@/lib/api/auth";
+import { requireCreator, type VerifiedUser } from "@/lib/api/auth";
 import { validateDivision } from "@/lib/rules/validate-division";
 import { DivisionDraft, DraftWithWarnings, type DraftTask } from "@/lib/schemas/division";
 import { id } from "@/lib/schemas/common";
@@ -53,13 +53,13 @@ export async function projectContext(db: Db, pid: string) {
   };
 }
 
-export async function loadDraft(db: Db, did: string) {
+export async function loadDraft(db: Db, did: string, user: VerifiedUser) {
   const { data, error } = await db.from("division_drafts").select("*").eq("id", did).maybeSingle();
   if (error) throw error;
   if (!data) throw new ApiError(404, "DRAFT_NOT_FOUND", "找不到這份草稿");
   const row = data as DraftRow;
   // 只有建立專題的人能編輯、送出草稿（全組確認走 confirm，不經過這裡）
-  const { member } = await requireCreator(row.project_id);
+  const { member } = await requireCreator(row.project_id, user);
   if (row.status !== "draft")
     throw new ApiError(409, "DRAFT_LOCKED", "草稿已送出確認或已生效，不能編輯");
   return { row, member };

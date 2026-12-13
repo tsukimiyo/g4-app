@@ -40,14 +40,41 @@ export type ReminderPassResult = {
 
 export async function runReminderPass(
   db: Db,
-  { now = Date.now(), projectId }: { now?: number; projectId?: string } = {},
+  {
+    now = Date.now(),
+    projectId,
+    data = loadPassData(db, now, projectId),
+  }: { now?: number; projectId?: string; data?: PassData } = {},
 ): Promise<ReminderPassResult> {
-  const reviewJobs = await processPendingReviewJobs(db, { now, projectId });
-  const reportReminders = await remindReports(db, now, projectId);
-  const recheckMissed = await remindMissedRechecks(db, now, projectId);
-  const reportMissed = await remindMissedReports(db, now, projectId);
-  const deadlineMissed = await remindDeadlinesPassed(db, now, projectId);
+  // 五個步驟寫的是不同種類的通知，也不讀彼此的結果，可以一起跑
+  const [reviewJobs, reportReminders, recheckMissed, reportMissed, deadlineMissed] =
+    await Promise.all([
+      processPendingReviewJobs(db, { now, projectId }),
+      remindReports(db, now, data),
+      remindMissedRechecks(db, now, projectId),
+      remindMissedReports(db, data),
+      remindDeadlinesPassed(db, data),
+    ]);
   return { reviewJobs, reportReminders, recheckMissed, reportMissed, deadlineMissed };
+}
+
+/** 一次排程裡，提醒與事件同步都要用的資料：只查一次，兩邊共用 */
+export type PassData = {
+  scheduled: Promise<ScheduledBatch[]>;
+  missed: Promise<MissedReport[]>;
+  passed: Promise<PassedDeadline[]>;
+};
+
+export function loadPassData(db: Db, now: number, projectId?: string): PassData {
+  const scheduled = loadScheduledTasks(db, now, projectId);
+  const data = {
+    scheduled,
+    missed: findMissedReports(db, now, projectId, scheduled),
+    passed: findPassedDeadlines(db, now, projectId),
+  };
+  // 錯誤由使用資料的步驟處理；這裡只避免還沒有人等待時被當成未處理的錯誤
+  for (const p of Object.values(data)) p.catch(() => undefined);
+  return data;
 }
 
 export type TaskScheduleRow = {
@@ -99,36 +126,48 @@ export async function filledPeriods(
   return filled;
 }
 
-/** 生效中、有設回報頻率、還沒完工的任務（一次最多 100 份分工一批） */
-async function* scheduledTaskBatches(db: Db, projectId?: string) {
+type ScheduledBatch = Awaited<ReturnType<typeof readScheduledBatch>>;
+
+async function readScheduledBatch(db: Db, draftIds: readonly string[], now: number) {
+  const { data, error } = await db
+    .from("tasks")
+    .select(
+      "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
+    )
+    .in("draft_id", draftIds)
+    .not("report_every_days", "is", null)
+    .lt("progress", 100);
+  if (error) throw error;
+  const tasks = data ?? [];
+  const filled = await filledPeriods(
+    db,
+    tasks.map((t) => t.id),
+    now,
+  );
+  return { tasks, filled };
+}
+
+/** 生效中、有設回報頻率、還沒完工的任務與已回報的期次（一次最多 100 份分工一批） */
+async function loadScheduledTasks(
+  db: Db,
+  now: number,
+  projectId?: string,
+): Promise<ScheduledBatch[]> {
   let drafts = db.from("division_drafts").select("id").eq("status", "active");
   if (projectId) drafts = drafts.eq("project_id", projectId);
   const active = await drafts;
   if (active.error) throw active.error;
   const draftIds = (active.data ?? []).map((d) => d.id);
-  for (let i = 0; i < draftIds.length; i += 100) {
-    const { data: tasks, error } = await db
-      .from("tasks")
-      .select(
-        "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
-      )
-      .in("draft_id", draftIds.slice(i, i + 100))
-      .not("report_every_days", "is", null)
-      .lt("progress", 100);
-    if (error) throw error;
-    yield tasks ?? [];
-  }
+  const batches: ScheduledBatch[] = [];
+  for (let i = 0; i < draftIds.length; i += 100)
+    batches.push(await readScheduledBatch(db, draftIds.slice(i, i + 100), now));
+  return batches;
 }
 
-async function remindReports(db: Db, now: number, projectId?: string): Promise<number> {
+async function remindReports(db: Db, now: number, data: PassData): Promise<number> {
   let sent = 0;
-  for await (const list of scheduledTaskBatches(db, projectId)) {
-    const filled = await filledPeriods(
-      db,
-      list.map((t) => t.id),
-      now,
-    );
-    for (const t of list) {
+  for (const { tasks, filled } of await data.scheduled) {
+    for (const t of tasks) {
       const due = remindersDue(scheduleTask(t), now, filled.get(t.id) ?? new Set());
       const assignees = t.task_assignees.map((a) => a.member_id);
       for (const r of due) {
@@ -254,12 +293,15 @@ export async function findMissedReports(
   db: Db,
   now: number,
   projectId?: string,
+  scheduled = loadScheduledTasks(db, now, projectId),
 ): Promise<MissedReport[]> {
   const out: MissedReport[] = [];
-  for await (const list of scheduledTaskBatches(db, projectId)) {
-    const ids = list.map((t) => t.id);
-    const [filled, last] = await Promise.all([filledPeriods(db, ids, now), lastReports(db, ids)]);
-    for (const t of list) {
+  for (const { tasks, filled } of await scheduled) {
+    const last = await lastReports(
+      db,
+      tasks.map((t) => t.id),
+    );
+    for (const t of tasks) {
       const report = last.get(t.id) ?? null;
       const schedule = scheduleTask(t);
       const period = missedReportPeriod(
@@ -284,9 +326,9 @@ export async function findMissedReports(
   return out;
 }
 
-async function remindMissedReports(db: Db, now: number, projectId?: string): Promise<number> {
+async function remindMissedReports(db: Db, data: PassData): Promise<number> {
   let sent = 0;
-  for (const m of await findMissedReports(db, now, projectId)) {
+  for (const m of await data.missed) {
     sent += await notifyProject(db, m.projectId, {
       kind: "report_missed",
       title: m.deadlineCheck
@@ -349,9 +391,9 @@ export function deadlineEndsAt(deadline: string): number {
   return Date.parse(`${deadline}T00:00:00+08:00`) + DAY_MS;
 }
 
-async function remindDeadlinesPassed(db: Db, now: number, projectId?: string): Promise<number> {
+async function remindDeadlinesPassed(db: Db, data: PassData): Promise<number> {
   let sent = 0;
-  for (const t of await findPassedDeadlines(db, now, projectId)) {
+  for (const t of await data.passed) {
     sent += await notifyProject(db, t.projectId, {
       kind: "deadline_missed",
       title: `需要協調：「${t.title}」已過截止日還沒完工`,

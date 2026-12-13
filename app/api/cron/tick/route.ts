@@ -6,9 +6,7 @@
 // 專題截止日到了開「貢獻表確認」聊天室（lib/contrib/review.ts）。
 import { ApiError, handle, json } from "@/lib/api/http";
 import { serverEnv } from "@/lib/env";
-import { runEventPass } from "@/lib/events/machine";
-import { openContributionReviews } from "@/lib/contrib/review";
-import { runReminderPass } from "@/lib/reviews/reminders";
+import { runScheduledPass } from "@/lib/events/scheduled-pass";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
@@ -17,15 +15,13 @@ export const POST = handle(async (req: Request) => {
   if (req.headers.get("authorization") !== `Bearer ${serverEnv.cronSecret()}`) {
     throw new ApiError(401, "UNAUTHORIZED", "cron secret 不正確");
   }
-  const now = Date.now();
   const db = createAdminClient();
-  const result = await runReminderPass(db, { now });
-  const events = await runEventPass(db, { now });
-  // 專題截止日到了 → 開「貢獻表確認」聊天室（D 12/13）
-  // 失敗不影響前面已完成的提醒與事件（例如雲端還沒套用貢獻表的 migration）
-  const contribReviews = await openContributionReviews(db, now).catch((err: unknown) => {
-    console.error("開貢獻表確認聊天室失敗", err);
-    return null;
+  const { now, reminders, events, contribReviews } = await runScheduledPass(db);
+  return json({
+    ok: true,
+    ranAt: new Date(now).toISOString(),
+    ...reminders,
+    events,
+    contribReviews,
   });
-  return json({ ok: true, ranAt: new Date(now).toISOString(), ...result, events, contribReviews });
 });

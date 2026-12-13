@@ -21,10 +21,10 @@ import {
 } from "@/app/api/drafts/_shared";
 
 export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
-  await requireUser();
+  const user = await requireUser();
   const did = routeId((await ctx.params).did);
   const db = createAdminClient();
-  const current = await readDraftForDispatch(db, did);
+  const current = await readDraftForDispatch(db, did, user);
   if (current.row.milestone_id !== null) {
     const { row, member } = current;
     if (row.status !== "draft") throw new ApiError(409, "DRAFT_LOCKED", "草稿已生效，不能編輯");
@@ -74,7 +74,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
     );
     return json(result);
   }
-  const { row, member } = await loadDraft(db, did);
+  const { row, member } = await loadDraft(db, did, user);
   const context = await projectContext(db, row.project_id);
   if (context.members.length < context.project.member_count) {
     throw new ApiError(409, "MEMBERS_NOT_JOINED", "組員尚未全部加入");

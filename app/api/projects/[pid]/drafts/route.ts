@@ -11,7 +11,7 @@ import { failWeek2Draft, week2Context, week2DraftResponse } from "@/app/api/draf
 
 export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
   const pid = routeId((await ctx.params).pid);
-  const { member: currentMember } = await requireMember(pid);
+  const { user, member: currentMember } = await requireMember(pid);
   // Week 2 uses an explicit milestone + lease. Legacy bodyless clients are
   // allowed only on projects without milestones (also enforced by SQL).
   if (req.body !== null && (await req.clone().text()) !== "") {
@@ -25,7 +25,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
     if (error) failWeek2Draft(error);
     return json(week2DraftResponse(data as Database["public"]["Tables"]["division_drafts"]["Row"], context), 201);
   }
-  const { member } = await requireCreator(pid);
+  const { member } = await requireCreator(pid, user);
   const db = createAdminClient();
   // A legacy AI writer may not yet take the project lock; retry a version collision.
   for (let attempt = 0; attempt < 3; attempt++) {

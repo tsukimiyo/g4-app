@@ -14,6 +14,9 @@ export async function requireUser() {
   return user;
 }
 
+/** 這個請求裡 requireUser() 驗證過的使用者 */
+export type VerifiedUser = Awaited<ReturnType<typeof requireUser>>;
+
 export type CurrentMember = {
   id: string;
   project_id: string;
@@ -25,10 +28,7 @@ export type CurrentMember = {
  * 必須是該專題的組員；回傳 user 與 member 列。
  * 同一個請求前面已經呼叫過 requireUser() 的話，把結果傳進來，不用再問一次 Auth 伺服器。
  */
-export async function requireMember(
-  projectId: string,
-  verified?: Awaited<ReturnType<typeof requireUser>>,
-) {
+export async function requireMember(projectId: string, verified?: VerifiedUser) {
   const user = verified ?? (await requireUser());
   const admin = createAdminClient();
   const { data, error } = await admin
@@ -47,8 +47,8 @@ export async function requireMember(
  * 全組確認、回報頻率等每個人都要做的事仍用 requireMember。
  * 不是組員 → 403 NOT_MEMBER；是組員但不是建立者 → 403 NOT_CREATOR
  */
-export async function requireCreator(projectId: string) {
-  const { user, member } = await requireMember(projectId);
+export async function requireCreator(projectId: string, verified?: VerifiedUser) {
+  const { user, member } = await requireMember(projectId, verified);
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("projects")

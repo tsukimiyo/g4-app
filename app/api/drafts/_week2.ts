@@ -1,6 +1,6 @@
 // owner C | Week 2 milestone-scoped division.
 import "server-only";
-import { requireMember } from "@/lib/api/auth";
+import { requireMember, type VerifiedUser } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/http";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -12,11 +12,11 @@ import { checkTaskIntegrity, draftFromRow, failRpc, projectContext } from "./_sh
 
 type Db = ReturnType<typeof createAdminClient>;
 type DraftRow = Database["public"]["Tables"]["division_drafts"]["Row"];
-export async function readDraftForDispatch(db: Db, did: string) {
+export async function readDraftForDispatch(db: Db, did: string, user: VerifiedUser) {
   const { data, error } = await db.from("division_drafts").select("*").eq("id", did).maybeSingle();
   if (error) throw error;
   if (!data) throw new ApiError(404, "DRAFT_NOT_FOUND", "找不到這份草稿");
-  const { member } = await requireMember(data.project_id);
+  const { member } = await requireMember(data.project_id, user);
   return { row: data, member };
 }
 export async function week2Context(db: Db, pid: string, mid: string) {
