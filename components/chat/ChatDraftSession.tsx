@@ -84,8 +84,8 @@ const RETRY_DELAY_MS = 3000;
 const NO_NEW = "沒有新訊息可以整理。";
 
 const KIND_LABEL: Record<TaskKind, { text: string; className: string }> = {
-  add: { text: "草稿・新增", className: "bg-ok-soft text-ok" },
-  edit: { text: "草稿・修改", className: "bg-changed text-ink" },
+  add: { text: "新增", className: "bg-ok-soft text-ok" },
+  edit: { text: "修改", className: "bg-changed text-ink" },
 };
 
 export function ChatDraftSession({
@@ -532,7 +532,7 @@ export function ChatDraftSession({
           )}
           {/* AI 還沒整理完時不要顯示空的清單，看起來會像整理完卻沒有結果 */}
           {(changed.length > 0 || (tasks.length === 0 && !working)) && (
-            <div className="rounded-xl bg-surface px-3">
+            <div className="rounded-xl bg-surface px-3 pt-3">
               <DivisionEditor
                 {...editor}
                 tasks={changed}
@@ -556,7 +556,7 @@ export function ChatDraftSession({
                 {restOpen ? "▾" : "▸"} 沒變的 {rest.length} 項任務
               </button>
               {restOpen && (
-                <div className="rounded-xl bg-surface px-3">
+                <div className="rounded-xl bg-surface px-3 pt-3">
                   <DivisionEditor
                     {...editor}
                     tasks={rest}

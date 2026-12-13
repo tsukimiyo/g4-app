@@ -18,6 +18,8 @@ async function tasks(pid,creator,assignees){
   const old=await insert("division_drafts",{project_id:pid,milestone_id:ms.id,version:2,source:"manual",status:"superseded",created_by:creator});
   async function make(draft,title,days){
     const t=await insert("tasks",{project_id:pid,milestone_id:ms.id,draft_id:draft.id,title,deadline,report_every_days:days});
+    // 12/13 起新任務一建立就套用建議頻率；要測「沒設頻率」只能事後清掉（舊資料可能還有）
+    if(days===null) check(await admin.from("tasks").update({report_every_days:null}).eq("id",t.id));
     check(await admin.from("task_assignees").insert(assignees.map(member_id=>({task_id:t.id,member_id}))));
     return t.id;
   }

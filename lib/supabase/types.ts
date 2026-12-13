@@ -250,6 +250,69 @@ export type Database = {
           },
         ]
       }
+      contribution_review_votes: {
+        Row: {
+          created_at: string
+          member_id: string
+          project_id: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          member_id: string
+          project_id: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          member_id?: string
+          project_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      contribution_reviews: {
+        Row: {
+          channel_id: string
+          confirmed: Json | null
+          confirmed_at: string | null
+          confirmed_version: number | null
+          draft: Json | null
+          drafted_at: string | null
+          drafted_by: string | null
+          drafted_until: string | null
+          opened_at: string
+          project_id: string
+          version: number
+        }
+        Insert: {
+          channel_id: string
+          confirmed?: Json | null
+          confirmed_at?: string | null
+          confirmed_version?: number | null
+          draft?: Json | null
+          drafted_at?: string | null
+          drafted_by?: string | null
+          drafted_until?: string | null
+          opened_at?: string
+          project_id: string
+          version?: number
+        }
+        Update: {
+          channel_id?: string
+          confirmed?: Json | null
+          confirmed_at?: string | null
+          confirmed_version?: number | null
+          draft?: Json | null
+          drafted_at?: string | null
+          drafted_by?: string | null
+          drafted_until?: string | null
+          opened_at?: string
+          project_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
       contributions: {
         Row: {
           content: string
@@ -501,6 +564,7 @@ export type Database = {
         Row: {
           adopted_draft_id: string | null
           adopted_proposal_id: string | null
+          adopted_at: string | null
           ai_proposals: NonNullable<Json>
           ai_summary: string | null
           coordinator_id: string | null
@@ -526,6 +590,7 @@ export type Database = {
         Insert: {
           adopted_draft_id?: string | null
           adopted_proposal_id?: string | null
+          adopted_at?: string | null
           ai_proposals?: NonNullable<Json>
           ai_summary?: string | null
           coordinator_id?: string | null
@@ -550,6 +615,7 @@ export type Database = {
         Update: {
           adopted_draft_id?: string | null
           adopted_proposal_id?: string | null
+          adopted_at?: string | null
           ai_proposals?: NonNullable<Json>
           ai_summary?: string | null
           coordinator_id?: string | null
@@ -1502,6 +1568,10 @@ export type Database = {
         Args: { p_event_id: string; p_sender: string; p_site_url: string }
         Returns: Json
       }
+      confirm_week3_contribution_review: {
+        Args: { p_member_id: string; p_project_id: string; p_version: number }
+        Returns: Json
+      }
       confirm_division_draft: {
         Args: {
           p_comment: string
@@ -1643,6 +1713,10 @@ export type Database = {
         }
         Returns: Json
       }
+      open_week3_contribution_review: {
+        Args: { p_project_id: string }
+        Returns: Json
+      }
       publish_week3_proposals: {
         Args: {
           p_event_id: string
@@ -1664,6 +1738,16 @@ export type Database = {
           p_member_id: string
           p_open_questions: Json
           p_tasks: Json
+        }
+        Returns: Json
+      }
+      save_week3_contribution_draft: {
+        Args: {
+          p_draft: Json
+          p_expected_version: number
+          p_member_id: string
+          p_project_id: string
+          p_until: string
         }
         Returns: Json
       }

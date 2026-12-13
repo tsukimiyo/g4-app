@@ -1,5 +1,7 @@
 // PUT /api/tasks/[tid]/frequency — 設定回報頻率
 // owner：C（W1）｜規格：docs/implementation-plan.md「Week 1 Core 的 API」
+// 12/13（D，組上回饋）：分工生效時資料庫先套用建議頻率；生效後 24 小時內負責人可以改，之後鎖住（FREQUENCY_LOCKED）。
+// 回報時間一律 23:59（資料庫 trigger），不能自己設定。
 import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { FrequencyInput } from "@/lib/schemas/api";
@@ -9,29 +11,34 @@ import { resolveFrequencyNeeded } from "@/lib/notifications/frequency-needed";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { toHm } from "@/lib/time";
+import { frequencyEditable } from "@/lib/rules/suggest-frequency";
 
 export const PUT = handle(async (req: Request, ctx: Ctx<"tid">) => {
   await requireUser();
   const tid = id.parse((await ctx.params).tid);
   const input = await parseBody(req, FrequencyInput);
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.reportTime)) {
+  if (input.reportTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.reportTime)) {
     throw new ApiError(400, "VALIDATION_FAILED", "回報時間不正確");
   }
   const db = createAdminClient();
   const { data: row, error: readError } = await db
     .from("tasks")
-    .select("project_id")
+    .select("project_id, created_at")
     .eq("id", tid)
     .maybeSingle();
   if (readError) throw readError;
   if (!row) throw new ApiError(404, "TASK_NOT_FOUND", "找不到這項任務");
   const { member } = await requireMember(row.project_id);
+  // created_at 會跟著時光機往前推，跟現在比就是專題時間
+  if (!frequencyEditable(row.created_at, Date.now())) {
+    throw new ApiError(409, "FREQUENCY_LOCKED", "分工生效超過 24 小時，回報頻率已經固定");
+  }
   // Recheck membership and assignment inside the same transaction as the update.
   const { data, error } = await db.rpc("set_task_frequency", {
     p_task_id: tid,
     p_member_id: member.id,
     p_days: input.reportEveryDays,
-    p_time: input.reportTime,
+    p_time: "23:59",
   });
   if (error) {
     switch (error.message) {

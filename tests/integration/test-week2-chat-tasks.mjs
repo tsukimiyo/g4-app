@@ -80,10 +80,11 @@ try {
   expect(await request(mine,null,undefined,"GET"),401,"UNAUTHENTICATED");
   const r=await request(mine,owner,undefined,"GET");expect(r,200);
   assert.deepEqual(new Set(r.data.tasks.map(x=>x.id)),new Set([a.own,b.own]));
-  assert.ok(r.data.tasks.every(x=>x.reportEveryDays===null && x.reportTime==="21:00" && x.progress===25));
+  // 12/13：沒給頻率的任務會先套用建議頻率，回報時間一律 23:59
+  assert.ok(r.data.tasks.every(x=>[1,3,7].includes(x.reportEveryDays) && x.reportTime==="23:59" && x.progress===25),JSON.stringify(r.data.tasks));
   const l=await request(mine,late,undefined,"GET");expect(l,200);assert.deepEqual(l.data.tasks.map(x=>x.id),[a.other]);
   const m=await request(mine,mate,undefined,"GET");expect(m,200);assert.deepEqual(m.data.tasks,[]);
-  pass("My tasks spans projects, excludes other assignees and historical drafts, preserves unset frequency");
+  pass("My tasks spans projects, excludes other assignees and historical drafts, applies the suggested frequency");
   check(await admin.from("projects").delete().eq("id",p.pid));
   for(const table of ["channels","channel_members","messages"]) assert.equal((await read(admin,table,"project_id",p.pid)).length,0);
   assert.equal((await read(admin,"channels","project_id",q.pid)).length,1);

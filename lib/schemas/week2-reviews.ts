@@ -62,6 +62,8 @@ export type AssignedReview = z.infer<typeof AssignedReview>;
 export const ReceivedQuestion = z.object({
   reviewId: id,
   checkinId: id,
+  /** 求助按鈕用（Week 3）；舊資料沒有 */
+  taskId: id.optional(),
   taskTitle: z.string(),
   source: z.enum(["assigned", "manual"]), // assigned = 分配的檢查；manual = 其他組員主動提問
   round: z.number().int(),
@@ -69,6 +71,8 @@ export const ReceivedQuestion = z.object({
   reviewedAt: z.string(),
   recheckDueAt: z.string().nullable(), // 只有第一輪分配的檢查有疑問時才需要重新回報
   rechecked: z.boolean(),
+  /** 這個疑問開的需要協調事件已經結束（解決或寄信）：不用再處理（Week 3） */
+  closed: z.boolean().optional(),
 });
 export type ReceivedQuestion = z.infer<typeof ReceivedQuestion>;
 

@@ -6,7 +6,7 @@ import { id } from "./common";
 /**
  * - disputed：重新回報後，第二位檢查人仍有疑問
  * - missed：被提出疑問後，超過期限沒有重新回報
- * - report_missed：例行回報私下提醒後 24 小時，還是沒有補回報（截止 + 26 小時）
+ * - report_missed：回報日隔天 23:59 還是沒有補回報（截止 + 24 小時；12/13 從 26 小時改）
  * - deadline_passed：任務截止日已過（截止日隔天 00:00 起），還沒完工
  * - check_missed：截止前檢查超過 12 小時還沒有回報（Week 3，spec-changes #44）
  * - help_unanswered：求助 24 小時沒人自願幫忙，或全部婉拒（Week 3，C 的求助 RPC 開的事件）
@@ -42,6 +42,8 @@ export const CoordinationEvent = z.object({
   severity: z.enum(["orange", "red"]).optional(),
   /** 出面協調的組員；還沒有 = null */
   coordinatorId: id.nullable().optional(),
+  /** 事件聊天室（有人協調或轉紅色時才開）；還沒有 = null */
+  channelId: id.nullable().optional(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEvent>;
 

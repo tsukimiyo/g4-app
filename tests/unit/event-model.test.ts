@@ -32,6 +32,7 @@ function detail(
     proposalVersion: 0,
     adoptedProposalId: null,
     adoptedDraftId: null,
+    adoptedAt: null,
     ...over,
   };
   return {
@@ -60,10 +61,8 @@ describe("countdown", () => {
 });
 
 describe("statusText", () => {
-  it("測試專題的寄信寫明是模擬", () => {
-    const e = detail({ status: "emailed" }).event;
-    expect(statusText(e, true)).toContain("模擬");
-    expect(statusText(e, false)).toBe("已寄信通知助教");
+  it("寄信之後（測試專題也真的寄，12/13）", () => {
+    expect(statusText(detail({ status: "emailed" }).event)).toBe("已寄信通知助教");
   });
 });
 
@@ -80,6 +79,24 @@ describe("permissions", () => {
       { coordinatorId: ME, endVoteStartedAt: "2026-12-12T11:00:00.000Z" },
       { endVote: { yes: 1, no: 0, passed: false, needed: 3 } },
     );
+    expect(permissions(voting, OTHER, NOW).voteEnd).toBe(true);
+  });
+  it("紅色事件還沒採用方案時，任何人都可以發起結束投票（12/13）", () => {
+    const red = detail({ severity: "red", redAt: "2026-12-12T08:00:00.000Z" });
+    expect(permissions(red, OTHER, NOW).startEnd).toBe(true);
+    expect(
+      permissions({ ...red, event: { ...red.event, adoptedProposalId: "p1" } }, OTHER, NOW)
+        .startEnd,
+    ).toBe(false);
+    const voting = detail(
+      {
+        severity: "red",
+        redAt: "2026-12-12T08:00:00.000Z",
+        endVoteStartedAt: "2026-12-12T09:00:00.000Z",
+      },
+      { endVote: { yes: 1, no: 0, passed: false, needed: 3 } },
+    );
+    expect(permissions(voting, OTHER, NOW).startEnd).toBe(false);
     expect(permissions(voting, OTHER, NOW).voteEnd).toBe(true);
   });
   it("紅色事件有方案、還沒採用才能投；過期都不能按", () => {

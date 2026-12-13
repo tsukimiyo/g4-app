@@ -153,7 +153,7 @@ export function actionItems({
   const open = tasks.filter((t) => t.progress < 100);
 
   for (const q of inbox?.questions ?? []) {
-    if (q.rechecked) continue;
+    if (q.rechecked || q.closed) continue; // closed：協調事件已結束
     const at = q.recheckDueAt ? Date.parse(q.recheckDueAt) : Date.parse(q.reviewedAt);
     items.push({
       key: `q:${q.reviewId}`,

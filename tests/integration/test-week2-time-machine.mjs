@@ -53,49 +53,62 @@ try {
   expect(saved, 200);
   expect(await request(`/api/drafts/${saved.data.draft.id}/submit`, A, { lockToken: token, expectedUpdatedAt: saved.data.draft.updatedAt }), 200);
   const tid = check(await admin.from("tasks").select("id").eq("milestone_id", mid).eq("title", "畫流程圖").single()).id;
-  const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + 3 * 3600_000 + 5 * MIN));
-  expect(await request(`/api/tasks/${tid}/frequency`, B, { reportEveryDays: 1, reportTime: hm }, "PUT"), 200);
-  // 第 1 期 = 設定那天的「隔天」hm。3 小時後還是今天（沒跨過午夜）→ 起算點往前一天，第 1 期才會在約 3 小時後
-  if (taipei(Date.now() + 3 * 3600_000 + 5 * MIN) === taipei(Date.now())) {
-    const anchor = check(await admin.from("tasks").select("report_anchor_at").eq("id", tid).single()).report_anchor_at;
-    check(await admin.from("tasks").update({ report_anchor_at: new Date(Date.parse(anchor) - DAY).toISOString() }).eq("id", tid));
-  }
+  // 12/13：回報時間一律 23:59。設定頻率 → 第 1 期 = 設定那天的隔天 23:59；
+  // 回報日當天 09:00 提醒「今天要回報」，隔天 09:00 還沒回報再私下提醒
+  expect(await request(`/api/tasks/${tid}/frequency`, B, { reportEveryDays: 1 }, "PUT"), 200);
+  const hmOf = (ms) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
 
   const mine = async () => (await get("/api/tasks/mine", B)).data.tasks.find((t) => t.id === tid);
   const before = await mine();
   assert.equal(before.reportOverdue, false);
   const due = Date.parse(before.nextReportAt);
-  assert.ok(due - Date.now() > 2 * 3600_000 && due - Date.now() < 4 * 3600_000, before.nextReportAt);
+  assert.equal(hmOf(due), "23:59", before.nextReportAt);
+  assert.ok(due - Date.now() > 0 && due - Date.now() <= 2 * DAY, before.nextReportAt);
+  const morning = due - (14 * 60 + 59) * MIN; // 回報日 09:00（台北）
   const reportNotes = async (kind) => check(await admin.from("notifications").select("dedupe_key").eq("project_id", pid).eq("member_id", b).eq("kind", kind));
+  let shift = 0; // 累計快轉的分鐘數；資料裡的時間都往前推了 shift
+  const travel = async (actor, minutes) => {
+    const r = await request(`/api/projects/${pid}/time-travel`, actor, { minutes });
+    expect(r, 200);
+    shift += minutes;
+    assert.equal(r.data.timeShiftMinutes, shift);
+    return r;
+  };
+  const untilShifted = (at) => Math.ceil((at - shift * MIN - Date.now()) / MIN);
 
-  // ---------- 快轉到回報時間之後 ----------
-  const step1 = Math.ceil((due - Date.now()) / MIN) + 10;
-  const t1 = await request(`/api/projects/${pid}/time-travel`, B, { minutes: step1 });
-  expect(t1, 200);
-  assert.equal(t1.data.timeShiftMinutes, step1);
-  assert.equal(t1.data.shiftedDays, 0);
-  assert.equal(t1.data.reminders.reportReminders, 1, "快轉後馬上提醒該回報");
+  // ---------- 快轉到回報日 09:05：今天要回報 ----------
+  const t1 = await travel(B, untilShifted(morning) + 5);
+  assert.equal(t1.data.shiftedDays, Math.floor(shift / 1440));
+  assert.equal(t1.data.reminders.reportReminders, 1, "回報日早上提醒今天要回報");
   const after1 = await mine();
-  assert.equal(after1.reportOverdue, true, "已過回報時間 → 逾期");
-  assert.equal(Date.parse(after1.nextReportAt), due - step1 * MIN, "期次跟著往前推");
+  assert.equal(after1.reportOverdue, false, "還沒到 23:59");
+  assert.equal(Date.parse(after1.nextReportAt), due - shift * MIN, "期次跟著往前推");
   assert.equal((await reportNotes("report_due")).length, 1);
   assert.equal((await reportNotes("report_overdue")).length, 0);
-  pass("Fast-forward past the report time: overdue, reminder sent, period moves with the shift");
+  pass("Fast-forward to 09:00 on the report day: reminder sent, period moves with the shift");
 
-  // ---------- 再快轉 2 小時：逾時提醒，但「該回報」不會重複 ----------
-  const t2 = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 120 });
-  expect(t2, 200);
-  assert.equal((await reportNotes("report_overdue")).length, 1, "超過 2 小時私下提醒");
+  // ---------- 過了 23:59：逾期，但還不私下提醒 ----------
+  const t2 = await travel(A, untilShifted(due) + 10);
+  assert.equal(t2.data.reminders.reportReminders, 0, "隔天早上才私下提醒");
+  assert.equal((await mine()).reportOverdue, true, "已過回報時間 → 逾期");
   assert.equal((await reportNotes("report_due")).length, 1, "同一期不重複提醒（dedupe key 跟著移）");
-  const dueKey = (await reportNotes("report_due"))[0].dedupe_key;
-  assert.equal(dueKey, `report_due:${tid}:${new Date(due - (step1 + 120) * MIN).toISOString()}`);
+
+  // ---------- 隔天 09:05：私下提醒＋下一期的今天要回報 ----------
+  const t3a = await travel(A, untilShifted(morning + DAY) + 5);
+  assert.equal(t3a.data.reminders.reportReminders, 2, "昨天沒回報（私下）＋今天要回報（下一期）");
+  assert.equal((await reportNotes("report_overdue")).length, 1);
+  const dueKeys = (await reportNotes("report_due")).map((n) => n.dedupe_key).sort();
+  assert.deepEqual(dueKeys, [
+    `report_due:${tid}:${new Date(due - shift * MIN).toISOString()}`,
+    `report_due:${tid}:${new Date(due + DAY - shift * MIN).toISOString()}`,
+  ].sort());
 
   // 補回報 → 填進逾期的那一期，不再逾期
   const report = await request("/api/checkins", B, { taskId: tid, progress: 25, kind: "routine" });
   expect(report, 201);
-  assert.equal(Date.parse(report.data.checkin.period), due - (step1 + 120) * MIN);
+  assert.equal(Date.parse(report.data.checkin.period), due - shift * MIN);
   assert.equal((await mine()).reportOverdue, false);
-  pass("Two more hours: private overdue reminder, no duplicate; a late routine report fills that period");
+  pass("Next morning: private overdue reminder, no duplicate; a late routine report fills that period");
 
   // ---------- 累計滿 24 小時：日期往前一天 ----------
   const dates = async () => ({
@@ -105,12 +118,12 @@ try {
     draft: check(await admin.from("division_drafts").select("tasks").eq("milestone_id", mid).eq("status", "active").single()).tasks,
   });
   const d0 = await dates();
-  const toDay = 1440 - d0.project.time_shift_minutes + 1;
+  const toDay = (Math.floor(d0.project.time_shift_minutes / 1440) + 1) * 1440 - d0.project.time_shift_minutes + 1;
   const t3 = await request(`/api/projects/${pid}/time-travel`, A, { minutes: toDay });
   expect(t3, 200);
   assert.equal(t3.data.shiftedDays, 1);
   const d1 = await dates();
-  assert.equal(d1.project.time_shift_minutes, 1441);
+  assert.equal(d1.project.time_shift_minutes, d0.project.time_shift_minutes + toDay);
   assert.equal(d1.project.final_deadline, minusDays(d0.project.final_deadline, 1));
   assert.deepEqual(d1.milestone, { start_date: minusDays(d0.milestone.start_date, 1), end_date: minusDays(d0.milestone.end_date, 1) });
   assert.equal(d1.task, minusDays(d0.task, 1));
@@ -121,30 +134,31 @@ try {
   assert.ok(age >= toDay * MIN && age < (toDay + 5) * MIN, `回報時間也往前推：${age / MIN} 分鐘`);
   pass("Every full 24 hours moves dates back one day (project, milestone, tasks, active draft)");
 
-  // ---------- 一直沒補回報 → 需要協調（私下提醒後 24 小時＝截止 + 26 小時） ----------
-  const coordination = async (actor) => (await get(`/api/projects/${pid}/coordination`, actor)).data.events.filter((e) => e.reason === "report_missed");
+  // ---------- 一直沒補回報 → 需要協調（截止 + 24 小時，12/13 從 26 小時改） ----------
+  const coordination = async (actor) => (await get(`/api/projects/${pid}/coordination`, actor)).data.events.filter((e) => e.reason === "report_missed" && e.taskId === tid);
   const next = Date.parse((await mine()).nextReportAt);
-  const toAlmost = Math.ceil((next + 25 * 3600_000 - Date.now()) / MIN);
+  const toAlmost = Math.ceil((next + 23 * 3600_000 - Date.now()) / MIN);
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: toAlmost }), 200);
-  assert.equal((await coordination(A)).length, 0, "截止 + 25 小時：還沒到");
+  assert.equal((await coordination(A)).length, 0, "截止 + 23 小時：還沒到");
   const t4 = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 70 });
   expect(t4, 200);
-  assert.equal(t4.data.reminders.reportMissed, 2, "通知全組（兩位組員）");
+  // 12/13 起另一項任務也自動套用了建議頻率，可能同時沒回報，所以只看這項任務的通知
+  assert.ok(t4.data.reminders.reportMissed >= 2, "通知全組（兩位組員）");
   const [ev] = await coordination(A);
   assert.equal(ev?.taskId, tid);
-  assert.ok(Date.now() - Date.parse(ev.startedAt) < 15 * MIN, "從截止 + 26 小時開始倒數");
+  assert.ok(Date.now() - Date.parse(ev.startedAt) < 15 * MIN, "從截止 + 24 小時開始倒數");
   assert.deepEqual(await coordination(B), await coordination(A), "負責人自己也看得到");
-  const missedNotes = check(await admin.from("notifications").select("member_id, title, link").eq("project_id", pid).eq("kind", "report_missed"));
+  const missedNotes = check(await admin.from("notifications").select("member_id, title, link").eq("project_id", pid).eq("kind", "report_missed").like("dedupe_key", `report_missed:${tid}:%`));
   assert.deepEqual(missedNotes.map((n) => n.member_id).sort(), [a, b].sort());
   assert.ok(missedNotes.every((n) => n.title.startsWith("需要協調：") && n.link === `/p/${pid}/personal`));
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 1440 }), 200);
-  assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "report_missed")).length, 2, "同一件事不重複通知");
+  assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "report_missed").like("dedupe_key", `report_missed:${tid}:%`)).length, 2, "同一件事不重複通知");
   // 快轉 24 小時＝開始時間往前推 24 小時（沒有重新計時；重新計時會變成剛剛才開始）
   assert.equal(Date.parse((await coordination(A))[0].startedAt), Date.parse(ev.startedAt) - DAY, "倒數不會每天重新開始");
   // 補一次回報（自由回報也算）→ 事件結束
   expect(await request("/api/checkins", B, { taskId: tid, progress: 50, kind: "free" }), 201);
   assert.equal((await coordination(A)).length, 0);
-  pass("No report 24h after the private reminder → coordination for everyone; one notice; any report ends it");
+  pass("No report by 23:59 the next day → coordination for everyone; one notice; any report ends it");
 
   // ---------- 12/9：任務截止日已過還沒完工 → 需要協調 ----------
   const passedEvents = async () => (await get(`/api/projects/${pid}/coordination`, A)).data.events.filter((e) => e.reason === "deadline_passed");

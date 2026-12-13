@@ -367,7 +367,7 @@ export function useChatDraft({
               href={`${milestoneHref(pid, submitted.mid)}/division/frequency?draftId=${encodeURIComponent(submitted.draftId)}`}
               className="font-medium underline"
             >
-              設定回報頻率 ›
+              看回報頻率（24 小時內可改） ›
             </Link>
             <button type="button" className="text-ink-muted" onClick={() => setSubmitted(null)}>
               關閉

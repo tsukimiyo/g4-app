@@ -56,17 +56,21 @@ try {
   assert.ok(takeovers.some(x=>x.task_id!==t.id));
   pass("Takeover records only after draft activation, including split tasks");
 
-  // Test project bypasses external transport. SQL exercises the lease/retry protocol only.
+  // 12/13：測試專題也真的寄信（沒有模擬模式），一樣要有助教信箱、寄件人與網址。SQL 只測 lease/retry 流程，不打外部服務。
   const fresh=await createRed(1), expired=await createRed(25);
-  const claim = event => admin.rpc("claim_week3_ta_email", { p_event_id:event.id,p_sender:"",p_site_url:"http://localhost:3000" }).then(check);
+  const unconfigured = await admin.rpc("claim_week3_ta_email", { p_event_id:expired.id,p_sender:"",p_site_url:"http://localhost:3000" }).then(check);
+  const claim = event => admin.rpc("claim_week3_ta_email", { p_event_id:event.id,p_sender:"G4 <noreply@example.com>",p_site_url:"https://g4.example" }).then(check);
   const finish = (event, leaseToken, success) => admin.rpc("finish_week3_ta_email", {p_event_id:event.id,p_lease_token:leaseToken,p_success:success,p_provider_id:success?`simulated:${event.id}`:"",p_error:success?"":"TEST_FAILURE"}).then(check);
-  assert.equal((await claim(expired)).outcome,"not_configured");
-  check(await admin.from("projects").update({ is_test:true }).eq("id",pid));
+  assert.equal(unconfigured.outcome,"not_configured");
+  check(await admin.from("projects").update({ is_test:true, ta_emails:[] }).eq("id",pid));
+  assert.equal((await claim(expired)).outcome,"not_configured","測試專題沒有助教信箱也不寄");
+  check(await admin.from("projects").update({ ta_emails:["ta@example.com"] }).eq("id",pid));
   assert.equal((await claim(fresh)).outcome,"not_due");
   assert.equal((await claim(red)).outcome,"not_due");
   const results=await Promise.all([claim(expired),claim(expired)]);
   assert.deepEqual(results.map(x=>x.outcome).sort(),["busy","claimed"]);
-  const job=results.find(x=>x.outcome==="claimed"); assert.equal(job.simulated,true);
+  const job=results.find(x=>x.outcome==="claimed"); assert.equal(job.simulated,false);
+  assert.deepEqual(job.payload.to,["ta@example.com"]); assert.equal(job.payload.subject,"[G4] 專題協調事件通知（測試專題）");
   assert.equal(await finish(expired,crypto.randomUUID(),true),false);
   assert.equal(await finish(expired,job.leaseToken,false),true);
   const row=async()=>check(await admin.from("events").select("emailed_at").eq("id",expired.id).single());
@@ -78,7 +82,7 @@ try {
   assert.ok((await row()).emailed_at);
   assert.equal((await claim(expired)).outcome,"already_sent");
   assert.ok((await owner.client.from("week3_ta_email_jobs").select("*")).error);
-  assert.ok((await owner.client.rpc("claim_week3_ta_email",{p_event_id:expired.id,p_sender:"",p_site_url:""})).error);
+  assert.ok((await owner.client.rpc("claim_week3_ta_email",{p_event_id:expired.id,p_sender:"x",p_site_url:"https://x"})).error);
   const stale=await createRed(25); const staleJob=await claim(stale);
   assert.equal(await finish(stale,staleJob.leaseToken,false),true);
   check(await admin.from("week3_ta_email_jobs").update({first_attempt_at:new Date(Date.now()-24*3600000).toISOString(),next_attempt_at:new Date(Date.now()-1000).toISOString()}).eq("event_id",stale.id));

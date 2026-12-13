@@ -216,12 +216,14 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                 重新回報
               </Link>
             )}
-            <button
-              disabled
-              className="w-full rounded-lg bg-violet-700/70 p-3 text-sm font-bold text-white"
-            >
-              我需要幫忙（即將開放）
-            </button>
+            {notice.taskId && (
+              <Link
+                className="block w-full rounded-lg bg-violet-700 p-3 text-center text-sm font-bold text-white"
+                href={`${reportHref(pid, notice.taskId)}&help=1`}
+              >
+                我需要幫忙
+              </Link>
+            )}
           </>
         ) : row ? (
           <>

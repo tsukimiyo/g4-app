@@ -1,7 +1,8 @@
 "use client";
 
 // 聊天室設定：靜音（記在這台裝置）、名稱、類型、AI 讀取、成員。owner：B
-// 私人聊天室可以新增成員（目前只有 Mock）；改名稱、AI 讀取要等 C 的 API，目前只能看。
+// 私人聊天室可以新增成員（目前只有 Mock）；改名稱要等 C 的 API，目前只能看。
+// AI 讀取：聊天室成員隨時可以開關（D 12/13，PATCH /api/projects/[pid]/channels/[cid]），會在聊天室留一句話。
 import { useEffect, useState, type FormEvent } from "react";
 import { SectionLabel } from "@/components/nav/labels";
 import { PageHeader } from "@/components/nav/PageHeader";
@@ -11,6 +12,7 @@ import {
   addChannelMembers,
   isMuted,
   loadChannelDetail,
+  setChannelAllowAi,
   setMuted,
   type ChannelDetail,
 } from "./chat-data";
@@ -21,6 +23,21 @@ const row =
 export function ChannelSettings({ pid, cid }: { pid: string; cid: string }) {
   const [data, setData] = useState<{ channel: ChannelDetail; muted: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  async function toggleAi(allowAi: boolean) {
+    if (!data || aiBusy) return;
+    setAiBusy(true);
+    setError(null);
+    try {
+      await setChannelAllowAi(pid, cid, allowAi);
+      setData((old) => old && { ...old, channel: { ...old.channel, allowAi } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "更新失敗，請稍後再試");
+    } finally {
+      setAiBusy(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -65,12 +82,26 @@ export function ChannelSettings({ pid, cid }: { pid: string; cid: string }) {
                   }}
                 />
               </label>
+              <label className={`${row} cursor-pointer`}>
+                <span>
+                  AI 讀取聊天紀錄
+                  <span className="mt-0.5 block text-xs text-ink-muted">
+                    開啟才能「整理成分工」和 @AI；改了會在聊天室通知大家
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="size-5 flex-none accent-brand"
+                  checked={data.channel.allowAi}
+                  disabled={aiBusy}
+                  onChange={(e) => void toggleAi(e.target.checked)}
+                />
+              </label>
             </div>
             <SectionLabel>聊天室資訊</SectionLabel>
             <dl className="rounded-card border border-line text-sm">
               <Info label="名稱" value={data.channel.name} />
               <Info label="類型" value={data.channel.isPrivate ? "私人" : "公開"} />
-              <Info label="AI 讀取聊天紀錄" value={data.channel.allowAi ? "開" : "關"} />
             </dl>
             <SectionLabel>成員（{data.channel.members.length}）</SectionLabel>
             <AvatarList items={data.channel.members.map((member) => ({ member }))} />

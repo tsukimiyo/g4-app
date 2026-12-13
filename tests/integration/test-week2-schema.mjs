@@ -238,10 +238,10 @@ try {
   const t1 = await insert("tasks", task(p, m1, d1));
   const t2 = await insert("tasks", task(p, m2, d3));
 
-  assert.equal(
-    t1.report_every_days,
-    null,
-    "Week 1 nullable frequency retained"
+  // 12/13：沒給頻率的新任務會先套用建議頻率（migration week3_demo_fixes）
+  assert.ok(
+    [1, 3, 7].includes(t1.report_every_days),
+    "New tasks get the suggested frequency"
   );
 
   await insert("task_assignees", {

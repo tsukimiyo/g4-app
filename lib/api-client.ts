@@ -20,9 +20,14 @@ export class ApiClientError extends Error {
 
 export const postJson = <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {});
 export const putJson = <T>(url: string, body: unknown) => request<T>("PUT", url, body);
+export const patchJson = <T>(url: string, body: unknown) => request<T>("PATCH", url, body);
 export const getJson = <T>(url: string) => request<T>("GET", url);
 
-async function request<T>(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: "GET" | "POST" | "PUT" | "PATCH",
+  url: string,
+  body?: unknown,
+): Promise<T> {
   if (MOCK_MODE) return (await mockRequest(url, body)) as T;
   let res: Response;
   try {

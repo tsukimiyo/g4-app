@@ -11,9 +11,18 @@ export type ChatMessage = {
 
 export const PAGE_SIZE = 50;
 
-/** 全組排第一，其他照建立順序（傳進來的順序） */
-export function sortChannels<T extends ChatChannel>(channels: readonly T[]): T[] {
-  return [...channels].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+/**
+ * 有新訊息的聊天室排最上面（12/13 組上回饋）：依最後一則訊息的時間，新的在前；
+ * 還沒有訊息的用聊天室建立時間。一樣新時全組在前，再照傳進來的順序。
+ */
+export function sortChannels<T extends ChatChannel & { activityAt?: string }>(
+  channels: readonly T[],
+): T[] {
+  const at = (c: T) => (c.activityAt ? Date.parse(c.activityAt) : 0);
+  return channels
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => at(b.c) - at(a.c) || Number(b.c.isDefault) - Number(a.c.isDefault) || a.i - b.i)
+    .map(({ c }) => c);
 }
 
 /** 依 id 去重複，舊到新 */

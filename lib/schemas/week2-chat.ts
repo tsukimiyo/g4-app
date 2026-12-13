@@ -14,6 +14,8 @@ export const CreateChannelInput = z
     path: ["memberIds"],
   });
 export const SendMessageInput = z.object({ content: z.string().trim().min(1).max(4000) });
+/** PATCH /api/projects/[pid]/channels/[cid]：聊天室成員隨時開關 AI 讀取（D 12/13，組上回饋） */
+export const ChannelSettingsInput = z.object({ allowAi: z.boolean() }).strict();
 export const MyTask = z.object({
   id,
   projectId: id,

@@ -27,6 +27,14 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     .is("emailed_at", null);
   if (error) throw error;
 
+  // 事件聊天室：個人頁「前往協調聊天室」直接連過去
+  const ids = (data ?? []).map((e) => e.id);
+  const channels = ids.length
+    ? await db.from("channels").select("id, event_id").in("event_id", ids)
+    : { data: [], error: null };
+  if (channels.error) throw channels.error;
+  const channelOf = new Map((channels.data ?? []).map((c) => [c.event_id, c.id]));
+
   const events: CoordinationEvent[] = [];
   for (const e of data ?? []) {
     const task = e.tasks;
@@ -54,6 +62,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
       eventId: e.id,
       severity: e.red_at === null ? "orange" : "red",
       coordinatorId: e.coordinator_id,
+      channelId: channelOf.get(e.id) ?? null,
     });
   }
   events.sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));

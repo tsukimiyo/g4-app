@@ -6,8 +6,9 @@
 // - 第 k 期（k ≥ 1）的截止 = A + k × N 天的 reportTime（台北時間）
 // - 例行回報屬於哪一期：最近一個已過的截止還沒人回報 → 補那一期（遲交）；否則算下一期（提早）
 // - 共同負責的任務一期只要一個人回報
-// - 截止時提醒、超過 2 小時仍沒回報再私下提醒一次；已完工的任務不再排程
-// - 私下提醒後再 24 小時（截止 + 26 小時）還是沒有任何回報 → 需要協調（12/8 組上決議）
+// - 12/13 組上決議：回報日那天 23:59 前回報就好（回報時間一律 23:59，不能自己設定，見 migration week3_demo_fixes）
+// - 回報日當天 09:00 提醒「今天要回報」；隔天 09:00 還沒回報再私下提醒一次；已完工的任務不再排程
+// - 隔天 23:59（截止 + 24 小時）還是沒有任何回報 → 需要協調（12/8 組上決議，12/13 從 26 小時改）
 // - 測試專題用時光機快轉過（shiftMs）：起算點已被往前推，算台北日期時先加回去、結果再減掉，
 //   期次才會跟著前進（每天幾點的對齊不變）。一般專題 shiftMs = 0
 //
@@ -15,12 +16,13 @@
 // - 截止日前 N 天的回報時間多一期；N = 任務期間（生效日到截止日）的 1/4，最少 1 天、最多 3 天
 // - 那個時間點往前 24 小時內已經有一期一般回報 → 不另外加，那一期就是截止前檢查
 // - 排在回報頻率設定之前（或剛好同時）就不加
-// - 這一期的第一筆回報一定要寫近況說明（noteRequired）；沒回報 12 小時（不是 26 小時）就變成需要協調
+// - 這一期的第一筆回報一定要寫近況說明（noteRequired）；沒回報 12 小時（不是 24 小時）就變成需要協調
 
 /** 台灣沒有日光節約，固定 UTC+8 */
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const OVERDUE_REMINDER_MS = 2 * 60 * 60 * 1000;
+/** 提醒都在早上這個時間（台北）：回報日當天提醒、隔天私下提醒 */
+export const REMINDER_TIME = "09:00";
 /** 被提出疑問後要在幾天內重新回報 */
 export const RECHECK_WINDOW_MS = 2 * DAY_MS;
 
@@ -175,29 +177,40 @@ export type ReportReminder = {
   deadlineCheck: boolean;
 };
 
-/** 排程每次執行時要發的提醒（只看最近一期；dedupe 由通知的 dedupeKey 處理） */
+/** 這一期截止那天（台北日期）早上 REMINDER_TIME 的時間點；時光機快轉過的照專題日期算 */
+export function reminderMorning(period: number, shiftMs = 0): number {
+  return taipeiAt(taipeiDate(period + shiftMs), 0, REMINDER_TIME) - shiftMs;
+}
+
+/**
+ * 排程每次執行時要發的提醒（dedupe 由通知的 dedupeKey 處理）：
+ * - 下一期還沒人回報、已經到了截止那天早上 09:00 → 「今天要回報」（report_due）
+ * - 最近一期已過截止還沒人回報、到了隔天早上 09:00 → 私下提醒（report_overdue）
+ * 截止已過才排到的那一期（例如時光機一次跳過）不補「今天要回報」，只發私下提醒。
+ */
 export function remindersDue(
   task: ScheduleTask,
   now: number,
   filled: ReadonlySet<number>,
 ): ReportReminder[] {
   if (task.reportEveryDays === null || task.progress >= 100) return [];
-  const { last } = duesAround({ ...task, reportEveryDays: task.reportEveryDays }, now);
-  if (last === null || filled.has(last)) return [];
-  const deadlineCheck = isDeadlineCheck(task, last);
-  const out: ReportReminder[] = [{ kind: "report_due", period: last, deadlineCheck }];
-  if (now >= last + OVERDUE_REMINDER_MS)
-    out.push({ kind: "report_overdue", period: last, deadlineCheck });
+  const shiftMs = task.shiftMs ?? 0;
+  const { last, next } = duesAround({ ...task, reportEveryDays: task.reportEveryDays }, now);
+  const out: ReportReminder[] = [];
+  if (last !== null && !filled.has(last) && now >= reminderMorning(last, shiftMs) + DAY_MS)
+    out.push({ kind: "report_overdue", period: last, deadlineCheck: isDeadlineCheck(task, last) });
+  if (!filled.has(next) && now >= reminderMorning(next, shiftMs))
+    out.push({ kind: "report_due", period: next, deadlineCheck: isDeadlineCheck(task, next) });
   return out;
 }
 
-/** 補回報期限：私下提醒（截止 + 2 小時）之後再 24 小時 */
-export const REPORT_GRACE_MS = OVERDUE_REMINDER_MS + DAY_MS;
+/** 補回報期限：截止（回報日 23:59）之後 24 小時，也就是隔天 23:59 */
+export const REPORT_GRACE_MS = DAY_MS;
 
 /**
  * 一直沒有補回報 → 需要協調。
  * 從「最後一次回報（任何種類、任何負責人）之後」第一個沒人回報的期次算起；
- * 那一期截止 + 26 小時（截止前檢查是 12 小時，missedGraceMs）還沒有新的回報，
+ * 那一期截止 + 24 小時（截止前檢查是 12 小時，missedGraceMs）還沒有新的回報，
  * 就回傳那一期（epoch ms），否則 null。
  * 只要再回報一次（例行、自由都算），起點就移到那次之後，事件自然結束。
  */

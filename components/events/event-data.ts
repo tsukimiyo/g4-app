@@ -106,6 +106,7 @@ function mockDetail(eid: string, red: boolean): Week3EventDetail {
       proposalVersion: red ? 1 : 0,
       adoptedProposalId: null,
       adoptedDraftId: null,
+      adoptedAt: null,
     },
     channelId: null,
     memberCount: mockMembers.length,
@@ -201,6 +202,7 @@ function mockAct(_eid: string, action: Action): Week3EventDetail {
     if (adopted) {
       d.proposalVote.adoptedId = adopted;
       e.adoptedProposalId = adopted;
+      e.adoptedAt = now;
     }
   }
   return structuredClone(d);

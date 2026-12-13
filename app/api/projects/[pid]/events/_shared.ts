@@ -14,7 +14,7 @@ export function eventDto(e: Row) {
     startedAt: e.started_at, redAt: e.red_at, resolvedAt: e.resolved_at, emailedAt: e.emailed_at,
     expiresAt: deadline === null ? null : new Date(deadline).toISOString(), endVoteStartedBy: e.end_vote_started_by,
     endVoteStartedAt: e.end_vote_started_at, aiSummary: e.ai_summary, aiProposals: e.ai_proposals,
-    proposalVersion: e.proposal_version, adoptedProposalId: e.adopted_proposal_id, adoptedDraftId: e.adopted_draft_id });
+    proposalVersion: e.proposal_version, adoptedProposalId: e.adopted_proposal_id, adoptedAt: e.adopted_at, adoptedDraftId: e.adopted_draft_id });
 }
 export async function getEvent(db: Db, pid: string, eid: string) {
   const { data, error } = await db.from("events").select("*").eq("project_id", pid).eq("id", eid).maybeSingle();
@@ -33,7 +33,8 @@ export async function eventDetail(db: Db, e: Row, memberId: string) {
   if (channel.error) throw channel.error;
   const memberIds = members.data.map(m => m.id);
   const event = eventDto(e);
-  const ends = votes.data.filter(v => v.vote_type === "end");
+  // 結束投票：橘色記在 version 0、紅色記在 version 1（D 12/13，紅色也可以投票結束）
+  const ends = votes.data.filter(v => v.vote_type === "end" && v.version === (e.red_at === null ? 0 : 1));
   const proposals = votes.data.filter(v => v.vote_type === "proposal" && v.version === e.proposal_version);
   const endVote = e.end_vote_started_by && e.end_vote_started_at ? endVoteResult({ memberIds, initiatorId: e.end_vote_started_by,
     initiatedAt: Date.parse(e.end_vote_started_at), votes: ends.map(v => ({ memberId: v.member_id, choice: v.choice === "yes", at: Date.parse(v.updated_at) })) }) : null;

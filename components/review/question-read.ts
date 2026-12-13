@@ -37,6 +37,7 @@ export function pendingQuestions(
   notifications: readonly Notification[],
 ) {
   return questions.filter((q) => {
+    if (q.closed) return false; // 協調事件已結束
     if (q.source !== "manual") return !q.rechecked;
     if (manualNotification(q, questions, notifications)?.readAt) return false;
     try {

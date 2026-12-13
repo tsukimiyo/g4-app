@@ -1,4 +1,5 @@
 // 事件頁的純函式：狀態文字、倒數、誰能按哪個按鈕、AI 方案的顯示文字。owner：B（spec-changes #44）
+import { EVENT_REASON_TEXT } from "@/lib/agent/event-card";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
 
 type Event = Week3EventDetail["event"];
@@ -18,11 +19,9 @@ export function eventTitle(event: Event): string {
   return event.type === "help" ? "求助" : "需要協調";
 }
 
-/** 狀態那一行（isTest：測試專題只模擬寄信） */
-export function statusText(event: Event, isTest: boolean): string {
-  if (event.status === "emailed") {
-    return isTest ? "已通知助教（測試專題：只是模擬，沒有真的寄信）" : "已寄信通知助教";
-  }
+/** 狀態那一行（12/13 起測試專題也真的寄信） */
+export function statusText(event: Event): string {
+  if (event.status === "emailed") return "已寄信通知助教";
   if (event.status === "resolved") return "已解決";
   if (event.severity === "red") return "全組投票選一個方案";
   return event.coordinatorId ? "協調中" : "等一位組員出面協調";
@@ -45,6 +44,11 @@ export function eventChannelName(type: Event["type"], taskTitle: string | null):
   return taskTitle ? `${kind}：${taskTitle}` : kind;
 }
 
+/** 事件原因：資料庫存的是代碼（report_missed…），顯示成中文；不認得的照原文 */
+export function reasonText(reason: string): string {
+  return (EVENT_REASON_TEXT as Record<string, string>)[reason] ?? reason;
+}
+
 /** 倒數結束後會發生什麼 */
 export function deadlineLabel(event: Pick<Event, "severity">): string {
   return event.severity === "red" ? "沒選出方案就寄信通知助教" : "沒協調完就轉成紅色事件";
@@ -61,11 +65,14 @@ export function permissions(detail: Week3EventDetail, myId: string, now: number)
   const { event } = detail;
   const open = isOpen(event, now);
   const orange = open && event.severity === "orange";
+  // 紅色（12/13）：還沒採用方案時，任何人都可以發起「我們自己解決了」的結束投票
+  const redEndable = open && event.severity === "red" && event.adoptedProposalId === null;
   return {
     // 全組都可以按，包括當事人（D 12/10 決策，lib/rules/event-rules.ts）
     claim: orange && event.coordinatorId === null,
-    startEnd: orange && event.coordinatorId === myId && event.endVoteStartedAt === null,
-    voteEnd: orange && detail.endVote !== null && !detail.endVote.passed,
+    startEnd:
+      event.endVoteStartedAt === null && ((orange && event.coordinatorId === myId) || redEndable),
+    voteEnd: (orange || redEndable) && detail.endVote !== null && !detail.endVote.passed,
     voteProposal:
       open &&
       event.severity === "red" &&

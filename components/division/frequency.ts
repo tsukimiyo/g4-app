@@ -11,7 +11,11 @@ import { id, ymd } from "@/lib/schemas/common";
 import { createClient } from "@/lib/supabase/client";
 import { todayInTaipei, toHm } from "@/lib/time";
 
-import { DEFAULT_REPORT_TIME, suggestFrequency } from "@/lib/rules/suggest-frequency";
+import {
+  DEFAULT_REPORT_TIME,
+  FREQUENCY_EDIT_MS,
+  suggestFrequency,
+} from "@/lib/rules/suggest-frequency";
 
 import { loadManualProject, type ManualProject } from "./manual-draft";
 
@@ -166,7 +170,7 @@ export async function loadFrequencyData(
 
     db
       .from("tasks")
-      .select("id,title,deadline,report_every_days,report_time")
+      .select("id,title,deadline,report_every_days,report_time,created_at")
       .eq("project_id", pid)
       .eq("draft_id", activeDraft.id)
       .order("created_at")
@@ -222,7 +226,15 @@ export async function loadFrequencyData(
 
       reportEveryDays: frequency.reportEveryDays,
 
-      reportTime: frequency.reportTime,
+      reportTime: frequency.reportTime ?? DEFAULT_REPORT_TIME,
+
+      // 12/13：分工生效（任務建立）後 24 小時內可以改，之後鎖住（API 也會擋）。
+      // 資料庫在生效時已先套用建議頻率，所以 autoApplied 一律 false（不是「時間到才自動套用」）
+      frequencyWindow: {
+        expiresAt: Date.parse(task.created_at) + FREQUENCY_EDIT_MS,
+        suggestedDays: suggestFrequency(task.deadline, todayInTaipei()).reportEveryDays,
+        autoApplied: false,
+      },
     };
   });
 
@@ -389,7 +401,10 @@ export async function saveTaskFrequency(
 
   const parsedInput = FrequencyInput.safeParse(input);
 
-  if (!parsedInput.success || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.reportTime)) {
+  if (
+    !parsedInput.success ||
+    (input.reportTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.reportTime))
+  ) {
     throw new FrequencyError("回報頻率或時間不正確。", "VALIDATION_FAILED", 0);
   }
 

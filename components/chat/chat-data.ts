@@ -1,5 +1,5 @@
 // 聊天室的讀寫：讀走 Supabase（RLS：私人聊天室只有成員讀得到），寫走 C 的 API。owner：B
-import { postJson } from "@/lib/api-client";
+import { patchJson, postJson } from "@/lib/api-client";
 import { MOCK_MODE, mockMembers } from "@/lib/mock-mode";
 import milestonesMock from "@/mocks/milestones.json";
 import {
@@ -65,7 +65,9 @@ function preview(
 export async function loadChannels(pid: string): Promise<ChannelRow[]> {
   if (MOCK_MODE) {
     const people = { me: mockMe, members: mockMembers };
-    return sortChannels(mockChannels).map((c) => ({
+    return sortChannels(
+      mockChannels.map((c) => ({ ...c, activityAt: (mockMessages[c.id] ?? []).at(-1)?.createdAt })),
+    ).map(({ activityAt: _activityAt, ...c }) => ({
       ...c,
       latest: preview((mockMessages[c.id] ?? []).at(-1), people),
       unread: isMuted(c.id)
@@ -80,7 +82,7 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
   const db = createClient();
   const { data, error } = await db
     .from("channels")
-    .select("id, name, is_private, is_default, event_id")
+    .select("id, name, is_private, is_default, event_id, created_at")
     .eq("project_id", pid)
     .order("created_at");
   if (error) throw new Error(LOAD_FAILED);
@@ -89,20 +91,19 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
     const event = c.event_id ? events.get(c.event_id) : undefined;
     return event ? eventChannelName(event.type, event.taskTitle) : c.name;
   };
-  const channels = sortChannels(
-    data.map((c) => ({
-      id: c.id,
-      name: nameOf(c),
-      isPrivate: c.is_private,
-      isDefault: c.is_default,
-    })),
-  );
-  return Promise.all(
-    channels.map(async (channel) => {
+  const channels = data.map((c) => ({
+    id: c.id,
+    name: nameOf(c),
+    isPrivate: c.is_private,
+    isDefault: c.is_default,
+    createdAt: c.created_at,
+  }));
+  const rows = await Promise.all(
+    channels.map(async ({ createdAt, ...channel }) => {
       const [{ data: last }, unread] = await Promise.all([
         db
           .from("messages")
-          .select("sender_id, content")
+          .select("sender_id, content, created_at")
           .eq("channel_id", channel.id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -120,9 +121,15 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
         last ? { senderId: last.sender_id, content: last.content } : undefined,
         people,
       );
-      return { ...channel, unread: unread.count ?? 0, latest };
+      return {
+        ...channel,
+        unread: unread.count ?? 0,
+        latest,
+        activityAt: last?.created_at ?? createdAt,
+      };
     }),
   );
+  return sortChannels(rows).map(({ activityAt: _activityAt, ...row }) => row);
 }
 
 /** 導覽列用：所有聊天室的未讀總數；讀不到時當成 0 */
@@ -323,6 +330,18 @@ export const sendMessage = (pid: string, cid: string, content: string) =>
 
 /** 新增成員要等 C 的 API；在那之前只有 Mock 模式看得到 */
 export const ADD_MEMBERS_READY = MOCK_MODE;
+
+/** 開關 AI 讀取聊天紀錄（聊天室成員都可以改；會用自己的名義在聊天室留一句話） */
+export async function setChannelAllowAi(pid: string, cid: string, allowAi: boolean): Promise<void> {
+  if (MOCK_MODE) {
+    const mock = mockChannels.find((c) => c.id === cid);
+    if (mock) mock.allowAi = allowAi;
+    return;
+  }
+  await patchJson(`/api/projects/${encodeURIComponent(pid)}/channels/${encodeURIComponent(cid)}`, {
+    allowAi,
+  });
+}
 
 export async function addChannelMembers(cid: string, memberIds: string[]): Promise<void> {
   if (!ADD_MEMBERS_READY) throw new Error("新增成員還沒開放");

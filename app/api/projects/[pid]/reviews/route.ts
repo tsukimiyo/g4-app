@@ -103,6 +103,22 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     });
   }
 
+  // 疑問開的需要協調事件（round 2 = disputed、round 1 逾期沒重新回報 = missed）結束了 → 不用再處理
+  const eventKeys = (received.data ?? []).flatMap((r) => [
+    `disputed:${r.checkin_id}`,
+    `missed:${r.checkin_id}`,
+  ]);
+  const closedEvents = eventKeys.length
+    ? await db
+        .from("events")
+        .select("source_key")
+        .eq("project_id", pid)
+        .in("source_key", eventKeys)
+        .or("resolved_at.not.is.null,emailed_at.not.is.null")
+    : { data: [], error: null };
+  if (closedEvents.error) throw closedEvents.error;
+  const closedKeys = new Set((closedEvents.data ?? []).map((e) => e.source_key));
+
   const questions = (received.data ?? []).flatMap((r) => {
     const c = byId.get(r.checkin_id);
     if (!c || !r.question || !r.reviewed_at) return [];
@@ -110,6 +126,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
       {
         reviewId: r.id,
         checkinId: r.checkin_id,
+        taskId: c.task_id,
         taskTitle: c.tasks?.title ?? "",
         source: r.kind,
         round: r.round,
@@ -117,6 +134,8 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
         reviewedAt: r.reviewed_at,
         recheckDueAt: r.recheck_due_at,
         rechecked: recheckedIds.has(r.checkin_id),
+        closed:
+          closedKeys.has(`disputed:${r.checkin_id}`) || closedKeys.has(`missed:${r.checkin_id}`),
       },
     ];
   });

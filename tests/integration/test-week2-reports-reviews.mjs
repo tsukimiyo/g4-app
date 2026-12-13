@@ -13,7 +13,8 @@ const get = async (path, actor) => {
 const taipei = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 const end = taipei(Date.now() + 30 * DAY);
 /** 第 1 期截止（與 lib/rules/report-schedule.ts 相同算法） */
-const firstDue = (anchorIso, days, hm = "21:00") => {
+// 12/13：回報時間一律 23:59
+const firstDue = (anchorIso, days, hm = "23:59") => {
   const local = new Date(Date.parse(anchorIso) + 8 * 3600_000);
   const [h, m] = hm.split(":").map(Number);
   return Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + days, h, m) - 8 * 3600_000;
@@ -87,7 +88,8 @@ try {
     assert.ok(rv && rv.reviewer_id !== r.data.checkin.memberId, "每一筆都有人檢查、不是自己");
   }
   assert.equal(check(await admin.from("checkin_review_jobs").select("processed_at").in("checkin_id", [a1, a1b, b1, b2, b3].map((r) => r.data.checkin.id))).filter((j) => !j.processed_at).length, 0);
-  // 12/8 決議：沒設頻率不能回報
+  // 12/8 決議：沒設頻率不能回報（12/13 起新任務會先套用建議頻率，這裡手動清掉來測）
+  check(await admin.from("tasks").update({ report_every_days: null }).eq("id", tasks.TC));
   expect(await report(C, tasks.TC, "free", 50, "畫面完成一半"), 409, "FREQUENCY_NOT_SET");
   for (const [actor, tid] of [[C, tasks.TC], [A, tasks.TAB]])
     expect(await request(`/api/tasks/${tid}/frequency`, actor, { reportEveryDays: 7, reportTime: "21:00" }, "PUT"), 200);
@@ -190,13 +192,18 @@ try {
   expect(await request(`/api/tasks/${tasks.TC}/frequency`, C, { reportEveryDays: 3, reportTime: "21:00" }, "PUT"), 200);
   check(await admin.from("tasks").update({ report_anchor_at: past }).eq("id", tasks.TC));
   const due = firstDue(past, 3);
-  const minutesUntilOverdue = Math.max(0, Math.ceil((due + 2 * 3600_000 - Date.now()) / 60_000));
+  // 12/13：截止那天 09:00 提醒今天要回報、隔天 09:00 私下提醒。模擬到下一期截止那天的 09:00：
+  // 第 1 期（已過、沒回報）的私下提醒＋第 2 期的今天要回報
+  const nextMorning = due + 3 * DAY - (14 * 60 + 59) * 60_000;
+  const minutesUntilOverdue = Math.max(0, Math.ceil((nextMorning - Date.now()) / 60_000));
   const run1 = await request(`/api/projects/${pid}/reminders/test`, C, { advanceMinutes: minutesUntilOverdue });
   expect(run1, 200);
   const dueNotes = (await notes(pid, "report_due")).filter((n) => n.dedupe_key.includes(tasks.TC));
   const overdueNotes = (await notes(pid, "report_overdue")).filter((n) => n.dedupe_key.includes(tasks.TC));
   assert.deepEqual(dueNotes.map((n) => n.member_id), [c]);
-  assert.deepEqual(overdueNotes.map((n) => n.member_id), [c], "逾時 2 小時私下提醒負責人");
+  assert.deepEqual(overdueNotes.map((n) => n.member_id), [c], "隔天早上私下提醒負責人");
+  assert.ok(dueNotes[0].dedupe_key.endsWith(new Date(due + 3 * DAY).toISOString()), "今天要回報的是下一期");
+  assert.ok(overdueNotes[0].dedupe_key.endsWith(new Date(due).toISOString()), "私下提醒的是沒回報的那一期");
   assert.equal((await notes(pid, "report_due")).filter((n) => n.dedupe_key.includes(tasks.TA)).length, 0, "已回報的期次不提醒");
   const run2 = await request(`/api/projects/${pid}/reminders/test`, C, { advanceMinutes: minutesUntilOverdue });
   assert.equal(run2.data.reportReminders, 0, "同一期不重複提醒");
@@ -212,7 +219,7 @@ try {
   check(await admin.from("reviews").update({ recheck_due_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", rB1.id));
   const missedEvent = (await get(`/api/projects/${pid}/coordination`, C)).data.events.find((e) => e.reason === "missed");
   assert.equal(missedEvent?.key, `missed:${b1.data.checkin.id}`);
-  pass("Test-mode reminders: due + 2h overdue to assignees only, deduplicated; missed re-report notifies everyone");
+  pass("Test-mode reminders: 09:00 on the due day and the next morning, assignees only, deduplicated; missed re-report notifies everyone");
 
   // ---------- 下次回報時間 ----------
   const mineC = await get("/api/tasks/mine", C);

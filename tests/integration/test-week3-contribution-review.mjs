@@ -1,0 +1,105 @@
+// owner：D（12/13 組上需求）。期末貢獻表確認：截止日到了開聊天室、AI 整理（這裡不打 AI）、過半確認、新版本要重新確認。
+// 只能對本機 Supabase 跑（helpers 會檢查），用法見 README.md。dev server 的 LLM 連不到也沒關係（只測失敗路徑）。
+import assert from "node:assert/strict";
+import { admin, base, projectIds, tag, check, pass, account, request, expect, cleanup } from "./helpers/local-auth.mjs";
+
+const DAY = 86400000;
+const taipei = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+const get = async (path, actor) => {
+  const res = await fetch(base + path, { headers: { Cookie: [...actor.jar].map(([n, v]) => `${n}=${encodeURIComponent(v)}`).join("; ") } });
+  return { status: res.status, data: await res.json() };
+};
+
+try {
+  const A = await account("cr-a");
+  const B = await account("cr-b");
+  const C = await account("cr-c");
+  const outsider = await account("cr-x");
+  const created = await request("/api/projects", A, { course: "HCI", teamName: "CR", title: `CR ${tag}`, memberCount: 3, finalDeadline: taipei(Date.now() + DAY), displayName: "阿明", taEmails: [], isTest: true });
+  expect(created, 201);
+  const pid = created.data.project.id;
+  projectIds.push(pid);
+  const a = created.data.member.id;
+  const ids = [a];
+  for (const [actor, name] of [[B, "小華"], [C, "小美"]]) {
+    const invite = await request(`/api/projects/${pid}/invites`, A);
+    ids.push((await request(`/api/join/${invite.data.code}`, actor, { displayName: name })).data.member.id);
+  }
+  const [, b, c] = ids;
+  const path = `/api/projects/${pid}/contribution-review`;
+
+  // ---------- 截止日還沒到 ----------
+  let r = await get(path, A); expect(r, 200); assert.equal(r.data.review, null);
+  expect(await request(`${path}/confirm`, A, { version: 1 }), 404, "CONTRIB_REVIEW_NOT_OPEN");
+  expect(await get(path, outsider), 403, "NOT_MEMBER");
+
+  // ---------- 時光機快轉到截止日 → 開聊天室、通知全組（重跑不會再開） ----------
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 1441 }), 200);
+  r = await get(path, B); expect(r, 200);
+  const review = r.data.review;
+  assert.ok(review, "截止日到了就開始確認");
+  assert.equal(review.version, 0); assert.equal(review.draft, null); assert.equal(review.allowAi, true);
+  assert.deepEqual(review.votes, { memberIds: [], needed: 2, mine: false });
+  const channel = check(await admin.from("channels").select("name, is_private, allow_ai").eq("id", review.channelId).single());
+  assert.deepEqual(channel, { name: "貢獻表確認", is_private: false, allow_ai: true });
+  const notes = async () => check(await admin.from("notifications").select("member_id, title, link").eq("project_id", pid).eq("kind", "contrib_review"));
+  assert.deepEqual((await notes()).map((n) => n.member_id).sort(), [...ids].sort());
+  assert.ok((await notes()).every((n) => n.link === `/p/${pid}/chat/${review.channelId}`));
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 60 }), 200);
+  assert.equal(check(await admin.from("contribution_reviews").select("channel_id").eq("project_id", pid)).length, 1);
+  assert.equal((await notes()).length, 3, "不重複通知");
+  pass("Opens once on the final deadline day: public AI-readable chat room, everyone notified");
+
+  // ---------- AI 整理：關掉 AI 讀取不行；AI 失敗不會改版本 ----------
+  expect(await request(`/api/projects/${pid}/channels/${review.channelId}`, A, { allowAi: false }, "PATCH"), 200);
+  expect(await request(`${path}/update`, A, { expectedVersion: 0 }), 403, "AI_NOT_ALLOWED");
+  expect(await request(`/api/projects/${pid}/channels/${review.channelId}`, A, { allowAi: true }, "PATCH"), 200);
+  expect(await request(`${path}/update`, A, { expectedVersion: 3 }), 409, "STALE_CONTRIB_VERSION");
+  const failed = await request(`${path}/update`, A, { expectedVersion: 0 });
+  if (failed.status === 200) console.log("（dev server 有可用的 LLM，這次真的整理了）");
+  else expect(failed, 502, "LLM_FAILED");
+  pass("AI update needs AI reading on and the current version; a failed AI call changes nothing");
+
+  // ---------- 存一版草稿（模擬 AI 整理的結果）→ 過半確認 ----------
+  const v0 = check(await admin.from("contribution_reviews").select("version").eq("project_id", pid).single()).version;
+  const draft1 = ids.map((id, i) => ({ memberId: id, text: `第一版 ${i}` }));
+  check(await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: a, p_expected_version: v0, p_draft: draft1, p_until: new Date().toISOString() }));
+  assert.equal((await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: a, p_expected_version: v0, p_draft: draft1, p_until: null })).error?.message, "STALE_CONTRIB_VERSION");
+  const v1 = v0 + 1;
+  expect(await request(`${path}/update`, B, { expectedVersion: v1 }), 409, "NO_NEW_MESSAGES");
+  expect(await request(`${path}/confirm`, A, { version: v1 + 1 }), 409, "STALE_CONTRIB_VERSION");
+  r = await request(`${path}/confirm`, A, { version: v1 }); expect(r, 200);
+  assert.deepEqual(r.data.review.votes, { memberIds: [a], needed: 2, mine: true }); assert.equal(r.data.review.confirmed, null);
+  r = await request(`${path}/confirm`, A, { version: v1 }); expect(r, 200); assert.equal(r.data.review.votes.memberIds.length, 1, "同一人不重複計票");
+  expect(await request(`${path}/confirm`, outsider, { version: v1 }), 403, "NOT_MEMBER");
+  r = await request(`${path}/confirm`, B, { version: v1 }); expect(r, 200);
+  assert.deepEqual(r.data.review.confirmed, draft1); assert.equal(r.data.review.confirmedVersion, v1);
+  expect(await request(`${path}/confirm`, C, { version: v1 }), 409, "CONTRIB_ALREADY_CONFIRMED");
+  assert.ok((await notes()).some((n) => n.title === "貢獻表已確認"));
+  pass("A draft needs a majority of confirmations; stale versions and duplicates are rejected");
+
+  // ---------- 新的討論 → 新版本，要重新確認；舊的正式版本保留到新版本確認 ----------
+  expect(await request(`/api/projects/${pid}/channels/${review.channelId}/messages`, C, { content: "小美也有做簡報" }), 201);
+  r = await get(path, C); assert.equal(r.data.review.newMessages, 1);
+  const draft2 = ids.map((id, i) => ({ memberId: id, text: `第二版 ${i}` }));
+  check(await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: c, p_expected_version: v1, p_draft: draft2, p_until: new Date().toISOString() }));
+  r = await get(path, C);
+  assert.equal(r.data.review.version, v1 + 1); assert.equal(r.data.review.newMessages, 0);
+  assert.deepEqual(r.data.review.votes.memberIds, [], "新版本重新確認");
+  assert.deepEqual(r.data.review.confirmed, draft1, "新版本確認前，正式的還是上一版");
+  expect(await request(`${path}/confirm`, C, { version: v1 + 1 }), 200);
+  r = await request(`${path}/confirm`, B, { version: v1 + 1 }); expect(r, 200);
+  assert.deepEqual(r.data.review.confirmed, draft2);
+  pass("New discussion makes a new version that must be confirmed again");
+
+  // ---------- 權限：組員只能讀，不能直接呼叫 RPC ----------
+  assert.equal((await B.client.from("contribution_reviews").select("project_id").eq("project_id", pid)).data.length, 1);
+  assert.equal((await outsider.client.from("contribution_reviews").select("project_id").eq("project_id", pid)).data.length, 0);
+  assert.ok((await B.client.rpc("confirm_week3_contribution_review", { p_project_id: pid, p_member_id: b, p_version: v1 + 1 })).error);
+  assert.ok((await B.client.from("contribution_review_votes").insert({ project_id: pid, member_id: b, version: 9 })).error);
+  pass("Members read via RLS; writes only through the API");
+
+  console.log("ALL WEEK 3 CONTRIBUTION REVIEW TESTS PASSED");
+} finally {
+  await cleanup();
+}

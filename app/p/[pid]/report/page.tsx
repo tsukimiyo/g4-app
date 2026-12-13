@@ -6,7 +6,13 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ pid: string }>;
-  searchParams: Promise<{ task?: string; member?: string; kind?: string; review?: string }>;
+  searchParams: Promise<{
+    task?: string;
+    member?: string;
+    kind?: string;
+    review?: string;
+    help?: string;
+  }>;
 }) {
   const { pid } = await params;
   const query = await searchParams;
@@ -22,6 +28,7 @@ export default async function Page({
       memberId={memberId}
       kind={kind}
       reviewId={reviewId}
+      openHelp={query.help === "1"}
     />
   );
 }

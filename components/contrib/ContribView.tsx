@@ -8,6 +8,7 @@ import { Avatar, Banner } from "@/components/ui";
 import type { ReactNode } from "react";
 import type { Contribution } from "./contrib-model";
 import { groupByKind, loadWeek3Contributions, type Week3Contrib } from "./contrib-week3";
+import { ContribReviewSummary } from "./ContribReviewSummary";
 
 export function ContribView({
   pid,
@@ -34,6 +35,11 @@ export function ContribView({
       <PageHeader title="貢獻表" back={`/p/${encodeURIComponent(pid)}/other`} />
       <div className="px-5 py-4">
         {!rows && <Banner tone="danger" title="讀取貢獻表失敗，請重新整理" />}
+        {/* D（12/13）：期末貢獻表確認的結果 */}
+        <ContribReviewSummary
+          pid={pid}
+          names={new Map((rows ?? []).map((r) => [r.member.id, r.member.displayName]))}
+        />
         {extraFailed && (
           <Banner tone="warn" title="幫忙、接手、協調的紀錄讀取失敗，請重新整理" className="mb-3" />
         )}

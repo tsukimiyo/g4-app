@@ -4,6 +4,7 @@ export function canRecheck(q: ReceivedQuestion, now = Date.now()) {
     q.source === "assigned" &&
     q.round === 1 &&
     !q.rechecked &&
+    !q.closed &&
     q.recheckDueAt !== null &&
     Date.parse(q.recheckDueAt) > now
   );

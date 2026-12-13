@@ -135,12 +135,13 @@ try {
   assert.equal(red.severity, "red");
   const resolved = check(await admin.from("events").update({ resolved_at: new Date().toISOString() }).eq("id", event.id).select("*").single());
   assert.equal(resolved.status, "resolved");
-  await rejects(await admin.from("messages").insert(message), "P0001", /CHANNEL_READ_ONLY/);
-  await rows(a.client, "messages", "channel_id", channel.id, 1);
+  // 12/13：事件結束後聊天室照樣可以聊天（migration week3_demo_fixes 拿掉唯讀）
+  await insert("messages", message);
+  await rows(a.client, "messages", "channel_id", channel.id, 2);
   await rows(outsider.client, "messages", "channel_id", channel.id, 0);
   const ordinary = check(await admin.from("channels").select("id").eq("project_id", p.id).eq("is_default", true).single());
   await insert("messages", { ...message, channel_id: ordinary.id });
-  pass("one event channel, read-only after closure, ordinary chat unchanged");
+  pass("one event channel, still usable after closure, ordinary chat unchanged");
 
   // cleanup() also checks project cascades with all of the new FK relationships.
   console.log("Week 3 event schema regression passed.");

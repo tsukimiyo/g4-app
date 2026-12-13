@@ -49,7 +49,7 @@ export async function processReviewJob(
     return { state: "already_processed" };
   }
 
-  const [members, assignees, firstRound] = await Promise.all([
+  const [members, assignees, firstRound, past] = await Promise.all([
     db.from("members").select("id").eq("project_id", c.project_id),
     db.from("task_assignees").select("member_id").eq("task_id", c.task_id),
     c.parent_checkin_id
@@ -60,10 +60,17 @@ export async function processReviewJob(
           .eq("kind", "assigned")
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    // 每位組員已經被分配檢查幾次：檢查次數要盡量平均（pickReviewer 只從最少的人裡抽）
+    db.from("reviews").select("reviewer_id").eq("project_id", c.project_id).eq("kind", "assigned"),
   ]);
   if (members.error) throw members.error;
   if (assignees.error) throw assignees.error;
   if (firstRound.error) throw firstRound.error;
+  if (past.error) throw past.error;
+  const reviewCounts = new Map<string, number>();
+  for (const r of past.data ?? []) {
+    reviewCounts.set(r.reviewer_id, (reviewCounts.get(r.reviewer_id) ?? 0) + 1);
+  }
 
   const reviewerId = pickReviewer(
     {
@@ -73,6 +80,7 @@ export async function processReviewJob(
     },
     (members.data ?? []).map((m) => m.id),
     random,
+    reviewCounts,
   );
   if (!reviewerId) {
     await markProcessed(db, checkinId);

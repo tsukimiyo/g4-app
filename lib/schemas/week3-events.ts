@@ -16,6 +16,8 @@ export const Week3Event = z.object({
   endVoteStartedBy: id.nullable(), endVoteStartedAt: z.string().nullable(),
   aiSummary: z.string().nullable(), aiProposals: z.array(EventProposal), proposalVersion: z.number().int().nonnegative(),
   adoptedProposalId: z.string().nullable(), adoptedDraftId: id.nullable(),
+  /** 方案過半採用的時間（D 12/13：聊天室裡標出選了哪個方案） */
+  adoptedAt: z.string().nullable(),
 });
 export type Week3Event = z.infer<typeof Week3Event>;
 export const Week3EventDetail = z.object({ event: Week3Event, channelId: id.nullable(), memberCount: z.number().int(), needed: z.number().int(),

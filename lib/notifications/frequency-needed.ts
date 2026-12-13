@@ -1,12 +1,15 @@
-// owner: D | 分工生效後提醒負責人設定回報頻率（12/8 組上決議；設定前不能回報）
+// owner: D | 分工生效後提醒負責人看一下回報頻率（12/8 組上決議）
+// 12/13：生效時資料庫已先套用建議頻率（migration week3_demo_fixes），24 小時內可以改，之後鎖住。
+// 所以通知改成「已套用建議頻率，24 小時內可以修改」，只通知這次生效新建立（24 小時內）的任務。
 import "server-only";
+import { FREQUENCY_EDIT_MS } from "@/lib/rules/suggest-frequency";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { notifyMembers } from "./notify";
 
 type Db = ReturnType<typeof createAdminClient>;
 
 /**
- * 這個 Milestone 裡還沒設定回報頻率的任務 → 通知每位負責人一次（送出分工的人自己也要）。
+ * 這個 Milestone 裡 24 小時內新建立、還沒完工的任務 → 通知每位負責人一次（送出分工的人自己也要）。
  * 同一次生效（draftId）重跑不會重複通知。回傳通知了幾位。
  */
 export async function notifyFrequencyNeeded(
@@ -27,7 +30,7 @@ export async function notifyFrequencyNeeded(
     .from("tasks")
     .select("id, task_assignees(member_id)")
     .eq("milestone_id", milestoneId)
-    .is("report_every_days", null)
+    .gte("created_at", new Date(Date.now() - FREQUENCY_EDIT_MS).toISOString())
     .lt("progress", 100);
   if (error) throw error;
   const counts = new Map<string, number>();
@@ -39,8 +42,8 @@ export async function notifyFrequencyNeeded(
   for (const [memberId, count] of counts) {
     sent += await notifyMembers(db, projectId, [memberId], {
       kind: "frequency_needed",
-      title: `請設定「${milestoneName}」的回報頻率`,
-      body: `你有 ${count} 項任務還沒設定，設定後才能回報。`,
+      title: `「${milestoneName}」已套用建議的回報頻率`,
+      body: `你有 ${count} 項新任務，24 小時內可以修改回報頻率，之後就固定了。回報日當天 23:59 前回報。`,
       link: `/p/${projectId}/milestones/${milestoneId}/division/frequency`,
       dedupeKey: `frequency_needed:${draftId}`,
     });

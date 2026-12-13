@@ -3,7 +3,7 @@
 // 事件聊天室最上面的公告：什麼事件、原因、倒數，點進事件頁看協調與投票。owner：B（spec-changes #44）
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { countdown, deadlineLabel } from "@/components/events/event-model";
+import { countdown, reasonText } from "@/components/events/event-model";
 import { cx } from "@/components/ui";
 import type { ChannelEvent } from "./chat-data";
 
@@ -35,19 +35,18 @@ export function EventNotice({ pid, event }: { pid: string; event: ChannelEvent }
           event.closed ? "text-ok" : red ? "text-danger" : "text-warn",
         )}
       >
-        📢 {event.closed ? "協調已結束" : `${kind}・${red ? "紅色事件" : "橘色事件"}`}
+        📢{" "}
+        {event.closed
+          ? red
+            ? "事件已結束"
+            : "協調已結束"
+          : `${kind}・${red ? "紅色事件" : "橘色事件"}`}
       </p>
       <p className="mt-0.5 font-bold break-words">{event.taskTitle ?? "任務"}</p>
-      <p className="text-sm break-words">{event.reason}</p>
+      <p className="text-sm break-words">{reasonText(event.reason)}</p>
       <div className="mt-1 flex items-center justify-between gap-2 text-sm">
-        <span>
-          {left && (
-            <>
-              <span className="font-bold">{left}</span>
-              <span className="text-ink-muted">・{deadlineLabel(event)}</span>
-            </>
-          )}
-        </span>
+        {/* 手機上一行放不下「沒協調完就轉成紅色事件」會換行：這裡只留倒數，說明在事件頁 */}
+        <span className="font-bold whitespace-nowrap">{left}</span>
         <span className="font-bold whitespace-nowrap underline">
           {event.closed ? "看事件 ›" : red ? "看方案與投票 ›" : "看協調與投票 ›"}
         </span>

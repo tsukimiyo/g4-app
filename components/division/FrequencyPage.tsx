@@ -3,7 +3,9 @@
 // owner：A（W1）
 // STEP 19：正式任務回報頻率設定。
 // 共同負責任務採 Last Write Wins。
-// 支援預設頻率及自訂回報間隔、時間。
+// 支援預設頻率及自訂回報間隔。
+// 12/13（D，組上回饋）：回報時間一律 23:59（回報日當天回報就好），不能自己設定；
+// 分工生效時已先套用建議頻率，生效後 24 小時內可以改，顯示剩餘時間，之後鎖住。
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -89,10 +91,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "發生未知錯誤，請稍後再試。";
 }
 
-function isValidTime(time: string): boolean {
-  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
-}
-
 function getSelectionError(selection: FrequencySelection): string | undefined {
   if (selection.mode === "none") {
     return "請先選擇回報頻率。";
@@ -108,13 +106,9 @@ function getSelectionError(selection: FrequencySelection): string | undefined {
     return "回報間隔須介於 1～14 天。";
   }
 
-  if (!isValidTime(selection.time)) {
-    return "請選擇有效的回報時間。";
-  }
-
   const parsed = FrequencyInput.safeParse({
     reportEveryDays: days,
-    reportTime: selection.time,
+    reportTime: DEFAULT_REPORT_TIME,
   });
 
   if (!parsed.success) {
@@ -131,22 +125,19 @@ function toFrequencyInput(selection: FrequencySelection): FrequencyInput | undef
 
   return FrequencyInput.parse({
     reportEveryDays: Number(selection.days),
-    reportTime: selection.time,
+    reportTime: DEFAULT_REPORT_TIME,
   });
 }
 
 function toSelection(input: FrequencyInput): FrequencySelection {
   const preset = PAGE_PRESETS.find((item) => item.reportEveryDays === input.reportEveryDays);
 
-  const mode: FrequencyMode =
-    preset && input.reportTime === DEFAULT_REPORT_TIME
-      ? (String(preset.reportEveryDays) as FrequencyMode)
-      : "custom";
+  const mode: FrequencyMode = preset ? (String(preset.reportEveryDays) as FrequencyMode) : "custom";
 
   return {
     mode,
     days: String(input.reportEveryDays),
-    time: input.reportTime,
+    time: DEFAULT_REPORT_TIME,
   };
 }
 
@@ -158,7 +149,8 @@ function isSameFrequency(
     return false;
   }
 
-  return first.reportEveryDays === second.reportEveryDays && first.reportTime === second.reportTime;
+  // 回報時間一律 23:59，只比天數
+  return first.reportEveryDays === second.reportEveryDays;
 }
 
 function getStoredFrequency(task: FrequencyTask): FrequencyInput | undefined {
@@ -269,6 +261,7 @@ function FrequencyTaskCard({
     onChange({
       ...selection,
       mode: "custom",
+      time: DEFAULT_REPORT_TIME,
     });
   }
 
@@ -316,11 +309,9 @@ function FrequencyTaskCard({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-muted">目前回報時間</span>
+            <span className="text-xs text-ink-muted">回報時間</span>
 
-            <span className="text-sm font-medium">
-              {task.reportEveryDays === null ? "尚未設定" : task.reportTime}
-            </span>
+            <span className="text-sm font-medium">回報日 23:59 前</span>
           </div>
         </div>
       )}
@@ -423,22 +414,9 @@ function FrequencyTaskCard({
 
                   <span className="shrink-0 text-xs text-ink-muted">天</span>
 
-                  <input
-                    id={`time-${task.key}`}
-                    type="time"
-                    step={60}
-                    value={selection.time}
-                    disabled={disabled || locked}
-                    aria-label="自訂回報時間"
-                    aria-invalid={!isValidTime(selection.time)}
-                    onChange={(event) =>
-                      onChange({
-                        ...selection,
-                        time: event.target.value,
-                      })
-                    }
-                    className="min-w-0 flex-1 rounded-md border border-line bg-surface px-1 py-1.5 text-sm outline-none focus:border-brand"
-                  />
+                  <span className="min-w-0 flex-1 text-xs text-ink-muted">
+                    回報一次（當天 23:59 前）
+                  </span>
 
                   <Button
                     size="sm"
@@ -466,6 +444,15 @@ function FrequencyTaskCard({
             <Banner tone="danger" title="儲存失敗">
               {error}
             </Banner>
+          )}
+
+          {!locked && (
+            <p className="text-xs text-ink-muted">
+              回報日當天 23:59 前回報就好；當天早上 9 點會提醒。
+              {frequencyWindow && !frequencyWindow.autoApplied && stored
+                ? "已先套用建議頻率，不改也可以。"
+                : ""}
+            </p>
           )}
 
           {/* 預設選項立即儲存；自訂輸入確認後儲存。 */}

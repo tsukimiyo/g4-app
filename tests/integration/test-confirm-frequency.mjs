@@ -96,7 +96,9 @@ try {
   const t1 = first.find(t=>t.title==="t1");
   const t2 = first.find(t=>t.title==="t2");
   assert.ok(t1 && t2);
-  assert.equal(t1.report_every_days,null); // 還沒設定（spec-changes #27）
+  // 12/13：生效時先套用建議頻率（1／3／7 天），回報時間一律 23:59
+  assert.ok([1,3,7].includes(t1.report_every_days), String(t1.report_every_days));
+  assert.equal(t1.report_time,"23:59:00");
   assert.equal(t1.progress,0);
   assert.equal(active.tasks.find(t=>t.key==="t1").taskId,t1.id);
   assert.equal(active.tasks.find(t=>t.key==="t2").taskId,t2.id);
@@ -116,12 +118,17 @@ try {
   expect(f,200);
   assert.equal(f.data.id,t2.id);
   assert.equal(f.data.reportEveryDays,2);
-  assert.equal(f.data.reportTime,"09:05");
+  assert.equal(f.data.reportTime,"23:59"); // 送來的時間會被蓋成 23:59（12/13）
   expect(await put(freqPath,b,{reportEveryDays:14,reportTime:"23:59"}),200);
   const stored = check(await admin.from("tasks").select("*").eq("id",t2.id).single());
   assert.equal(stored.report_every_days,14);
   assert.equal(stored.report_time,"23:59:00");
-  pass("frequency permission, validation, co-assignee updates and database values");
+  // 生效超過 24 小時就鎖住（12/13）
+  check(await admin.from("tasks").update({created_at:new Date(Date.now()-25*3600_000).toISOString()}).eq("id",t2.id));
+  expect(await put(freqPath,a,{reportEveryDays:3}),409,"FREQUENCY_LOCKED");
+  assert.equal(check(await admin.from("tasks").select("report_every_days").eq("id",t2.id).single()).report_every_days,14);
+  check(await admin.from("tasks").update({created_at:t2.created_at}).eq("id",t2.id));
+  pass("frequency permission, validation, co-assignee updates, database values and 24-hour lock");
   // Create a TXT draft directly as fixture (D/E imports/extract are not required).
   const imp = check(await admin.from("transcript_imports").insert({project_id:pid,title:"Fixture",meeting_date:deadline,message_count:3,status:"done",created_by:member.id}).select("id").single());
   check(await admin.from("transcript_messages").insert([0,1,2].map(idx=>({import_id:imp.id,idx,speaker_raw:"Owner",member_id:member.id,text:`fixture ${idx}`}))));

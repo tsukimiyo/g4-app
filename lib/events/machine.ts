@@ -7,7 +7,7 @@
 // 3. 橘色 24 小時沒結束 → 轉紅色（red_at = 開始 + 24 小時）、開事件聊天室（C 的 week3_event_channel）、通知全組
 // 4. 紅色還沒有方案 → AI 提出 3 個方案（lib/events/agent.ts；有人協調過的先寫協調摘要，方案會參考）
 // 5. 方案過半採用、還沒有草稿（當時有人正在編輯分工）→ 再試一次建草稿
-// 6. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；測試專題只模擬）、通知全組
+// 6. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；12/13 起測試專題也真的寄）、通知全組
 // 每一步都用條件式更新或 C 的 RPC 內的鎖，重跑或同時跑都只會做一次。
 import "server-only";
 import { generateEventProposals, prepareAdoptedDraft, summarizeEvent } from "@/lib/events/agent";
@@ -26,7 +26,7 @@ const EMAIL_BATCH = 5;
 /** 一次排程最多幫幾個紅色事件呼叫 AI 提方案（每次要幾秒到幾十秒） */
 const PROPOSAL_BATCH = 2;
 /** 寄信結果：這些代表完成，不用再試 */
-const EMAIL_DONE = new Set(["sent", "simulated", "already_sent"]);
+const EMAIL_DONE = new Set(["sent", "already_sent"]);
 
 export async function runEventPass(
   db: Db,
@@ -290,7 +290,8 @@ async function turnRed(db: Db, now: number, projectId?: string): Promise<number>
     const redAt = new Date(Date.parse(e.started_at) + EVENT_WINDOW_MS).toISOString();
     const r = await db
       .from("events")
-      .update({ red_at: redAt })
+      // 橘色的協調結束投票到此為止；紅色要結束得重新發起（票記在另一版，migration week3_demo_fixes）
+      .update({ red_at: redAt, end_vote_started_at: null, end_vote_started_by: null })
       .eq("id", e.id)
       .is("red_at", null)
       .is("resolved_at", null)
@@ -362,9 +363,7 @@ async function retryAdoptedDrafts(db: Db, projectId?: string): Promise<number> {
 async function emailTa(db: Db, now: number, projectId?: string): Promise<number> {
   let query = db
     .from("events")
-    .select(
-      "id, project_id, tasks!events_task_fkey(title), projects!events_project_id_fkey(is_test)",
-    )
+    .select("id, project_id, tasks!events_task_fkey(title)")
     .not("red_at", "is", null)
     .is("resolved_at", null)
     .is("emailed_at", null)
@@ -386,10 +385,9 @@ async function emailTa(db: Db, now: number, projectId?: string): Promise<number>
     if (outcome === "already_sent") continue;
     emailed += 1;
     const title = e.tasks?.title ?? "任務";
-    const test = e.projects?.is_test ?? false;
     await notifyProject(db, e.project_id, {
       kind: "event_emailed",
-      title: test ? `「${title}」已模擬通知助教（測試專題）` : `「${title}」已通知助教`,
+      title: `「${title}」已通知助教`,
       body: "紅色事件 24 小時內沒有解決，已經寄信通知助教。信中只有事實與事件連結。",
       link: `/p/${e.project_id}/events/${e.id}`,
       dedupeKey: `event_emailed:${e.id}`,

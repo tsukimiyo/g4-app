@@ -37,12 +37,15 @@ export function ProgressReport({
   memberId,
   kind,
   reviewId = "",
+  openHelp = false,
 }: {
   pid: string;
   taskId: string;
   memberId: string;
   kind: string;
   reviewId?: string;
+  /** ?help=1：直接打開「我需要幫忙」（被質疑頁的按鈕連過來） */
+  openHelp?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<ReportData | null>(null);
@@ -50,7 +53,7 @@ export function ProgressReport({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(openHelp);
   const [helpSent, setHelpSent] = useState(false);
   const [helpReadyFor, setHelpReadyFor] = useState("");
   const [helpError, setHelpError] = useState("");
@@ -132,7 +135,13 @@ export function ProgressReport({
   const needsFrequency =
     !!data && !data.previous && data.task.reportEveryDays === null && !isMilestoneDemo(pid);
   const demoHelp = isMilestoneDemo(pid);
-  if (helpOpen && data) {
+  // ?help=1 連過來的也要等求助狀態讀完；已經求助過、已完工就停在回報頁（按鈕會顯示「已送出求助」）
+  const helpAllowed =
+    !!data &&
+    (demoHelp || helpReadyFor === `${pid}:${data.task.id}`) &&
+    !helpSent &&
+    data.task.progress < 100;
+  if (helpOpen && data && (!openHelp || helpAllowed)) {
     return (
       <HelpRequestForm
         pid={pid}

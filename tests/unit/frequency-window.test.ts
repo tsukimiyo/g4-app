@@ -51,7 +51,7 @@ describe("Mock frequency window", () => {
       window,
     });
     const resolved = resolveMockFrequency(unset, window, window.expiresAt);
-    expect(resolved.task).toEqual({ reportEveryDays: 1, reportTime: "21:00" });
+    expect(resolved.task).toEqual({ reportEveryDays: 1, reportTime: "23:59" });
     expect(resolved.window.autoApplied).toBe(true);
     expect(resolveMockFrequency(resolved.task, resolved.window, window.expiresAt + 1000)).toEqual(
       resolved,

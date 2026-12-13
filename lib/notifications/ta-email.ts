@@ -13,7 +13,7 @@ const Claim = z.discriminatedUnion("outcome", [
 export async function notifyWeek3Ta(db: ReturnType<typeof createAdminClient>, eventId: string) {
   const key = process.env.RESEND_API_KEY;
   const sender = process.env.TA_EMAIL_FROM;
-  // A missing key/sender cannot create a new real send job. Test projects still simulate.
+  // A missing key/sender cannot create a new send job. 12/13 (D): test projects send real email too.
   const site = publicEnv.siteUrl();
   const configured = !!key && !!sender && site.startsWith("https://");
   const result = await db.rpc("claim_week3_ta_email", {
@@ -25,9 +25,7 @@ export async function notifyWeek3Ta(db: ReturnType<typeof createAdminClient>, ev
 
   let providerId = "";
   let failure = "";
-  if (claim.simulated) {
-    providerId = `simulated:${eventId}`;
-  } else if (!key || !configured) {
+  if (claim.simulated || !key || !configured) {
     failure = "EMAIL_NOT_CONFIGURED";
   } else {
     try {
@@ -50,5 +48,5 @@ export async function notifyWeek3Ta(db: ReturnType<typeof createAdminClient>, ev
   });
   if (finished.error) throw finished.error;
   if (!finished.data) return "lease_lost" as const;
-  return providerId ? (claim.simulated ? "simulated" : "sent") : "failed";
+  return providerId ? "sent" : "failed";
 }

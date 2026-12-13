@@ -6,12 +6,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { SectionLabel } from "@/components/nav/labels";
-import { useTestProject } from "@/components/time-machine/use-test-project";
 import { Avatar, Banner, Button, buttonClass, cx } from "@/components/ui";
 import { AiLabel } from "@/components/ui/AiLabel";
 import { MOCK_MODE } from "@/lib/mock-mode";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
+import { EndVote } from "./EndVote";
 import { actOnEvent, loadEvent, type EventPage } from "./event-data";
 import {
   countdown,
@@ -20,6 +20,7 @@ import {
   isOpen,
   permissions,
   proposalText,
+  reasonText,
   statusText,
 } from "./event-model";
 
@@ -30,7 +31,6 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
   const [actError, setActError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const isTest = useTestProject(pid)?.isTest ?? false;
   const router = useRouter();
 
   const reload = useCallback(() => {
@@ -74,11 +74,14 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
     }
   }
 
+  // 有事件聊天室（有人協調或已轉紅色）→ 返回聊天室；大家都是在聊天室裡討論，看完投票要回去
+  const channelId = page?.detail.channelId ?? null;
+  const chatHref = channelId ? `${base}/chat/${encodeURIComponent(channelId)}` : null;
   const header = (
     <PageHeader
       title={page ? eventTitle(page.detail.event) : "事件"}
-      back={`${base}/personal`}
-      backLabel="返回個人"
+      back={chatHref ?? `${base}/personal`}
+      backLabel={chatHref ? "返回聊天室" : "返回個人"}
     />
   );
   if (loadError) {
@@ -130,7 +133,12 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
           </span>
           <h2 className="mt-4 text-xl font-bold">{red ? "事件已解決" : "協調結束"}</h2>
           <p className="mt-2 text-sm break-words text-ink-muted">
-            「{task?.title ?? "任務"}」{red ? "已採用方案" : "全組過半同意結束協調"}
+            「{task?.title ?? "任務"}」
+            {event.adoptedProposalId
+              ? "已採用方案"
+              : red
+                ? "全組過半同意結束事件"
+                : "全組過半同意結束協調"}
             ，這個事件已經解決。
           </p>
           {detail.canSubmit && task?.milestoneId && (
@@ -142,13 +150,13 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
             </Link>
           )}
           <Link
-            href={`${base}/personal`}
+            href={chatHref ?? `${base}/personal`}
             className={cx(
               buttonClass({ variant: detail.canSubmit ? "ghost" : "primary", block: true }),
               detail.canSubmit ? "mt-2" : "mt-8",
             )}
           >
-            回個人頁
+            {chatHref ? "回聊天室" : "回個人頁"}
           </Link>
         </div>
       </main>
@@ -175,10 +183,10 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               !open ? "text-ink-muted" : red ? "text-danger" : "text-warn",
             )}
           >
-            {open ? (red ? "紅色事件" : "橘色事件") : "已結束"}・{statusText(event, isTest)}
+            {open ? (red ? "紅色事件" : "橘色事件") : "已結束"}・{statusText(event)}
           </p>
           <h2 className="mt-1 text-lg font-bold break-words">{task?.title ?? "任務"}</h2>
-          <p className="mt-1 text-sm break-words">{event.reason}</p>
+          <p className="mt-1 text-sm break-words">{reasonText(event.reason)}</p>
           {left && (
             <p className="mt-3 text-sm">
               <span className="font-bold">{left}</span>
@@ -186,6 +194,12 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
             </p>
           )}
         </section>
+
+        {chatHref && (
+          <Link href={chatHref} className={buttonClass({ variant: "ghost", block: true })}>
+            前往{red ? "事件" : "協調"}聊天室
+          </Link>
+        )}
 
         {actError && <Banner tone="danger" title={actError} />}
 
@@ -223,44 +237,15 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                 我來協調
               </Button>
             )}
-            {can.startEnd && (
-              <Button
-                block
-                className="mt-3"
-                loading={busy === "start_end"}
-                disabled={busy !== null}
-                onClick={() => act("start_end", run({ action: "start_end" }))}
-              >
-                協調完了，發起結束投票
-              </Button>
-            )}
-            {detail.endVote && (
-              <div className="mt-3 rounded-card border border-line p-3">
-                <p className="text-sm font-bold">協調結束投票</p>
-                <p className="mt-1 text-sm">
-                  同意 {detail.endVote.yes}・不同意 {detail.endVote.no}
-                  <span className="text-ink-muted">（要 {detail.endVote.needed} 人同意）</span>
-                </p>
-                {detail.endVote.passed && <p className="mt-1 text-sm text-ok">已過半，協調結束</p>}
-                {can.voteEnd && (
-                  <div className="mt-2 flex gap-2">
-                    {(["yes", "no"] as const).map((choice) => (
-                      <Button
-                        key={choice}
-                        variant={detail.myEndVote === choice ? "primary" : "ghost"}
-                        size="sm"
-                        block
-                        loading={busy === `end-${choice}`}
-                        disabled={busy !== null}
-                        onClick={() => act(`end-${choice}`, run({ action: "vote_end", choice }))}
-                      >
-                        {choice === "yes" ? "同意" : "不同意"}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            <div className="mt-3 space-y-3">
+              <EndVote
+                detail={detail}
+                can={can}
+                busy={busy}
+                onStart={() => act("start_end", run({ action: "start_end" }))}
+                onVote={(choice) => act(`end-${choice}`, run({ action: "vote_end", choice }))}
+              />
+            </div>
           </section>
         )}
 
@@ -360,6 +345,20 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               >
                 看採用方案的分工草稿
               </Link>
+            )}
+            {(can.startEnd || detail.endVote) && (
+              <div className="mt-4 space-y-3">
+                <p className="text-sm text-ink-muted">
+                  不需要改分工、大家已經自己談好了，也可以投票直接結束這個事件。
+                </p>
+                <EndVote
+                  detail={detail}
+                  can={can}
+                  busy={busy}
+                  onStart={() => act("start_end", run({ action: "start_end" }))}
+                  onVote={(choice) => act(`end-${choice}`, run({ action: "vote_end", choice }))}
+                />
+              </div>
             )}
           </section>
         )}

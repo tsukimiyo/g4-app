@@ -33,6 +33,8 @@ import {
 } from "./chat-data";
 import { PAGE_SIZE, mergeLatestPage, mergeMessages, type ChatMessage } from "./chat-model";
 import { ChatMarkerRow, useChatDraft } from "./ChatDraft";
+import { EventMarkerRow, useEventRoom } from "./EventRoom";
+import { useContribReviewRoom } from "@/components/contrib/ContribReviewRoom";
 
 type Log = { messages: ChatMessage[]; hasMore: boolean };
 
@@ -157,6 +159,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     setSendError(null);
     try {
       const message = await sendMessage(pid, cid, content);
+      eventRoom.onSent(content);
       nearBottom.current = true;
       setLog((old) => ({ ...old, messages: mergeMessages(old.messages, [message]) }));
       // 傳送期間又打了新的字就保留
@@ -195,6 +198,24 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     messages,
     shift,
   });
+  // 事件聊天室：結束投票、@AI 提示、訊息之間的事件標記（D，12/13 組上回饋）
+  const eventRoom = useEventRoom({
+    pid,
+    event: room?.channel.event ?? null,
+    people: room?.people ?? null,
+    allowAi: room?.channel.allowAi ?? false,
+    messages,
+  });
+  // 期末「貢獻表確認」聊天室：AI 整理與過半確認（D，12/13）
+  const contribPanel = useContribReviewRoom({
+    pid,
+    cid,
+    people: room?.people ?? null,
+    messageCount: messages.length,
+  });
+  // 比已載入的訊息更早發生的事件標記：還有更早的訊息沒載入時先不顯示（位置會錯）
+  const markersAt = (index: number) =>
+    eventRoom.markers.filter((m) => m.index === index && (index >= 0 || !hasMore));
 
   return (
     <main className="flex h-dvh flex-col">
@@ -227,6 +248,8 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
       ) : (
         <>
           {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
+          {eventRoom.panel}
+          {contribPanel}
           {draft.area}
           <div
             ref={listRef}
@@ -248,9 +271,15 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
               <p className="text-center text-sm text-ink-muted">還沒有訊息，先打聲招呼吧。</p>
             )}
             <ol aria-live="polite" className="space-y-3">
+              {markersAt(-1).map((marker) => (
+                <EventMarkerRow key={marker.key} marker={marker} />
+              ))}
               {messages.map((m, i) => (
                 <Fragment key={m.id}>
                   <MessageRow message={m} people={room.people} shiftMinutes={shift} />
+                  {markersAt(i).map((marker) => (
+                    <EventMarkerRow key={marker.key} marker={marker} />
+                  ))}
                   {draft.markers
                     .filter((marker) => marker.index === i)
                     .map((marker) => (
@@ -290,7 +319,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
             )}
             <input
               aria-label="訊息"
-              placeholder="輸入訊息"
+              placeholder={eventRoom.placeholder}
               autoComplete="off"
               enterKeyHint="send"
               maxLength={4000}

@@ -8,11 +8,11 @@ import { id } from "./common";
  * - review_question：你的回報被提出疑問，請在期限內重新回報（只有回報人）
  * - recheck_disputed：重新回報後第二位檢查人仍有疑問（全組）
  * - recheck_missed：被提出疑問後超過期限沒有重新回報（全組）
- * - report_due：例行回報時間到了（只有負責人）
- * - report_overdue：例行回報超過 2 小時沒有回報（只有負責人，私下提醒）
+ * - report_due：今天是回報日（當天 09:00，23:59 前回報；只有負責人）
+ * - report_overdue：回報日隔天 09:00 還沒有回報（只有負責人，私下提醒；12/13 從超過 2 小時改）
  * - report_missed：私下提醒後 24 小時仍沒有補回報 → 需要協調（全組）
  * - deadline_missed：任務截止日已過還沒完工 → 需要協調（全組）
- * - frequency_needed：分工生效後，你有任務還沒設定回報頻率（只有負責人；設定前不能回報）
+ * - frequency_needed：分工生效後，你的新任務已套用建議回報頻率，24 小時內可以修改（只有負責人；12/13 改）
  * - milestone_updated：有人修改了 Milestone 的名稱或日期（全組，修改的人除外）
  * - milestone_deleted：有人刪除了還沒有任務的 Milestone（全組，刪除的人除外）
  */
@@ -32,6 +32,8 @@ export const NotificationKind = z.enum([
   // Week 3（D，lib/events/machine.ts）：橘色 24 小時沒結束轉紅色；紅色 24 小時沒解決已通知助教
   "event_red",
   "event_emailed",
+  // 期末貢獻表確認（D 12/13，lib/contrib/review.ts）：開始確認、全組確認完成
+  "contrib_review",
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 

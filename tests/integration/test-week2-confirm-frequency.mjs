@@ -11,16 +11,17 @@ try {
   assert.equal((await snapshot(a.id)).status,"active");assert.equal((await snapshot(b.id)).status,"active");
   const first=await activeTasks(mid), independent=await activeTasks(mid2);
   const t=first.find(t=>t.title==="Owner task"), omitted=first.find(t=>t.title==="Mate task");
-  assert.equal(t.report_every_days,null);assert.equal(t.report_time,"21:00:00");
+  // 12/13：新任務生效時先套用建議頻率，回報時間一律 23:59
+  assert.ok([1,3,7].includes(t.report_every_days),String(t.report_every_days));assert.equal(t.report_time,"23:59:00");
   const freqPath=`/api/tasks/${t.id}/frequency`, freq={reportEveryDays:7,reportTime:"09:05"};
   expect(await request(freqPath,outsider,freq,"PUT"),403,"NOT_MEMBER");
   expect(await request(freqPath,mate,freq,"PUT"),403,"NOT_ASSIGNEE");
   expect(await request(freqPath,owner,freq,"PUT"),200);
   check(await admin.from("tasks").update({progress:50}).eq("id",t.id));
-  pass("Two active milestones; new task frequency null; assignee-only frequency update");
+  pass("Two active milestones; new task gets the suggested frequency; assignee-only frequency update");
   const t2=await acquire(f,mate);let next=await open(f,mate,t2);
   assert.equal(next.tasks.length,2);
-  const copied=next.tasks.find(j=>j.taskId===t.id);assert.ok(copied);assert.equal(copied.reportEveryDays,7);assert.equal(copied.reportTime,"09:05");
+  const copied=next.tasks.find(j=>j.taskId===t.id);assert.ok(copied);assert.equal(copied.reportEveryDays,7);assert.equal(copied.reportTime,"23:59");
   expect(await patch(next,mate,t2,[{...copied,taskId:independent[0].id},task("New",aid)]),400,"VALIDATION_FAILED");
   const edited=[{...copied,title:"Changed",reportEveryDays:1,reportTime:"01:00"},task("New",aid,{reportEveryDays:3})];
   next=await save(next,mate,t2,edited);
@@ -42,7 +43,7 @@ try {
   assert.deepEqual(submissions.map(x=>x.status).sort(),[200,409]);
   const current=await activeTasks(mid), reused=current.find(x=>x.id===t.id), newTask=current.find(x=>x.title==="New");
   assert.equal(reused.title,"Changed");assert.equal(reused.progress,50);assert.equal(reused.created_at,t.created_at);
-  assert.equal(reused.report_every_days,14);assert.equal(reused.report_time,"10:30:00");assert.equal(newTask.report_every_days,null);
+  assert.equal(reused.report_every_days,14);assert.equal(reused.report_time,"23:59:00");assert.ok([1,3,7].includes(newTask.report_every_days));
   const final=await snapshot(next.id);assert.equal(final.tasks.find(x=>x.taskId===t.id).reportEveryDays,14);
   assert.equal((await snapshot(a.id)).status,"superseded");assert.equal((await snapshot(b.id)).status,"active");
   assert.deepEqual((await activeTasks(mid2)).map(x=>x.id).sort(),independent.map(x=>x.id).sort());

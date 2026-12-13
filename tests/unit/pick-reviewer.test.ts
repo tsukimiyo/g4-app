@@ -44,4 +44,30 @@ describe("pickReviewer", () => {
       pickReviewer({ ...target, assigneeIds: ["a", "b"], excludedReviewerId: "b" }, ["a", "b"]),
     ).toBeNull();
   });
+  it("only picks among the members with the fewest past reviews", () => {
+    const counts = new Map([
+      ["b", 2],
+      ["c", 1],
+      ["d", 1],
+    ]);
+    expect(pickReviewer(target, members, () => 0, counts)).toBe("c");
+    expect(pickReviewer(target, members, () => 0.9999, counts)).toBe("d");
+    // 沒有紀錄的人算 0 次
+    expect(pickReviewer(target, members, () => 0.9999, new Map([["d", 3]]))).toBe("c");
+  });
+  it("balancing never overrides who is eligible", () => {
+    // b 一次都沒檢查過，但他是第一輪檢查人，不能抽
+    const recheck = { ...target, excludedReviewerId: "b" };
+    expect(
+      pickReviewer(
+        recheck,
+        members,
+        () => 0,
+        new Map([
+          ["c", 5],
+          ["d", 5],
+        ]),
+      ),
+    ).toBe("c");
+  });
 });

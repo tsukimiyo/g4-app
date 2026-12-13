@@ -40,14 +40,32 @@ try {
   r = await action(orange, mate, { action: "vote_end", choice: "yes" }); expect(r, 200); assert.equal(r.data.event.resolvedAt, null);
   r = await action(orange, third, { action: "vote_end", choice: "yes" }); expect(r, 200); assert.equal(r.data.event.status, "resolved");
   expect(await action(orange, owner, { action: "vote_end", choice: "yes" }), 409, "EVENT_NOT_OPEN");
-  expect(await request(`/api/projects/${pid}/channels/${ch.id}/messages`, owner, { content: "not allowed" }), 409, "CHANNEL_READ_ONLY");
+  // 12/13：事件結束後聊天室照樣可以用
+  expect(await request(`/api/projects/${pid}/channels/${ch.id}/messages`, owner, { content: "still open" }), 201);
+  // 12/13：聊天室成員可以隨時開關 AI 讀取，會用自己的名義留一句話
+  const aiPath = `/api/projects/${pid}/channels/${ch.id}`;
+  expect(await request(aiPath, outsider, { allowAi: false }, "PATCH"), 403, "NOT_MEMBER");
+  expect(await request(aiPath, mate, { allowAi: "no" }, "PATCH"), 400, "VALIDATION_FAILED");
+  expect(await request(aiPath, mate, { allowAi: false }, "PATCH"), 200);
+  assert.equal(check(await admin.from("channels").select("allow_ai").eq("id", ch.id).single()).allow_ai, false);
+  const toggled = check(await admin.from("messages").select("sender_id, content").eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(1).single());
+  assert.deepEqual(toggled, { sender_id: aid, content: "（我關閉了 AI 讀取聊天紀錄）" });
+  expect(await request(aiPath, mate, { allowAi: false }, "PATCH"), 200); // 沒變就不再留話
+  assert.equal(check(await admin.from("messages").select("id").eq("channel_id", ch.id).eq("content", "（我關閉了 AI 讀取聊天紀錄）")).length, 1);
+  expect(await request(aiPath, owner, { allowAi: true }, "PATCH"), 200);
   const expired = await create({ started_at: new Date(Date.now()-25*3600000).toISOString() });
   expect(await action(expired, mate, { action: "claim" }), 409, "EVENT_EXPIRED");
-  pass("Initiator vote, changing votes, strict majority, closed chat, expired orange");
+  pass("Initiator vote, changing votes, strict majority, chat usable after closing, expired orange");
   const unclaimedRed = await create({ started_at: new Date(Date.now()-25*3600000).toISOString(), red_at: new Date(Date.now()-3600000).toISOString() });
   const noCoordChannel = check(await admin.rpc("week3_event_channel", {p_event_id:unclaimedRed.id}));
   assert.equal(check(await admin.rpc("week3_event_channel", {p_event_id:unclaimedRed.id})),noCoordChannel);
   assert.equal((await channel(unclaimedRed)).created_by,null);
+  // 12/13：紅色事件（還沒採用方案）任何人都可以發起結束投票；票記在 version 1，過半就直接結束
+  r = await action(unclaimedRed, mate, { action: "start_end" }); expect(r, 200); assert.equal(r.data.endVote.yes, 1);
+  assert.equal(check(await admin.from("event_votes").select("version").eq("event_id", unclaimedRed.id).eq("vote_type", "end").single()).version, 1);
+  r = await action(unclaimedRed, third, { action: "vote_end", choice: "yes" }); expect(r, 200);
+  assert.equal(r.data.event.status, "resolved"); assert.equal(r.data.event.emailedAt, null);
+  pass("Red event: anyone can start an end vote; majority closes it directly");
   const red = await create({ started_at: new Date(Date.now()-25*3600000).toISOString(), red_at: new Date(Date.now()-3600000).toISOString(), coordinator_id: aid });
   const proposals = [{id:"a"},{id:"b"},{id:"c"}];
   const publish = async version => check(await admin.rpc("publish_week3_proposals", { p_event_id: red.id, p_expected_version: version, p_proposals: proposals }));
@@ -58,7 +76,8 @@ try {
   expect(await action(red, owner, { action: "vote_proposal", choice: "a", version: 1 }), 409, "STALE_PROPOSAL_VERSION");
   expect(await action(red, owner, { action: "vote_proposal", choice: "bad", version: 2 }), 400, "VOTE_INVALID");
   expect(await action(red, owner, { action: "vote_proposal", choice: "a", version: 2 }), 200);
-  r = await action(red, mate, { action: "vote_proposal", choice: "a", version: 2 }); expect(r, 200); assert.equal(r.data.event.adoptedProposalId,"a"); assert.equal(r.data.event.resolvedAt,null);
+  r = await action(red, mate, { action: "vote_proposal", choice: "a", version: 2 }); expect(r, 200); assert.equal(r.data.event.adoptedProposalId,"a"); assert.equal(r.data.event.resolvedAt,null); assert.ok(r.data.event.adoptedAt);
+  expect(await action(red, third, { action: "start_end" }), 409, "VOTE_ALREADY_FINALIZED");
   expect(await action(red, third, { action: "vote_proposal", choice: "b", version: 2 }), 409, "VOTE_ALREADY_FINALIZED");
   assert.equal((await admin.rpc("publish_week3_proposals", {p_event_id:red.id,p_expected_version:2,p_proposals:proposals})).error?.message,"VOTE_ALREADY_FINALIZED");
   pass("Red proposal versions, vote reset, unchanged deadline, adoption locked but event still open");

@@ -59,11 +59,15 @@ async function members(db: Db, projectId: string) {
   return (data ?? []).map((m) => ({ id: m.id, name: m.display_name }));
 }
 
-/** 事件聊天室的訊息（專題時間）；沒有聊天室 = [] */
+/** 事件聊天室的訊息（專題時間）；沒有聊天室、或聊天室關閉了 AI 讀取（12/13）= [] */
 async function eventChat(db: Db, eventId: string, shift: number): Promise<EventChatMessage[]> {
-  const channel = await db.from("channels").select("id").eq("event_id", eventId).maybeSingle();
+  const channel = await db
+    .from("channels")
+    .select("id, allow_ai")
+    .eq("event_id", eventId)
+    .maybeSingle();
   if (channel.error) throw channel.error;
-  if (!channel.data) return [];
+  if (!channel.data?.allow_ai) return [];
   const { data, error } = await db
     .from("messages")
     .select("sender_id, content, created_at")
@@ -269,7 +273,7 @@ async function newerAgentRequest(db: Db, eventId: string, messageAt: string): Pr
   return (data ?? []).some((m) => agentMention(m.content) !== null);
 }
 
-/** 事件聊天室的新訊息：開頭是 @AI 而且是紅色事件 → 重新提出方案（在回應送出後跑） */
+/** 事件聊天室的新訊息：開頭是 @AI、紅色事件、聊天室開著 AI 讀取 → 重新提出方案（在回應送出後跑） */
 export async function handleEventMessage(
   db: Db,
   channelId: string,
@@ -277,9 +281,14 @@ export async function handleEventMessage(
 ): Promise<ProposalOutcome | null> {
   const instruction = agentMention(message.content);
   if (instruction === null) return null;
-  const channel = await db.from("channels").select("event_id").eq("id", channelId).maybeSingle();
+  const channel = await db
+    .from("channels")
+    .select("event_id, allow_ai")
+    .eq("id", channelId)
+    .maybeSingle();
   if (channel.error) throw channel.error;
-  if (!channel.data?.event_id) return null;
+  // 關閉 AI 讀取的聊天室不理會 @AI（聊天室裡也會提示）
+  if (!channel.data?.event_id || !channel.data.allow_ai) return null;
   return generateEventProposals(db, channel.data.event_id, {
     messageAt: message.createdAt,
     instruction,

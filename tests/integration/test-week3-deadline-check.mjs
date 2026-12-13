@@ -39,14 +39,14 @@ try {
   const tid = async (title) => check(await admin.from("tasks").select("id").eq("milestone_id", mid).eq("title", title).single()).id;
   const flow = await tid("畫流程圖");
   const spec = await tid("整理需求");
-  // 都是每 7 天 21:00
+  // 都是每 7 天（12/13 起回報時間一律 23:59）
   expect(await request(`/api/tasks/${flow}/frequency`, B, { reportEveryDays: 7, reportTime: "21:00" }, "PUT"), 200);
   expect(await request(`/api/tasks/${spec}/frequency`, A, { reportEveryDays: 7, reportTime: "21:00" }, "PUT"), 200);
   const mine = async (actor, id) => (await get("/api/tasks/mine", actor)).data.tasks.find((t) => t.id === id);
 
   // ---------- 加在時間表裡：第 7 天一般回報 → 第 9 天截止前檢查 → 第 14 天 ----------
-  const week1 = at(plusDays(today, 7), "21:00");
-  const checkAt = at(plusDays(today, 9), "21:00");
+  const week1 = at(plusDays(today, 7), "23:59");
+  const checkAt = at(plusDays(today, 9), "23:59");
   let m = await mine(B, flow);
   assert.equal(Date.parse(m.nextReportAt), week1);
   assert.equal(m.deadlineCheck, false);
@@ -62,16 +62,19 @@ try {
   pass("Pre-deadline check is an extra period between routine ones; the card can show it ahead of time");
 
   // ---------- 沒做截止前檢查：提醒文字不同，12 小時就需要協調 ----------
-  const specCheck = at(plusDays(today, 3), "21:00"); // 第一期一般回報在第 7 天，檢查排在它前面
+  const specCheck = at(plusDays(today, 3), "23:59"); // 第一期一般回報在第 7 天，檢查排在它前面
   assert.equal(Date.parse((await mine(A, spec)).nextReportAt), specCheck);
   assert.equal((await mine(A, spec)).deadlineCheck, true);
   const events = async () => (await get(`/api/projects/${pid}/coordination`, A)).data.events.filter((e) => e.taskId === spec);
-  const toCheck = Math.ceil((specCheck + 3 * HOUR - Date.now()) / MIN);
-  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: toCheck }), 200);
+  // 12/13：檢查那天 09:00 提醒、隔天 09:00 私下提醒；截止 + 12 小時（隔天 11:59）需要協調
+  const toMorning = Math.ceil((specCheck - (14 * 60 + 59) * MIN + 5 * MIN - Date.now()) / MIN);
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: toMorning }), 200);
   const notes = async (kind) => check(await admin.from("notifications").select("member_id, title").eq("project_id", pid).eq("kind", kind).like("title", "%整理需求%"));
-  assert.deepEqual((await notes("report_due")).map((n) => n.title), ["「整理需求」要做截止前檢查了"]);
-  assert.deepEqual((await notes("report_overdue")).map((n) => n.title), ["「整理需求」的截止前檢查已超過 2 小時"]);
-  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 8 * 60 + 50 }), 200);
+  assert.deepEqual((await notes("report_due")).map((n) => n.title), ["「整理需求」今天要做截止前檢查"]);
+  assert.deepEqual((await notes("report_overdue")).map((n) => n.title), []);
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 24 * 60 }), 200); // 隔天 09:05＝截止 + 9 小時 6 分
+  assert.deepEqual((await notes("report_overdue")).map((n) => n.title), ["「整理需求」昨天沒有做截止前檢查"]);
+  expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 2 * 60 + 44 }), 200);
   assert.equal((await events()).length, 0, "截止 + 11 小時 50 分：還沒到");
   const t = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 20 });
   expect(t, 200);
@@ -102,7 +105,7 @@ try {
   expect(checked, 201);
   assert.equal(Date.parse(checked.data.checkin.period), checkAt - shift, "SQL 算的期次與 /api/tasks/mine 一致（含時光機）");
   m = await mine(B, flow);
-  assert.equal(Date.parse(m.nextReportAt), at(plusDays(today, 14), "21:00") - shift, "檢查之後回到每 7 天");
+  assert.equal(Date.parse(m.nextReportAt), at(plusDays(today, 14), "23:59") - shift, "檢查之後回到每 7 天");
   assert.equal(m.deadlineCheck, false);
   assert.equal(m.noteRequired, false, "同一期的補充回報不用再寫說明");
   const extra = await request("/api/checkins", B, { taskId: flow, kind: "routine", progress: 50 });

@@ -61,7 +61,7 @@ describe("shiftLabel", () => {
   });
 });
 
-describe("missedReportPeriod（補回報期限＝私下提醒後 24 小時）", () => {
+describe("missedReportPeriod（補回報期限＝截止後 24 小時，12/13 從 26 小時改）", () => {
   const H = 3_600_000;
   // 台北 12/7 22:30 設定每天 21:00 → 第 1 期 12/8 21:00（13:00Z）
   const task = {
@@ -71,20 +71,20 @@ describe("missedReportPeriod（補回報期限＝私下提醒後 24 小時）", 
     progress: 25,
   };
   const p1 = Date.parse("2026-12-08T13:00:00Z");
-  it("opens only after due + 2h + 24h with no report", () => {
-    expect(missedReportPeriod(task, p1 + 26 * H - 1, new Set(), null)).toBeNull();
-    expect(missedReportPeriod(task, p1 + 26 * H, new Set(), null)).toBe(p1);
+  it("opens only after due + 24h with no report", () => {
+    expect(missedReportPeriod(task, p1 + 24 * H - 1, new Set(), null)).toBeNull();
+    expect(missedReportPeriod(task, p1 + 24 * H, new Set(), null)).toBe(p1);
     // 還是從第一個沒回報的期次算，不會每天重新計時
     expect(missedReportPeriod(task, p1 + 3 * 24 * H, new Set(), null)).toBe(p1);
   });
   it("any later report moves the start point; filled periods are skipped", () => {
     // 第 1 期遲交（期限後 5 小時）→ 從第 2 期算
     expect(missedReportPeriod(task, p1 + 30 * H, new Set([p1]), p1 + 5 * H)).toBeNull();
-    expect(missedReportPeriod(task, p1 + 24 * H + 26 * H, new Set([p1]), p1 + 5 * H)).toBe(
+    expect(missedReportPeriod(task, p1 + 24 * H + 24 * H, new Set([p1]), p1 + 5 * H)).toBe(
       p1 + 24 * H,
     );
     // 提早回報了第 1 期 → 從第 2 期算
-    expect(missedReportPeriod(task, p1 + 26 * H, new Set([p1]), p1 - 3 * H)).toBeNull();
+    expect(missedReportPeriod(task, p1 + 24 * H, new Set([p1]), p1 - 3 * H)).toBeNull();
     // 只交了自由回報（不填期次）也算有出現
     expect(missedReportPeriod(task, p1 + 27 * H, new Set(), p1 + 2 * H)).toBeNull();
   });

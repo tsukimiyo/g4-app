@@ -77,7 +77,7 @@ try {
   const result = await activeTasks(mid), kept = result.find(t => t.id === incomplete.id);
   assert.equal(result.length, 3); assert.equal(result.find(t => t.id === complete.id).progress, 100);
   assert.equal(kept.progress, 50); assert.equal(kept.deadline, past);
-  assert.equal(kept.report_every_days, 7); assert.equal(kept.report_time, "09:05:00");
+  assert.equal(kept.report_every_days, 7); assert.equal(kept.report_time, "23:59:00"); // 12/13：一律 23:59
   assert.equal((await snapshot(firstId)).status, "superseded");
   assert.equal(check(await admin.from("milestone_locks").select("milestone_id").eq("milestone_id", mid)).length, 0);
   pass("Unchanged overdue dates and due today activate; IDs, progress, frequency preserved");

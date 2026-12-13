@@ -93,17 +93,14 @@ try {
   assert.equal((await travel(1)).turnedRed, 0, "重跑不會再轉一次");
   pass("Orange for 24 hours turns red: red_at = start + 24h, event chat opened, everyone notified once");
 
-  // ---------- 紅色 24 小時 → 寄信給助教（測試專題只模擬） ----------
+  // ---------- 紅色 24 小時 → 寄信給助教（12/13 起測試專題也真的寄，沒有模擬模式） ----------
+  // 本機測試不設定寄信（不寄給真的收件人），所以要確認的是「沒有寄信設定就不會假裝寄出」；
+  // 寄信流程（lease、重試、只寄一次）由 test-week3-contributions-email.mjs 測
   const mail = await travel(24 * 60);
-  assert.ok(mail.emailed >= 2, JSON.stringify(mail));
-  const reportMailed = await eventOf("報告");
-  assert.ok(reportMailed.emailed_at, "emailed_at 由 C 的寄信服務設定");
-  const mailNotes = check(await admin.from("notifications").select("member_id, title").eq("project_id", pid).eq("kind", "event_emailed").like("title", "%報告%"));
-  assert.deepEqual(mailNotes.map((n) => n.member_id).sort(), [a, b].sort());
-  assert.ok(mailNotes.every((n) => n.title.includes("模擬")), "測試專題標示模擬");
-  assert.ok(!(await coordination()).some((e) => e.taskTitle === "報告"), "寄信後不再顯示在個人頁");
-  assert.equal((await travel(1)).emailed, 0, "不會重寄");
-  pass("Red for 24 hours emails the TA once (simulated for test projects) and notifies everyone");
+  assert.equal(mail.emailed, 0, JSON.stringify(mail));
+  assert.equal((await eventOf("報告")).emailed_at, null, "沒有寄信設定就不標記已寄");
+  assert.equal(check(await admin.from("notifications").select("id").eq("project_id", pid).eq("kind", "event_emailed")).length, 0);
+  pass("Red for 24 hours tries to email the TA; without email settings nothing is marked as sent (no simulation)");
 
   // ---------- 求助 24 小時沒人接 → 需要協調（C 的 RPC 開事件；求助是一開始送出的，到這裡累計快轉超過 24 小時） ----------
   const group = check(await admin.from("help_request_groups").select("status, event_id").eq("task_id", tasks["海報"]).single());

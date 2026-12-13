@@ -140,17 +140,25 @@ describe("聊天訊息", () => {
     expect(gap.messages.map((m) => m.id)).toEqual(["m8", "m9"]);
   });
 
-  it("全組聊天室排第一", () => {
-    const room = (id: string, isDefault: boolean) => ({
+  it("有新訊息的聊天室排最上面；一樣新時全組在前", () => {
+    const room = (id: string, isDefault: boolean, activityAt?: string) => ({
       id,
       name: id,
       isPrivate: false,
       isDefault,
+      activityAt,
     });
     expect(sortChannels([room("x", false), room("all", true)]).map((c) => c.id)).toEqual([
       "all",
       "x",
     ]);
+    expect(
+      sortChannels([
+        room("all", true, "2026-12-13T01:00:00Z"),
+        room("old", false, "2026-12-12T01:00:00Z"),
+        room("new", false, "2026-12-13T02:00:00Z"),
+      ]).map((c) => c.id),
+    ).toEqual(["new", "all", "old"]);
   });
 });
 

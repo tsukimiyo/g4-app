@@ -95,6 +95,10 @@ export const SubmitRejectedDetails = z.object({
 // ---------- PUT /api/tasks/[tid]/frequency ----------
 export const FrequencyInput = z.object({
   reportEveryDays: z.number().int().min(1).max(14),
-  reportTime: z.string().regex(/^\d{2}:\d{2}$/),
+  /** 12/13 起回報時間一律 23:59（回報日當天回報就好），舊前端送來的值會被資料庫蓋掉 */
+  reportTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
 });
 export type FrequencyInput = z.infer<typeof FrequencyInput>;

@@ -89,22 +89,35 @@ describe("nextReportAt", () => {
 });
 
 describe("remindersDue", () => {
-  it("還沒到截止 → 不提醒", () => {
-    expect(remindersDue(task, D1 - 1, none)).toEqual([]);
+  // 12/13：回報日當天 09:00 提醒、隔天 09:00 私下提醒（D1 = 12/6 21:00 台北）
+  const MORNING = at("2026-12-06T01:00:00Z"); // 12/6 09:00 台北
+  const NEXT_MORNING = at("2026-12-07T01:00:00Z"); // 12/7 09:00 台北
+  it("回報日早上 09:00 之前 → 不提醒", () => {
+    expect(remindersDue(task, MORNING - 1, none)).toEqual([]);
   });
-  it("截止後 → 回報提醒；滿 2 小時 → 再加逾時提醒", () => {
-    expect(remindersDue(task, D1, none)).toEqual([
+  it("回報日 09:00 → 今天要回報", () => {
+    expect(remindersDue(task, MORNING, none)).toEqual([
       { kind: "report_due", period: D1, deadlineCheck: false },
     ]);
-    expect(remindersDue(task, D1 + 2 * 3600_000 - 1, none)).toHaveLength(1);
-    expect(remindersDue(task, D1 + 2 * 3600_000, none)).toEqual([
-      { kind: "report_due", period: D1, deadlineCheck: false },
+  });
+  it("過了截止還沒回報 → 隔天 09:00 才私下提醒", () => {
+    expect(remindersDue(task, D1 + 1, none)).toEqual([]);
+    expect(remindersDue(task, NEXT_MORNING - 1, none)).toEqual([]);
+    expect(remindersDue(task, NEXT_MORNING, none)).toEqual([
       { kind: "report_overdue", period: D1, deadlineCheck: false },
     ]);
   });
+  it("時光機快轉後照專題的日期算早上 09:00", () => {
+    // 快轉 1 天：資料的時間都往前推 1 天，專題的 12/6 09:00 = 真實 12/5 09:00
+    const shifted = { ...task, anchorAt: "2026-12-02T02:00:00Z", shiftMs: 24 * 3600_000 };
+    const due = D1 - 24 * 3600_000;
+    expect(remindersDue(shifted, MORNING - 24 * 3600_000, none)).toEqual([
+      { kind: "report_due", period: due, deadlineCheck: false },
+    ]);
+  });
   it("已回報或已完工 → 不提醒", () => {
-    expect(remindersDue(task, D1 + 3 * 3600_000, new Set([D1]))).toEqual([]);
-    expect(remindersDue({ ...task, progress: 100 }, D1 + 3 * 3600_000, none)).toEqual([]);
+    expect(remindersDue(task, NEXT_MORNING, new Set([D1]))).toEqual([]);
+    expect(remindersDue({ ...task, progress: 100 }, NEXT_MORNING, none)).toEqual([]);
   });
 });
 
@@ -170,8 +183,10 @@ describe("截止前檢查", () => {
       overdue: true,
       deadlineCheck: false,
     });
-    expect(remindersDue(base, CHECK + 3 * 60 * 60 * 1000, filled)).toEqual([
+    expect(remindersDue(base, at("2026-12-11T01:00:00Z"), filled)).toEqual([
       { kind: "report_due", period: CHECK, deadlineCheck: true },
+    ]);
+    expect(remindersDue(base, at("2026-12-12T01:00:00Z"), filled)).toEqual([
       { kind: "report_overdue", period: CHECK, deadlineCheck: true },
     ]);
     // 檢查之後回到每 7 天
@@ -185,11 +200,11 @@ describe("截止前檢查", () => {
     expect(noteRequired(base, now, new Set([W1, CHECK]))).toBe(false);
     expect(noteRequired({ ...base, progress: 100 }, now, new Set([W1]))).toBe(false);
   });
-  it("沒做截止前檢查 12 小時就需要協調（一般回報 26 小時）", () => {
+  it("沒做截止前檢查 12 小時就需要協調（一般回報 24 小時）", () => {
     const filled = new Set([W1]);
     const lastReport = W1 - 60_000;
     expect(missedGraceMs(base, CHECK)).toBe(CHECK_GRACE_MS);
-    expect(missedGraceMs(base, W1)).toBe(26 * 60 * 60 * 1000);
+    expect(missedGraceMs(base, W1)).toBe(24 * 60 * 60 * 1000);
     expect(missedReportPeriod(base, CHECK + CHECK_GRACE_MS - 1, filled, lastReport)).toBeNull();
     expect(missedReportPeriod(base, CHECK + CHECK_GRACE_MS, filled, lastReport)).toBe(CHECK);
     // 檢查前回報過（填了 W1 之後又在 12/10 回報）也一樣要做檢查

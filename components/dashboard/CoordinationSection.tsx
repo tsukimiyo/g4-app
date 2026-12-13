@@ -50,6 +50,7 @@ function CoordinationCard({
   const eventId = event.eventId;
   const red = stage.escalated;
   const coordinating = Boolean(event.coordinatorId);
+  const channelId = "channelId" in event ? (event.channelId ?? null) : null;
   const tone = red
     ? {
         box: "border-danger bg-danger-soft",
@@ -108,16 +109,25 @@ function CoordinationCard({
           查看任務
         </Link>
 
-        {/* 真實事件連到 B 的事件頁；demo 的示意事件沒有 eventId，連到事件頁的 mock（紅色加 ?mock=red） */}
+        {/* 真實事件連到 B 的事件頁；有人協調後（橘色）直接進協調聊天室。
+            demo 的示意事件沒有 eventId，連到事件頁的 mock（紅色加 ?mock=red） */}
         <Link
           href={
-            eventId
-              ? eventHref(pid, eventId)
-              : `${eventHref(pid, event.key)}${red ? "?mock=red" : ""}`
+            !red && coordinating && channelId
+              ? `/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(channelId)}`
+              : eventId
+                ? eventHref(pid, eventId)
+                : `${eventHref(pid, event.key)}${red ? "?mock=red" : ""}`
           }
           className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
         >
-          {red ? "查看 AI 方案" : coordinating ? "查看事件" : "我來協調"}
+          {red
+            ? "查看 AI 方案"
+            : coordinating
+              ? channelId
+                ? "前往協調聊天室"
+                : "查看事件"
+              : "我來協調"}
         </Link>
       </div>
     </article>
