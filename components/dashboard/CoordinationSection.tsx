@@ -108,22 +108,17 @@ function CoordinationCard({
           查看任務
         </Link>
 
-        {eventId ? (
-          <Link
-            href={eventHref(pid, eventId)}
-            className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
-          >
-            查看事件
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="min-h-10 flex-1 cursor-not-allowed whitespace-nowrap rounded-lg bg-ink/40 px-2 text-sm font-bold text-surface"
-          >
-            {red ? "查看 AI 方案" : "我來協調"}（尚未開放）
-          </button>
-        )}
+        {/* 真實事件連到 B 的事件頁；demo 的示意事件沒有 eventId，連到事件頁的 mock（紅色加 ?mock=red） */}
+        <Link
+          href={
+            eventId
+              ? eventHref(pid, eventId)
+              : `${eventHref(pid, event.key)}${red ? "?mock=red" : ""}`
+          }
+          className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
+        >
+          {red ? "查看 AI 方案" : coordinating ? "查看事件" : "我來協調"}
+        </Link>
       </div>
     </article>
   );

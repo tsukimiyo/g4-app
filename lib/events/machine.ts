@@ -5,10 +5,12 @@
 // 1. 求助 24 小時沒人接受 → C 的 expire_week3_help（它自己開「求助沒人接」事件）
 // 2. 需要協調寫進 events：比對現在該有的事件（lib/rules/event-sync.ts）→ 新增／自動結束
 // 3. 橘色 24 小時沒結束 → 轉紅色（red_at = 開始 + 24 小時）、開事件聊天室（C 的 week3_event_channel）、通知全組
-// 4. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；測試專題只模擬）、通知全組
+// 4. 紅色還沒有方案 → AI 提出 3 個方案（lib/events/agent.ts；有人協調過的先寫協調摘要，方案會參考）
+// 5. 方案過半採用、還沒有草稿（當時有人正在編輯分工）→ 再試一次建草稿
+// 6. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；測試專題只模擬）、通知全組
 // 每一步都用條件式更新或 C 的 RPC 內的鎖，重跑或同時跑都只會做一次。
-// AI 方案（轉紅色後）、@AI、採用方案轉分工草稿等 E 的 prompt 好了再接。
 import "server-only";
+import { generateEventProposals, prepareAdoptedDraft, summarizeEvent } from "@/lib/events/agent";
 import { notifyProject } from "@/lib/notifications/notify";
 import { notifyWeek3Ta } from "@/lib/notifications/ta-email";
 import { deadlineEndsAt, findMissedReports, findPassedDeadlines } from "@/lib/reviews/reminders";
@@ -21,6 +23,8 @@ type Db = ReturnType<typeof createAdminClient>;
 
 /** 一次排程最多寄幾封（Vercel 函式有時間上限） */
 const EMAIL_BATCH = 5;
+/** 一次排程最多幫幾個紅色事件呼叫 AI 提方案（每次要幾秒到幾十秒） */
+const PROPOSAL_BATCH = 2;
 /** 寄信結果：這些代表完成，不用再試 */
 const EMAIL_DONE = new Set(["sent", "simulated", "already_sent"]);
 
@@ -31,8 +35,10 @@ export async function runEventPass(
   const helpExpired = await expireHelp(db, now, projectId);
   const { created, autoResolved } = await syncEvents(db, now, projectId);
   const turnedRed = await turnRed(db, now, projectId);
+  const proposals = await proposeForRed(db, now, projectId);
+  const drafts = await retryAdoptedDrafts(db, projectId);
   const emailed = await emailTa(db, now, projectId);
-  return { helpExpired, created, autoResolved, turnedRed, emailed };
+  return { helpExpired, created, autoResolved, turnedRed, proposals, drafts, emailed };
 }
 
 // ---------- 1. 求助逾時 ----------
@@ -307,7 +313,51 @@ async function turnRed(db: Db, now: number, projectId?: string): Promise<number>
   return turned;
 }
 
-// ---------- 4. 紅色 → 寄信給助教 ----------
+// ---------- 4. 紅色事件的 AI 方案 ----------
+
+async function proposeForRed(db: Db, now: number, projectId?: string): Promise<number> {
+  let query = db
+    .from("events")
+    .select("id, coordinator_id")
+    .not("red_at", "is", null)
+    .is("resolved_at", null)
+    .is("emailed_at", null)
+    .eq("proposal_version", 0)
+    .gt("red_at", new Date(now - EVENT_WINDOW_MS).toISOString())
+    .order("red_at")
+    .limit(PROPOSAL_BATCH);
+  if (projectId) query = query.eq("project_id", projectId);
+  const { data, error } = await query;
+  if (error) throw error;
+  let published = 0;
+  for (const e of data ?? []) {
+    // 有人協調過：先整理協調過程（失敗或 demo 快取模式回 null，不影響方案）
+    if (e.coordinator_id) await summarizeEvent(db, e.id, "red").catch((err) => console.error(err));
+    if ((await generateEventProposals(db, e.id)) === "published") published += 1;
+  }
+  return published;
+}
+
+// ---------- 5. 採用的方案 → 分工草稿（重試） ----------
+
+async function retryAdoptedDrafts(db: Db, projectId?: string): Promise<number> {
+  let query = db
+    .from("events")
+    .select("id")
+    .not("adopted_proposal_id", "is", null)
+    .is("adopted_draft_id", null)
+    .is("resolved_at", null)
+    .is("emailed_at", null)
+    .limit(5);
+  if (projectId) query = query.eq("project_id", projectId);
+  const { data, error } = await query;
+  if (error) throw error;
+  let linked = 0;
+  for (const e of data ?? []) if ((await prepareAdoptedDraft(db, e.id)) === "linked") linked += 1;
+  return linked;
+}
+
+// ---------- 6. 紅色 → 寄信給助教 ----------
 
 async function emailTa(db: Db, now: number, projectId?: string): Promise<number> {
   let query = db

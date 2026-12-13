@@ -35,10 +35,12 @@ export function HelpInboxCard({
 }
 
 export function HelpStatus({
+  pid,
   request,
   name,
   now,
 }: {
+  pid: string;
   request: MockHelpRequest;
   name: Names;
   now: number;
@@ -55,7 +57,13 @@ export function HelpStatus({
       ) : (
         <>
           <span className="text-warn">已轉成協調事件</span>
-          <span className="ml-auto text-xs text-ink-muted">查看事件（尚未開放）</span>
+          {/* demo 的示意事件：連到事件頁的 mock（id 與個人頁「需要協調」卡相同） */}
+          <Link
+            className="ml-auto text-xs font-bold text-ink underline"
+            href={eventHref(pid, `help:${request.id}`)}
+          >
+            查看事件
+          </Link>
         </>
       )}
     </div>

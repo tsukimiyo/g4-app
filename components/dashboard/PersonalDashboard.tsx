@@ -225,7 +225,9 @@ function TaskCard({
           </p>
         )}
       </div>
-      {open && helpRequest && <HelpStatus request={helpRequest} name={helpName} now={helpNow} />}
+      {open && helpRequest && (
+        <HelpStatus pid={pid} request={helpRequest} name={helpName} now={helpNow} />
+      )}
       {open && liveRequest && liveHelp && <LiveHelpStatus request={liveRequest} help={liveHelp} />}
     </Card>
   );

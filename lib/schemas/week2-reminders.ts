@@ -38,6 +38,10 @@ export const EventPassResult = z.object({
   autoResolved: z.number().int().nonnegative(),
   /** 橘色 24 小時沒結束 → 轉紅色 */
   turnedRed: z.number().int().nonnegative(),
+  /** 紅色事件由 AI 提出 3 個方案 */
+  proposals: z.number().int().nonnegative(),
+  /** 採用的方案轉成分工草稿（之前有人在編輯、這次補做的） */
+  drafts: z.number().int().nonnegative(),
   /** 紅色 24 小時沒結束 → 寄信給助教（測試專題是模擬） */
   emailed: z.number().int().nonnegative(),
 });
