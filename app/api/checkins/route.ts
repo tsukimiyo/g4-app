@@ -3,6 +3,7 @@ import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody } from "@/lib/api/http";
 import { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
 import { bestEffort } from "@/lib/notifications/notify";
+import { after } from "next/server";
 import { processReviewJob } from "@/lib/reviews/dispatch";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -40,9 +41,10 @@ export const POST = handle(async (req: Request) => {
   }
   if (!data) throw new ApiError(500, "INTERNAL", "回報儲存失敗");
   const c = data as Database["public"]["Tables"]["checkins"]["Row"];
-  // D: assign this reporter one pending report to review. The report itself is already saved;
-  // a dispatch failure is retried by /api/cron/tick, so it must not fail this response.
-  await bestEffort(() => processReviewJob(db, c.id));
+  // D: pick a reviewer for this report. The report itself is already saved; a dispatch failure
+  // is retried by /api/cron/tick, so it must not fail this response.
+  // 12/14: runs after the response (after) so the reporter doesn't wait ~7 database round trips.
+  after(() => bestEffort(() => processReviewJob(db, c.id)));
   return json({ checkin: { id: c.id, projectId: c.project_id, taskId: c.task_id,
     memberId: c.member_id, progress: c.progress, note: c.note, kind: c.kind,
     period: c.period, round: c.round, parentCheckinId: c.parent_checkin_id,

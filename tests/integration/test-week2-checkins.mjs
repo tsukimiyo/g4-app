@@ -69,6 +69,8 @@ try {
   const direct=await owner.client.from("checkins").insert({project_id:pid,task_id:a.current,member_id:oid,kind:"free",progress:100});assert.ok(direct.error);
   const rpc=await mate.client.rpc("submit_week2_checkin",{p_task_id:a.current,p_member_id:oid,p_progress:100,p_kind:"free"});assert.ok(["42501","PGRST202"].includes(rpc.error?.code),JSON.stringify(rpc.error));
   // 12/9：送出時已自動分配檢查人；這裡要自己建一筆來測限制，先清掉自動分配的
+  // 12/14 起分配在回應之後才跑：先等這兩筆分配完
+  for(let i=0;i<100&&check(await admin.from("checkin_review_jobs").select("processed_at").in("checkin_id",[c1.id,c2.id])).some(j=>!j.processed_at);i++) await new Promise(r=>setTimeout(r,100));
   check(await admin.from("reviews").delete().eq("checkin_id",c1.id));
   const review=await insert("reviews",{project_id:pid,checkin_id:c1.id,checkin_member_id:oid,reviewer_id:mid,trigger_checkin_id:c2.id});
   for(const actor of [owner,mate,observer,outsider]){

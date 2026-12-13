@@ -50,12 +50,19 @@ try {
   const started = Date.parse((await event()).started_at);
   const red = await travel(Math.ceil((started + DAY - Date.now()) / MIN) + 1);
   assert.equal(red.turnedRed, 1, JSON.stringify(red));
-  assert.equal(red.proposals, 1, "轉紅色就提出方案（demo 快取）");
+  // 12/14：時光機不等 AI，方案在回應之後（after）才提出
+  assert.equal(red.proposals, 0, "時光機回應不等 AI");
   let e = await event();
+  for (let i = 0; i < 50 && e.proposal_version === 0; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    e = await event();
+  }
   assert.equal(e.proposal_version, 1);
   assert.equal(e.ai_proposals.length, 3);
   assert.ok(e.ai_proposals.every((p) => p.id && p.title && p.changes.length > 0), JSON.stringify(e.ai_proposals));
-  assert.equal((await travel(1)).proposals, 0, "已經有方案就不再提");
+  await travel(1);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal((await event()).proposal_version, 1, "已經有方案就不再提");
   pass("Turning red publishes the AI's 3 proposals once");
 
   // ---------- 事件聊天室打 @AI → 重新提出（舊票清空） ----------

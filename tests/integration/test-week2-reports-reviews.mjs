@@ -21,8 +21,19 @@ const firstDue = (anchorIso, days, hm = "23:59") => {
 };
 const notes = async (pid, kind) => check(await admin.from("notifications").select("member_id, title, body, link, dedupe_key").eq("project_id", pid).eq("kind", kind));
 const report = (actor, taskId, kind, progress = 25, note) => request("/api/checkins", actor, { taskId, kind, progress, ...(note ? { note } : {}) });
-/** 12/9：回報送出後馬上從其他組員抽一位檢查「這筆回報」 */
-const reviewOf = async (checkinId) => check(await admin.from("reviews").select("*").eq("checkin_id", checkinId).eq("kind", "assigned").maybeSingle());
+/** 12/9：回報送出後馬上從其他組員抽一位檢查「這筆回報」（12/14 起在回應之後才分配，先等分配做完） */
+const reviewOf = async (checkinId) => {
+  await dispatched([checkinId]);
+  return check(await admin.from("reviews").select("*").eq("checkin_id", checkinId).eq("kind", "assigned").maybeSingle());
+};
+async function dispatched(checkinIds) {
+  for (let i = 0; i < 100; i++) {
+    const jobs = check(await admin.from("checkin_review_jobs").select("processed_at").in("checkin_id", checkinIds));
+    if (jobs.every((j) => j.processed_at)) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.fail("檢查人分配逾時");
+}
 
 try {
   // ---------- 三位組員、四項任務（含共同負責）----------

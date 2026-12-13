@@ -30,15 +30,35 @@ const EMAIL_DONE = new Set(["sent", "already_sent"]);
 
 export async function runEventPass(
   db: Db,
-  { now = Date.now(), projectId }: { now?: number; projectId?: string } = {},
+  {
+    now = Date.now(),
+    projectId,
+    deferAi = false,
+  }: {
+    now?: number;
+    projectId?: string;
+    /** 時光機：AI 方案與方案轉草稿（每個要幾秒到幾十秒）不在這裡跑，改由呼叫端在回應後跑 runEventAiPass */
+    deferAi?: boolean;
+  } = {},
 ): Promise<EventPassResult> {
   const helpExpired = await expireHelp(db, now, projectId);
   const { created, autoResolved } = await syncEvents(db, now, projectId);
   const turnedRed = await turnRed(db, now, projectId);
-  const proposals = await proposeForRed(db, now, projectId);
-  const drafts = await retryAdoptedDrafts(db, projectId);
+  const { proposals, drafts } = deferAi
+    ? { proposals: 0, drafts: 0 }
+    : await runEventAiPass(db, { now, projectId });
   const emailed = await emailTa(db, now, projectId);
   return { helpExpired, created, autoResolved, turnedRed, proposals, drafts, emailed };
+}
+
+/** 事件排程裡要呼叫 AI 的步驟：紅色事件提方案、採用的方案轉分工草稿（重試） */
+export async function runEventAiPass(
+  db: Db,
+  { now = Date.now(), projectId }: { now?: number; projectId?: string } = {},
+): Promise<{ proposals: number; drafts: number }> {
+  const proposals = await proposeForRed(db, now, projectId);
+  const drafts = await retryAdoptedDrafts(db, projectId);
+  return { proposals, drafts };
 }
 
 // ---------- 1. 求助逾時 ----------

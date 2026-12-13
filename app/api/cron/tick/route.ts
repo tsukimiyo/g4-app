@@ -22,6 +22,10 @@ export const POST = handle(async (req: Request) => {
   const result = await runReminderPass(db, { now });
   const events = await runEventPass(db, { now });
   // 專題截止日到了 → 開「貢獻表確認」聊天室（D 12/13）
-  const contribReviews = await openContributionReviews(db, now);
+  // 失敗不影響前面已完成的提醒與事件（例如雲端還沒套用貢獻表的 migration）
+  const contribReviews = await openContributionReviews(db, now).catch((err: unknown) => {
+    console.error("開貢獻表確認聊天室失敗", err);
+    return null;
+  });
   return json({ ok: true, ranAt: new Date(now).toISOString(), ...result, events, contribReviews });
 });

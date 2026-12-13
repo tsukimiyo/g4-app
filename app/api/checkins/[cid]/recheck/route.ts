@@ -3,11 +3,12 @@
 // - 只有原回報人；只能針對第一輪「分配的檢查」有疑問的回報；2 天內；只能一次
 // - 說明必填（回應疑問）；第二輪檢查人會同時看到第一輪的疑問與這段說明
 // - 存成 kind = recheck、round = 2，並更新任務進度（submit_week2_recheck，同一個 transaction）
-// - 送出後照常分配：這位回報人被分配一筆別人的回報；這筆重新回報會分給「另一位」檢查人
+// - 送出後照常分配（回應之後才跑）：這筆重新回報會分給第一輪以外的另一位檢查人
 import { routeId } from "@/app/api/drafts/_shared";
 import { requireMember, requireUser } from "@/lib/api/auth";
 import { ApiError, handle, json, parseBody, type Ctx } from "@/lib/api/http";
 import { bestEffort } from "@/lib/notifications/notify";
+import { after } from "next/server";
 import { processReviewJob } from "@/lib/reviews/dispatch";
 import { RecheckInput } from "@/lib/schemas/week2-reviews";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -59,7 +60,8 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
     }
   }
   const c = data as Database["public"]["Tables"]["checkins"]["Row"];
-  await bestEffort(() => processReviewJob(db, c.id));
+  // 12/14：分配檢查人在回應之後跑（after），重新回報不用等；失敗由排程補做
+  after(() => bestEffort(() => processReviewJob(db, c.id)));
   return json(
     {
       checkin: {

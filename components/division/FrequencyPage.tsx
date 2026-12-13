@@ -502,7 +502,17 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
   const savingRef = useRef(false);
   const [remoteChanged, setRemoteChanged] = useState(false);
-  useProjectReadRefresh(pid, "frequency", () => setRemoteChanged(true), pid !== "demo");
+  // 有人改了頻率或分工：沒有未儲存的修改就直接重新讀取（12/14 組上回饋），有的話只提示，不蓋掉正在改的內容
+  const unsavedRef = useRef(false);
+  useProjectReadRefresh(
+    pid,
+    "frequency",
+    () => {
+      if (savingRef.current || unsavedRef.current) setRemoteChanged(true);
+      else setLoadVersion((previous) => previous + 1);
+    },
+    pid !== "demo",
+  );
 
   const projectPath = `/p/${encodeURIComponent(pid)}${mid ? `/milestones/${encodeURIComponent(mid)}` : ""}`;
 
@@ -626,6 +636,9 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
 
       return !isSameFrequency(toFrequencyInput(selection), getStoredFrequency(task));
     }) ?? false;
+  useEffect(() => {
+    unsavedRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges]);
 
   useEffect(() => {
     if (!hasUnsavedChanges && !savingKey) {
