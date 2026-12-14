@@ -9,7 +9,7 @@
 // - 紅色方案：某個方案先過半就採用；轉紅色 24 小時還沒採用 → 寄信給助教（不自動決定）
 // - @AI 更新方案：不限次數；舊的票清空（只算這一版方案的票）；24 小時倒數不重算
 // - 我來協調：全組都可以按（包括當事人）
-// - 求助：同時問所有可以幫忙的人；第一位接受的人成為共同負責人；24 小時沒人接受或全部婉拒 → 需要協調
+// - 求助：同時問所有可以幫忙的人；所有在 24 小時內接受的人都成為共同負責人；24 小時沒人接受或全部婉拒 → 需要協調
 
 const HOUR_MS = 60 * 60 * 1000;
 /** 橘色、紅色、求助的等待時間都是 24 小時 */
@@ -147,11 +147,11 @@ export function helpCandidates(input: {
 export type HelpAnswer = "pending" | "accepted" | "declined";
 
 export type HelpOutcome =
-  | { kind: "accepted"; helperId: string }
+  | { kind: "accepted"; helperIds: string[] }
   | { kind: "waiting"; until: number }
   | { kind: "to_coordination"; reason: "all_declined" | "timeout" | "no_candidates"; at: number };
 
-/** 求助現在的結果；接受時間最早的人就是幫忙的人 */
+/** 求助現在的結果；所有接受的人都是幫忙的人 */
 export function helpOutcome(input: {
   askedAt: number;
   answers: readonly { memberId: string; answer: HelpAnswer; answeredAt: number | null }[];
@@ -160,7 +160,7 @@ export function helpOutcome(input: {
   const accepted = input.answers
     .filter((a) => a.answer === "accepted")
     .sort((a, b) => (a.answeredAt ?? Infinity) - (b.answeredAt ?? Infinity));
-  if (accepted.length > 0) return { kind: "accepted", helperId: accepted[0]!.memberId };
+  if (accepted.length > 0) return { kind: "accepted", helperIds: accepted.map((a) => a.memberId) };
   if (input.answers.length === 0)
     return { kind: "to_coordination", reason: "no_candidates", at: input.askedAt };
   if (input.answers.every((a) => a.answer === "declined")) {

@@ -50,6 +50,14 @@ function CoordinationCard({
   const eventId = event.eventId;
   const red = stage.escalated;
   const coordinating = Boolean(event.coordinatorId);
+  const overdue = Date.parse(event.deadlineAt) <= now.getTime();
+  const emailStatus = event.taEmailStatus;
+  const emailLabel = !overdue ? "逾時將通知助教"
+    : emailStatus === "not_configured" ? "尚未寄信：寄件設定缺漏"
+    : emailStatus === "manual_review" ? "尚未確認寄送：需人工處理"
+    : emailStatus === "retry" ? "寄信失敗，等待重試"
+    : emailStatus === "sending" ? "正在通知助教"
+    : "已逾期，等待寄信";
   const channelId = "channelId" in event ? (event.channelId ?? null) : null;
   const tone = red
     ? {
@@ -86,7 +94,7 @@ function CoordinationCard({
           >
             {stage.label}
           </span>
-          <p className={`text-xs ${tone.text}`}>{red ? "逾時將通知助教" : "逾時將由 AI 介入"}</p>
+          <p className={`text-xs ${tone.text}`}>{red ? emailLabel : "逾時將由 AI 介入"}</p>
         </div>
       </div>
 

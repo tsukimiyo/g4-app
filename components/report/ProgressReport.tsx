@@ -250,10 +250,11 @@ export function ProgressReport({
             <Field
               label={
                 data.previous
-                  ? "重新回報說明（必填）"
-                  : noteRequired
-                    ? "近況說明（必填）"
-                    : "一句近況（選填）"
+                  ? (
+                    <>重新回報說明<span className="text-danger">（必填）</span></>
+                  ) : noteRequired ? (
+                    <>近況說明<span className="text-danger">（必填）</span></>
+                  ) : "一句近況（選填）"
               }
               htmlFor="report-note"
             >

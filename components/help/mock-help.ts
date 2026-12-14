@@ -87,7 +87,7 @@ export function replyMockHelp(
 ) {
   const requests = readMockHelp();
   const request = requests.find((r) => r.id === requestId);
-  if (!request || mockHelpOutcome(request, now).kind !== "waiting")
+  if (!request || now >= request.askedAt + EVENT_WINDOW_MS || mockHelpOutcome(request, now).kind === "to_coordination")
     throw new Error("此求助已結束。");
   const row = request.answers.find((a) => a.memberId === memberId);
   if (!row || row.answer !== "pending") throw new Error("沒有待回覆的求助。");

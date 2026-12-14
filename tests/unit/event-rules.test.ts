@@ -124,7 +124,7 @@ describe("helpCandidates / helpOutcome", () => {
     answer: "pending" as const,
     answeredAt: null,
   });
-  it("最早接受的人就是幫忙的人", () => {
+  it("所有接受的人都是幫忙的人", () => {
     expect(
       helpOutcome({
         askedAt: 0,
@@ -134,7 +134,7 @@ describe("helpCandidates / helpOutcome", () => {
           { memberId: "d", answer: "accepted", answeredAt: 1 * H },
         ],
       }),
-    ).toEqual({ kind: "accepted", helperId: "d" });
+    ).toEqual({ kind: "accepted", helperIds: ["d", "c"] });
   });
   it("還有人沒回 → 等到 24 小時；逾時 → 需要協調", () => {
     const answers = [pending("c"), { memberId: "d", answer: "declined" as const, answeredAt: H }];

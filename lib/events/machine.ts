@@ -5,9 +5,9 @@
 // 1. 求助 24 小時沒人接受 → C 的 expire_week3_help（它自己開「求助沒人接」事件）
 // 2. 需要協調寫進 events：比對現在該有的事件（lib/rules/event-sync.ts）→ 新增／自動結束
 // 3. 橘色 24 小時沒結束 → 轉紅色（red_at = 開始 + 24 小時）、開事件聊天室（C 的 week3_event_channel）、通知全組
-// 4. 紅色還沒有方案 → AI 提出 3 個方案（lib/events/agent.ts；有人協調過的先寫協調摘要，方案會參考）
-// 5. 方案過半採用、還沒有草稿（當時有人正在編輯分工）→ 再試一次建草稿
-// 6. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；12/13 起測試專題也真的寄）、通知全組
+// 5. 紅色還沒有方案 → AI 提出 3 個方案（lib/events/agent.ts；有人協調過的先寫協調摘要，方案會參考）
+// 6. 方案過半採用、還沒有草稿（當時有人正在編輯分工）→ 再試一次建草稿
+// 4. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；12/13 起測試專題也真的寄）、通知全組
 // 每一步都用條件式更新或 C 的 RPC 內的鎖，重跑或同時跑都只會做一次。
 import "server-only";
 import { generateEventProposals, prepareAdoptedDraft, summarizeEvent } from "@/lib/events/agent";
@@ -47,10 +47,10 @@ export async function runEventPass(
   const helpExpired = await expireHelp(db, now, projectId);
   const { created, autoResolved } = await syncEvents(db, now, projectId, data);
   const turnedRed = await turnRed(db, now, projectId);
+  const emailed = await emailTa(db, now, projectId);
   const { proposals, drafts } = deferAi
     ? { proposals: 0, drafts: 0 }
     : await runEventAiPass(db, { now, projectId });
-  const emailed = await emailTa(db, now, projectId);
   return { helpExpired, created, autoResolved, turnedRed, proposals, drafts, emailed };
 }
 
@@ -400,7 +400,10 @@ async function emailTa(db: Db, now: number, projectId?: string): Promise<number>
   if (error) throw error;
   let emailed = 0;
   for (const e of data ?? []) {
-    const outcome = await notifyWeek3Ta(db, e.id);
+    const outcome = await notifyWeek3Ta(db, e.id).catch((err: unknown) => {
+      console.error(`助教寄信處理失敗（事件 ${e.id}）`, err);
+      return "failed";
+    });
     if (!EMAIL_DONE.has(outcome)) {
       // failed／busy／retry_later／lease_lost：之後的排程再試；not_configured／manual_review：要人處理
       if (outcome === "not_configured" || outcome === "manual_review")
@@ -409,14 +412,6 @@ async function emailTa(db: Db, now: number, projectId?: string): Promise<number>
     }
     if (outcome === "already_sent") continue;
     emailed += 1;
-    const title = e.tasks?.title ?? "任務";
-    await notifyProject(db, e.project_id, {
-      kind: "event_emailed",
-      title: `「${title}」已通知助教`,
-      body: "紅色事件 24 小時內沒有解決，已經寄信通知助教。信中只有事實與事件連結。",
-      link: `/p/${e.project_id}/events/${e.id}`,
-      dedupeKey: `event_emailed:${e.id}`,
-    });
   }
   return emailed;
 }

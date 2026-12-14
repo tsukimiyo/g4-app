@@ -37,10 +37,14 @@ export async function loadDashboardHelp(pid: string) {
   return { ...help, project };
 }
 export type DashboardHelp = Awaited<ReturnType<typeof loadDashboardHelp>>;
+export function canRespondToHelp(request: LiveHelpItem, now = Date.now()): boolean {
+  return (request.status === "pending" || request.status === "accepted") &&
+    request.myResponse === "pending" && !!request.invitationId && Date.parse(request.expiresAt) > now;
+}
 export function hasHelpRequest(help: MyHelpResult, taskId: string) {
   return (
     help.sent.some((r) => r.taskId === taskId) ||
-    help.received.some((r) => r.taskId === taskId && r.status === "pending")
+    help.received.some((r) => r.taskId === taskId && canRespondToHelp(r))
   );
 }
 export function eventHref(pid: string, eventId: string) {

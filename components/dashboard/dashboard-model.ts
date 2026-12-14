@@ -250,6 +250,7 @@ export function actionItems({
 }
 
 const UPDATE_LABEL: Partial<Record<Notification["kind"], string>> = {
+  event_emailed: "已通知助教",
   division_activated: "新分工",
   milestone_updated: "Milestone 修改",
   milestone_deleted: "Milestone 刪除",

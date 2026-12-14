@@ -28,8 +28,8 @@ export const GET = handle(async () => {
       taskTitle: row.tasks?.title ?? "任務",
       requesterName: row.members?.display_name ?? "組員",
       invitationId: invite?.id ?? null,
-      // Closed groups reveal only the overall result and whether I accepted.
-      myResponse: invite ? (group.status === "pending" || invite.status === "accepted" ? invite.status : null) : null,
+      // Only my own invitation is visible; accepted groups remain open for other invitees.
+      myResponse: invite && group.status !== "coordinated" ? invite.status : null,
     };
     if (ownIds.has(group.requesterId)) sent.push(item);
     else if (invite) received.push(item);

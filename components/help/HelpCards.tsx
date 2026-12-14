@@ -52,7 +52,7 @@ export function HelpStatus({
         <span className="text-ink-muted">◷ 求助詢問中</span>
       ) : outcome.kind === "accepted" ? (
         <span className="text-green-700">
-          ✓ {name(request.requesterId)}、{name(outcome.helperId)}共同負責
+          ✓ {name(request.requesterId)}、{outcome.helperIds.map(name).join("、")}共同負責
         </span>
       ) : (
         <>

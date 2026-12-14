@@ -75,11 +75,18 @@ try {
   assert.equal(await finish(expired,job.leaseToken,false),true);
   const row=async()=>check(await admin.from("events").select("emailed_at").eq("id",expired.id).single());
   assert.equal((await row()).emailed_at,null);
+  const notices = async () => check(await admin.from("notifications").select("member_id,kind,title").eq("project_id",pid).eq("dedupe_key",`event_emailed:${expired.id}`));
+  assert.equal((await notices()).length,0,"failed email must not announce success");
   assert.equal((await claim(expired)).outcome,"retry_later");
   check(await admin.from("week3_ta_email_jobs").update({next_attempt_at:new Date(Date.now()-1000).toISOString()}).eq("event_id",expired.id));
   const retry=await claim(expired); assert.equal(retry.outcome,"claimed"); assert.deepEqual(retry.payload,job.payload);
   assert.equal(await finish(expired,retry.leaseToken,true),true);
   assert.ok((await row()).emailed_at);
+  const members = check(await admin.from("members").select("id").eq("project_id",pid));
+  assert.equal((await notices()).length,members.length,"success notifies each member in the same transaction");
+  assert.ok((await notices()).every(n=>n.kind==="event_emailed" && n.title.includes("已寄信通知助教")));
+  assert.equal(await finish(expired,retry.leaseToken,true),false);
+  assert.equal((await notices()).length,members.length,"no duplicate notices");
   assert.equal((await claim(expired)).outcome,"already_sent");
   assert.ok((await owner.client.from("week3_ta_email_jobs").select("*")).error);
   assert.ok((await owner.client.rpc("claim_week3_ta_email",{p_event_id:expired.id,p_sender:"x",p_site_url:"https://x"})).error);

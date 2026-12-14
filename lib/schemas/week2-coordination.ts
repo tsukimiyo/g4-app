@@ -44,6 +44,7 @@ export const CoordinationEvent = z.object({
   coordinatorId: id.nullable().optional(),
   /** 事件聊天室（有人協調或轉紅色時才開）；還沒有 = null */
   channelId: id.nullable().optional(),
+  taEmailStatus: z.enum(["waiting", "sending", "retry", "not_configured", "manual_review"]).optional(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEvent>;
 

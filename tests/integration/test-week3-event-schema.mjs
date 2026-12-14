@@ -107,10 +107,10 @@ try {
   await rejects(await b.client.from("help_requests").update({ status: "accepted" }).eq("id", first.id), "42501");
   const answeredAt = new Date().toISOString();
   check(await admin.from("help_requests").update({ status: "accepted", responded_at: answeredAt }).eq("id", first.id));
-  await rejects(await admin.from("help_requests").update({ status: "accepted", responded_at: answeredAt }).eq("id", second.id), "23505");
+  check(await admin.from("help_requests").update({ status: "accepted", responded_at: answeredAt }).eq("id", second.id));
   check(await admin.from("help_request_groups").update({ status: "accepted", closed_at: answeredAt }).eq("id", group.id));
   assert.equal(check(await c.client.from("help_request_groups").select("status").eq("id", group.id).single()).status, "accepted");
-  pass("private invitations, aggregate status and at-most-one accepted recipient");
+  pass("private invitations, aggregate status and multiple accepted recipients");
 
   const contribution = {
     project_id: p.id, member_id: mb.id, kind: "coordination", content: "Coordinated event",

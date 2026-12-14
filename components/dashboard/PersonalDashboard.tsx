@@ -1,5 +1,7 @@
 "use client";
 
+import { EVENT_WINDOW_MS } from "@/lib/rules/event-rules";
+
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
 // 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
 import { enableMockDeadlineCheck, clearMockDeadlineCheck } from "./mock-deadline-check";
@@ -42,7 +44,7 @@ import {
 } from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
 import { CoordinationSection } from "./CoordinationSection";
-import { respondHelp, type LiveHelpItem, type DashboardHelp } from "@/components/help/help-data";
+import { canRespondToHelp, respondHelp, type LiveHelpItem, type DashboardHelp } from "@/components/help/help-data";
 import {
   HelpInboxCard,
   HelpStatus,
@@ -57,35 +59,6 @@ import {
   type MockHelpRequest,
 } from "@/components/help/mock-help";
 import { joinMockWeek2Task } from "@/components/division/week2-mock-division";
-
-const helpReadStorageKey = "g4-app:help-taken-read:v1";
-
-function readHelpTaken(): string[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(helpReadStorageKey) ?? "[]");
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function HelpTakenCard({ title, onDismiss }: { title: string; onDismiss: () => void }) {
-  return (
-    <Card className="flex items-center gap-3 p-3">
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="break-words text-sm font-bold">{title}</p>
-        <p className="text-xs text-ink-muted">已經有人自願幫忙了</p>
-      </div>
-      <button
-        type="button"
-        onClick={onDismiss}
-        className="shrink-0 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-bold text-ink-muted"
-      >
-        知道了
-      </button>
-    </Card>
-  );
-}
 
 const helpName = (id: string) => demoMembers.find((m) => m.id === id)?.displayName ?? "組員";
 
@@ -276,14 +249,12 @@ export function PersonalDashboard({
   const helpBusyRef = useRef(false);
   const [helpNow, setHelpNow] = useState(0);
   useEffect(() => {
-    if (!demo) return;
     const tick = () => setHelpNow(Date.now());
-    const timer = window.setInterval(tick, 1000);
+    const timer = window.setInterval(tick, demo ? 1000 : 15_000);
     return () => window.clearInterval(timer);
   }, [demo]);
   // 按了「已讀」就先從畫面拿掉，不等重新讀取（12/8 決議）
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const [helpTakenRead, setHelpTakenRead] = useState<string[]>([]);
   const autoRead = useRef(new Set<string>());
   // 整頁讀取（第一次、自己操作後）；只更新一部分的要等它讀完，才不會被較舊的整頁資料蓋掉
   const fullLoad = useRef<{ id: number; done: Promise<unknown> }>({
@@ -316,7 +287,6 @@ export function PersonalDashboard({
     const done = loadDashboard(pid, memberId)
       .then((result) => {
         if (!cancelled) {
-          setHelpTakenRead(readHelpTaken());
           setData(result);
           setHelpRequests(demo ? readMockHelp() : []);
           setHelpNow(Date.now());
@@ -412,35 +382,15 @@ export function PersonalDashboard({
     : [];
   const helpInbox = helpRequests.filter(
     (r) =>
-      mockHelpOutcome(r, helpNow).kind === "waiting" &&
+      helpNow < r.askedAt + EVENT_WINDOW_MS &&
+      mockHelpOutcome(r, helpNow).kind !== "to_coordination" &&
       r.answers.some((a) => a.memberId === memberId && a.answer === "pending"),
   );
-  const mockTakenKey = (id: string) => `mock:${pid}:${memberId}:${id}`;
-  const helpTaken = helpRequests.filter((r) => {
-    const outcome = mockHelpOutcome(r, helpNow);
-    return (
-      !helpTakenRead.includes(mockTakenKey(r.id)) &&
-      outcome.kind === "accepted" &&
-      outcome.helperId !== memberId &&
-      r.answers.some((a) => a.memberId === memberId && a.answer === "pending")
-    );
-  });
   const myHelp = (taskId: string) =>
     helpRequests.find((r) => r.taskId === taskId && r.requesterId === memberId);
   const liveHelp = data?.help;
   const liveInbox =
-    liveHelp?.received.filter(
-      (r) => r.status === "pending" && r.myResponse === "pending" && r.invitationId,
-    ) ?? [];
-  const liveTakenKey = (request: LiveHelpItem) => `live:${pid}:${request.invitationId}`;
-  const liveTaken =
-    liveHelp?.received.filter(
-      (r) =>
-        r.status === "accepted" &&
-        r.myResponse !== "accepted" &&
-        r.invitationId &&
-        !helpTakenRead.includes(liveTakenKey(r)),
-    ) ?? [];
+    liveHelp?.received.filter((r) => canRespondToHelp(r, helpNow)) ?? [];
   const liveRequestFor = (taskId: string) => liveHelp?.sent.find((r) => r.taskId === taskId);
   const coordination = [
     ...(data?.coordination ?? []),
@@ -454,24 +404,11 @@ export function PersonalDashboard({
     actions.length === 0 &&
     helpInbox.length === 0 &&
     liveInbox.length === 0 &&
-    liveTaken.length === 0 &&
     !data.helpError &&
-    helpTaken.length === 0 &&
     updates.length === 0 &&
     toReview.length === 0 &&
     mockPending.length === 0 &&
     coordination.length === 0;
-
-  function dismissHelpTaken(key: string) {
-    setReadError("");
-    try {
-      const next = [...new Set([...readHelpTaken(), ...helpTakenRead, key])];
-      localStorage.setItem(helpReadStorageKey, JSON.stringify(next));
-      setHelpTakenRead(next);
-    } catch {
-      setReadError("無法儲存求助通知的已讀狀態。");
-    }
-  }
 
   function refresh() {
     setLoading(true);
@@ -496,7 +433,10 @@ export function PersonalDashboard({
     setHelpBusy(true);
     setReadError("");
     try {
-      await respondHelp(request.invitationId, action);
+      const result = await respondHelp(request.invitationId, action);
+      if (result.myResponse !== (action === "accept" ? "accepted" : "declined") && result.request.status !== "coordinated") {
+        setReadError("此求助已超過回覆期限，請重新確認任務狀態。");
+      }
       refresh();
     } catch (err) {
       setReadError(err instanceof Error ? err.message : "無法回覆求助。");
@@ -605,27 +545,8 @@ export function PersonalDashboard({
                   <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                 ))}
               </Section>
-              <Section
-                title="最新動態"
-                count={updates.length + helpTaken.length + liveTaken.length}
-              >
-                {liveTaken.map((request) => (
-                  <HelpTakenCard
-                    key={request.id}
-                    title={request.taskTitle}
-                    onDismiss={() => dismissHelpTaken(liveTakenKey(request))}
-                  />
-                ))}
-                {updates.length === 0 && helpTaken.length === 0 && liveTaken.length === 0 && (
-                  <Empty>目前沒有新的動態。</Empty>
-                )}
-                {helpTaken.map((request) => (
-                  <HelpTakenCard
-                    key={request.id}
-                    title={request.taskTitle}
-                    onDismiss={() => dismissHelpTaken(mockTakenKey(request.id))}
-                  />
-                ))}
+              <Section title="最新動態" count={updates.length}>
+                {updates.length === 0 && <Empty>目前沒有新的動態。</Empty>}
                 {updates.map((item) => (
                   <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
                 ))}

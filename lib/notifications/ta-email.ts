@@ -10,12 +10,17 @@ const Claim = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.enum(["missing", "already_sent", "not_due", "not_configured", "busy", "retry_later", "manual_review"]) }),
 ]);
 
+export function taEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim() && process.env.TA_EMAIL_FROM?.trim() && publicEnv.siteUrl().startsWith("https://"));
+}
+
 export async function notifyWeek3Ta(db: ReturnType<typeof createAdminClient>, eventId: string) {
   const key = process.env.RESEND_API_KEY;
   const sender = process.env.TA_EMAIL_FROM;
   // A missing key/sender cannot create a new send job. 12/13 (D): test projects send real email too.
   const site = publicEnv.siteUrl();
-  const configured = !!key && !!sender && site.startsWith("https://");
+  const configured = taEmailConfigured();
+  if (!configured) return "not_configured" as const;
   const result = await db.rpc("claim_week3_ta_email", {
     p_event_id: eventId, p_sender: configured ? (sender ?? "") : "", p_site_url: site,
   });

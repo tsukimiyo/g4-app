@@ -446,15 +446,6 @@ function FrequencyTaskCard({
             </Banner>
           )}
 
-          {!locked && (
-            <p className="text-xs text-ink-muted">
-              回報日當天 23:59 前回報就好；當天早上 9 點會提醒。
-              {frequencyWindow && !frequencyWindow.autoApplied && stored
-                ? "已先套用建議頻率，不改也可以。"
-                : ""}
-            </p>
-          )}
-
           {/* 預設選項立即儲存；自訂輸入確認後儲存。 */}
           {locked ? (
             <p role="status" className="text-xs font-medium text-ok">
@@ -1089,6 +1080,9 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
             onSave={(selection) => void handleSave(task.key, selection)}
           />
         ))}
+        {myTasks.some((task) => !frequencyWindowLocked(task.frequencyWindow, now)) && (
+          <p className="text-xs text-ink-muted">回報日當天23:59前回報就好，已先套用建議</p>
+        )}
       </section>
 
       {/* 其他組員的任務 */}

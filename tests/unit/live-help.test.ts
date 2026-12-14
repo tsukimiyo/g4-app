@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  canRespondToHelp,
   createHelp,
   eventHref,
   hasHelpRequest,
@@ -63,6 +64,15 @@ describe("Week 3 live help adapter", () => {
     expect(postJson).toHaveBeenCalledWith(`/api/help-requests/${other}/respond`, {
       action: "accept",
     });
+  });
+  it("allows other invited members to respond after someone accepts, until expiry", () => {
+    const invitation = { ...item, status: "accepted" as const, invitationId: other, myResponse: "pending" as const };
+    const before = Date.parse("2026-12-12T12:00:00Z");
+    expect(canRespondToHelp(invitation, before)).toBe(true);
+    expect(canRespondToHelp({ ...invitation, myResponse: "declined" }, before)).toBe(false);
+    expect(canRespondToHelp({ ...invitation, myResponse: "accepted" }, before)).toBe(false);
+    expect(canRespondToHelp(invitation, Date.parse(item.expiresAt))).toBe(false);
+    expect(canRespondToHelp({ ...invitation, status: "coordinated" }, before)).toBe(false);
   });
   it("keeps the existing single-request UI policy and allows unrelated tasks", () => {
     expect(hasHelpRequest({ sent: [{ ...item, status: "accepted" }], received: [] }, taskId)).toBe(

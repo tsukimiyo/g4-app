@@ -41,13 +41,23 @@ describe("Mock help flow", () => {
     createMockHelp(input);
     expect(() => createMockHelp(input)).toThrow();
   });
-  it("only lets the first accepting member join", () => {
+  it("lets multiple invited members join within 24 hours", () => {
     const request = createMockHelp(input);
     const join = vi.fn();
     replyMockHelp(request.id, "b", "accepted", join, 1001);
     expect(join).toHaveBeenCalledWith(request, "b");
-    expect(mockHelpOutcome(readMockHelp()[0]!, 1002)).toEqual({ kind: "accepted", helperId: "b" });
-    expect(() => replyMockHelp(request.id, "c", "accepted", join, 1002)).toThrow();
+    expect(mockHelpOutcome(readMockHelp()[0]!, 1002)).toEqual({ kind: "accepted", helperIds: ["b"] });
+    replyMockHelp(request.id, "c", "accepted", join, 1002);
+    expect(mockHelpOutcome(readMockHelp()[0]!, 1003)).toEqual({ kind: "accepted", helperIds: ["b", "c"] });
+    expect(join).toHaveBeenCalledTimes(2);
+  });
+  it("does not escalate or accept late replies after a helper has joined", () => {
+    const request = createMockHelp(input);
+    const join = vi.fn();
+    replyMockHelp(request.id, "b", "accepted", join, 1001);
+    const now = input.now + EVENT_WINDOW_MS;
+    expect(() => replyMockHelp(request.id, "c", "accepted", join, now)).toThrow();
+    expect(mockHelpOutcome(readMockHelp()[0]!, now)).toEqual({ kind: "accepted", helperIds: ["b"] });
     expect(join).toHaveBeenCalledTimes(1);
   });
   it("waits after one decline and escalates when everyone declines", () => {

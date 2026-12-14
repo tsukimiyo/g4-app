@@ -9,6 +9,7 @@ import { handle, json, type Ctx } from "@/lib/api/http";
 import { ensureEventsFresh } from "@/lib/events/sync";
 import { eventDeadline } from "@/lib/rules/event-rules";
 import { CoordinationList, type CoordinationEvent } from "@/lib/schemas/week2-coordination";
+import { taEmailConfigured } from "@/lib/notifications/ta-email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
@@ -34,6 +35,15 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
     : { data: [], error: null };
   if (channels.error) throw channels.error;
   const channelOf = new Map((channels.data ?? []).map((c) => [c.event_id, c.id]));
+
+  const [project, jobs] = await Promise.all([
+    db.from("projects").select("ta_emails").eq("id", pid).single(),
+    ids.length ? db.from("week3_ta_email_jobs").select("event_id,state,last_error").in("event_id", ids) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (project.error) throw project.error;
+  if (jobs.error) throw jobs.error;
+  const configured = taEmailConfigured() && !!project.data.ta_emails.length;
+  const jobOf = new Map((jobs.data ?? []).map((j) => [j.event_id, j]));
 
   const events: CoordinationEvent[] = [];
   for (const e of data ?? []) {
@@ -63,6 +73,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx<"pid">) => {
       severity: e.red_at === null ? "orange" : "red",
       coordinatorId: e.coordinator_id,
       channelId: channelOf.get(e.id) ?? null,
+      taEmailStatus: !configured ? "not_configured" : jobOf.get(e.id)?.state === "manual_review" ? "manual_review" : jobOf.get(e.id)?.state === "sending" ? "sending" : jobOf.get(e.id)?.last_error ? "retry" : "waiting",
     });
   }
   events.sort((a, b) => Date.parse(a.deadlineAt) - Date.parse(b.deadlineAt));

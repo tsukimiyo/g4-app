@@ -64,11 +64,11 @@ try {
 
   const rs = await Promise.all([respond(B, bh.id, "accept"), respond(C, ch.id, "accept")]);
   rs.forEach((r) => { expect(r, 200); assert.equal(r.data.request.status, "accepted"); });
-  assert.equal(rs.filter((r) => r.data.myResponse === "accepted").length, 1);
+  assert.equal(rs.filter((r) => r.data.myResponse === "accepted").length, 2);
   const owners = check(await admin.from("task_assignees").select("*").eq("task_id", t.id));
-  assert.equal(owners.length, 2);
-  assert.equal(owners.filter((o) => o.joined_via === "help").length, 1);
-  assert.equal((await invitations(gid)).filter((h) => h.status === "accepted").length, 1);
+  assert.equal(owners.length, 3);
+  assert.equal(owners.filter((o) => o.joined_via === "help").length, 2);
+  assert.equal((await invitations(gid)).filter((h) => h.status === "accepted").length, 2);
   const [bAfter, cAfter] = await Promise.all([mine(B), mine(C)]);
   for (const m of [bAfter, cAfter]) { expect(m, 200); assert.equal(m.data.received.find((g) => g.id === gid).status, "accepted"); }
   assert.equal(await countEvents(gid), 0);
@@ -81,12 +81,30 @@ try {
 
 assert.equal(
   recordedHelp.length,
-  1,
+  2,
   "acceptance is recorded as help, not completion"
 );
 
-assert.equal(recordedHelp[0].kind, "help");
-  pass("Concurrent acceptance adds exactly one helper; others see aggregate result");
+assert.ok(recordedHelp.every((r) => r.kind === "help"));
+  pass("Concurrent acceptance adds both helpers; others see aggregate result");
+
+  const sequential = await task("Sequential acceptance");
+  const sr = await send(A, sequential.id); expect(sr, 200);
+  const sg = sr.data.request.id;
+  const si = await invitations(sg);
+  const sb = si.find((h) => h.recipient_id === b.id);
+  const sc = si.find((h) => h.recipient_id === c.id);
+  expect(await respond(B, sb.id, "accept"), 200);
+  const waiting = await mine(C); expect(waiting, 200);
+  const remaining = waiting.data.received.find((g) => g.id === sg);
+  assert.equal(remaining.status, "accepted");
+  assert.equal(remaining.myResponse, "pending");
+  const joined = await respond(C, sc.id, "accept"); expect(joined, 200);
+  assert.equal(joined.data.myResponse, "accepted");
+  expect(await respond(C, sc.id, "accept"), 200);
+  assert.equal(check(await admin.from("task_assignees").select("member_id").eq("task_id", sequential.id)).length, 3);
+  assert.equal(await countEvents(sg), 0);
+  pass("An outstanding invitation remains actionable after first acceptance; replay is safe");
 
   const d = await task("All decline");
   const dr = await send(A, d.id); expect(dr, 200);

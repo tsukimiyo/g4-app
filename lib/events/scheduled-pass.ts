@@ -1,6 +1,6 @@
 // 排程（/api/cron/tick）與時光機共用：提醒、需要協調事件、開貢獻表確認聊天室。owner：D
 // 只能在權限檢查之後呼叫。三件事不讀彼此的結果，所以一起跑；提醒與事件共用同一份查詢。
-// 事件內部的順序（求助逾時 → 同步 → 轉紅 → AI → 寄信）不變，見 machine.ts。
+// 事件內部的順序（求助逾時 → 同步 → 轉紅 → 寄信 → AI）不變，見 machine.ts。
 import "server-only";
 import { openContributionReviews } from "@/lib/contrib/review";
 import { runEventPass } from "@/lib/events/machine";
