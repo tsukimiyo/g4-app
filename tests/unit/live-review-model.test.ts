@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRecheck } from "@/components/review/review-model";
+import { canRecheck, helpStep } from "@/components/review/review-model";
 import {
   RecheckInput,
   ReviewResultInput,
@@ -28,6 +28,13 @@ describe("live review contract", () => {
     expect(canRecheck(q, Date.parse(q.recheckDueAt!))).toBe(false);
     expect(canRecheck({ ...q, rechecked: true }, now)).toBe(false);
     expect(canRecheck({ ...q, recheckDueAt: null }, now)).toBe(false);
+  });
+  it("finished tasks go through the recheck before asking for help", () => {
+    expect(helpStep({ progress: 90 }, true)).toBe("help");
+    expect(helpStep({ progress: 90 }, false)).toBe("help");
+    expect(helpStep({ progress: 100 }, true)).toBe("recheck");
+    expect(helpStep({ progress: 100 }, false)).toBeNull();
+    expect(helpStep(undefined, true)).toBeNull();
   });
   it("requires recheck explanation", () => {
     expect(RecheckInput.safeParse({ progress: 50, note: " " }).success).toBe(false);

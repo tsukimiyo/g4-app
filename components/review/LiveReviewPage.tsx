@@ -26,7 +26,7 @@ import {
   loadReviewContext,
   loadReviewInbox,
 } from "./review-data";
-import { canRecheck } from "./review-model";
+import { canRecheck, helpStep } from "./review-model";
 import type { ReviewInbox } from "@/lib/schemas/week2-reviews";
 const time = (v: string) => new Date(v).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
 type Loaded = Awaited<ReturnType<typeof loadReviewContext>> & {
@@ -80,6 +80,8 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
   const assigned = loaded?.inbox.toReview.find((r) => r.reviewId === item);
   const notice = loaded?.inbox.questions.find((q) => q.reviewId === item);
   const task = loaded?.data.tasks.find((t) => t.id === item);
+  const noticeTask = loaded?.data.tasks.find((t) => t.id === notice?.taskId);
+  const help = notice && helpStep(noticeTask, canRecheck(notice, openedAt));
   const c = assigned?.checkin;
   const publicRow = loaded?.checkin;
   const row =
@@ -216,10 +218,14 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                 重新回報
               </Link>
             )}
-            {notice.taskId && (
+            {notice.taskId && help && (
               <Link
                 className="block w-full rounded-lg bg-violet-700 p-3 text-center text-sm font-bold text-white"
-                href={`${reportHref(pid, notice.taskId)}&help=1`}
+                href={
+                  help === "recheck"
+                    ? `${reportHref(pid, "")}&review=${encodeURIComponent(notice.reviewId)}&help=1`
+                    : `${reportHref(pid, notice.taskId)}&help=1`
+                }
               >
                 我需要幫忙
               </Link>

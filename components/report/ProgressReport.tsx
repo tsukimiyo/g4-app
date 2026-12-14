@@ -17,6 +17,7 @@ import {
 import { loadReport, submitReport, type ReportData } from "./report-data";
 import {
   personalHref,
+  reportHref,
   REPORT_STEPS,
   reportStepIndex,
   requiresReportNote,
@@ -110,6 +111,8 @@ export function ProgressReport({
   }, [pid, data, helpVersion]);
   // 12/9：不分例行／自由回報，每次回報都算進目前這一期
   const noteRequired = !!data && requiresReportNote(data.task, Boolean(data.previous));
+  // 被質疑頁按「我需要幫忙」，但任務回報過完工：先重新回報實際進度，送出後接著填求助
+  const helpNext = openHelp && !!data?.previous && data.task.progress === 100;
   async function submit() {
     if (!data || busy.current || (noteRequired && !note.trim())) return;
     busy.current = true;
@@ -120,7 +123,9 @@ export function ProgressReport({
       attempt.current = { payload, id: crypto.randomUUID() };
     try {
       await submitReport(pid, data, progress, note, attempt.current.id);
-      router.replace(back);
+      router.replace(
+        helpNext && progress < 100 ? `${reportHref(pid, data.task.id, memberId)}&help=1` : back,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "回報失敗，請重試。");
       busy.current = false;
@@ -206,6 +211,11 @@ export function ProgressReport({
                 ，設定後就能回報。
               </Banner>
             )}
+            {helpNext && (
+              <Banner tone="info" title="先更新進度，再求助">
+                這項任務回報過完工。請改成實際進度並說明，送出後就會接著填求助內容。
+              </Banner>
+            )}
             <Card className="space-y-3 p-4">
               <p className="text-sm text-ink-muted">目前進度（自己選）</p>
               <ProgressChip value={progress} size="lg" />
@@ -281,7 +291,7 @@ export function ProgressReport({
               onClick={() => void submit()}
               className="min-h-11"
             >
-              送出回報
+              {helpNext && progress < 100 ? "送出，接著求助" : "送出回報"}
             </Button>
             {helpError && (
               <Banner tone="danger" title="無法讀取求助狀態">
@@ -297,6 +307,7 @@ export function ProgressReport({
             )}
             <button
               type="button"
+              hidden={helpNext}
               disabled={
                 (!demoHelp && helpReadyFor !== `${pid}:${data.task.id}`) ||
                 saving ||
