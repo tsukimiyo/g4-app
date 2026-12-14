@@ -10,6 +10,7 @@ import {
   mergeVisible,
   newMessageCount,
   observeEdits,
+  originalValues,
   pickerMilestones,
   reapplyEdits,
   removedTasks,
@@ -89,6 +90,18 @@ describe("taskKind / removedTasks", () => {
     });
     const two = new Map([[T1, { ...active[0]!, assigneeIds: [A, B] }]]);
     expect(taskKind(t, two)).toBeNull();
+  });
+
+  it("originalValues：只放有變的欄位原本的值", () => {
+    const t = task({
+      key: "o",
+      taskId: T1,
+      title: "prototype 定稿",
+      deadline: "2026-12-10",
+      assignees: [{ memberId: B, part: null }],
+    });
+    expect(originalValues(t, active[0]!)).toEqual({ title: "prototype 畫面", assigneeIds: [A] });
+    expect(originalValues({ ...t, deadline: null }, active[0]!).deadline).toBe("2026-12-10");
   });
 
   it("草稿裡沒有的生效任務會被刪除", () => {

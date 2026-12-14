@@ -36,6 +36,7 @@ import {
   mergeDrafts,
   mergeVisible,
   observeEdits,
+  originalValues,
   reapplyEdits,
   removedTasks,
   sameTasks,
@@ -479,12 +480,26 @@ export function ChatDraftSession({
       const kind = kinds.get(task.key);
       if (!kind) return null;
       const label = KIND_LABEL[kind];
+      const before = task.taskId === null ? undefined : activeById.get(task.taskId);
+      const old = before ? originalValues(task, before) : {};
+      const nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? "未知組員";
       return (
-        <span
-          className={`mt-1 inline-block rounded-full px-1.5 text-[11px] font-bold ${label.className}`}
-        >
-          {label.text}
-        </span>
+        <>
+          <span
+            className={`mt-1 inline-block rounded-full px-1.5 text-[11px] font-bold ${label.className}`}
+          >
+            {label.text}
+          </span>
+          {Object.keys(old).length > 0 && (
+            <div className="mt-1 text-xs break-words text-ink-muted">
+              {old.title !== undefined && <p>原本名稱：{old.title}</p>}
+              {old.assigneeIds !== undefined && (
+                <p>原本負責人：{old.assigneeIds.map(nameOf).join("、") || "未指派"}</p>
+              )}
+              {old.deadline !== undefined && <p>原本截止：{old.deadline}</p>}
+            </div>
+          )}
+        </>
       );
     },
   };

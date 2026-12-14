@@ -55,14 +55,20 @@ export function taskKind(
   if (task.taskId === null) return "add";
   const before = active.get(task.taskId);
   if (!before) return "edit";
-  const changed =
-    before.title !== task.title ||
-    before.deadline !== task.deadline ||
-    !sameIds(
-      before.assigneeIds,
-      task.assignees.map((a) => a.memberId),
-    );
-  return changed ? "edit" : null;
+  return Object.keys(originalValues(task, before)).length > 0 ? "edit" : null;
+}
+
+/** 修改過的任務在生效版本裡原本的值，只放有變的欄位（草稿上顯示「原本…」） */
+export function originalValues(
+  task: DraftTask,
+  before: ActiveTask,
+): Partial<Pick<ActiveTask, "title" | "assigneeIds" | "deadline">> {
+  const ids = task.assignees.map((a) => a.memberId);
+  return {
+    ...(before.title !== task.title && { title: before.title }),
+    ...(!sameIds(before.assigneeIds, ids) && { assigneeIds: before.assigneeIds }),
+    ...(before.deadline !== task.deadline && { deadline: before.deadline }),
+  };
 }
 
 /** 生效中的任務被草稿拿掉了（送出後會刪除） */
