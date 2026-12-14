@@ -86,7 +86,7 @@ const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ?
 /**
  * 方案卡的文字。欄位照 E 的 EventProposalContent（lib/agent/schemas/event-proposals.ts）：
  * templateLabel「加共同負責」、title、summary、dropped（縮小範圍時拿掉的部分）。
- * 實際怎麼改任務（changes）會在採用後的分工草稿看到，卡片上不列。
+ * 實際怎麼改任務（changes）由 proposal-changes.ts 整理、ProposalChanges 列在卡片上。
  */
 export function proposalText(
   proposal: { id: string } & Record<string, unknown>,

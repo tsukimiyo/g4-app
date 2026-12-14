@@ -7,13 +7,17 @@ import { majorityNeeded } from "@/lib/rules/event-rules";
 import { id as idSchema } from "@/lib/schemas/common";
 import { Week3EventDetail, type EventAction } from "@/lib/schemas/week3-events";
 import { createClient } from "@/lib/supabase/client";
+import { todayInTaipei } from "@/lib/time";
 import { mockClosedEvents, mockEventChannel, mockMe } from "@/lib/mock-week2";
 import type { z } from "zod";
+import { changedTaskIds, type CurrentTask } from "./proposal-changes";
 
 export type EventPage = {
   detail: Week3EventDetail;
   people: ChatPeople;
   task: { title: string; milestoneId: string | null } | null;
+  /** AI 方案會動到的任務目前的內容（方案卡比對「原本」用） */
+  currentTasks: CurrentTask[];
 };
 type Action = z.infer<typeof EventAction>;
 
@@ -27,15 +31,24 @@ export async function loadEvent(pid: string, eid: string, mock?: string): Promis
   }
   const [body, people] = await Promise.all([getJson<unknown>(base(pid, eid)), loadPeople(pid)]);
   const detail = Week3EventDetail.parse(body);
-  const { data } = await createClient()
+  const ids = [...new Set([detail.event.taskId, ...changedTaskIds(detail.event.aiProposals)])];
+  const { data: rows, error } = await createClient()
     .from("tasks")
-    .select("title, milestone_id")
-    .eq("id", detail.event.taskId)
-    .maybeSingle();
+    .select("id, title, deadline, milestone_id, task_assignees(member_id, part)")
+    .in("id", ids);
+  // 讀不到就不能假裝「沒有變動」，讓組員看著不完整的方案投票
+  if (error) throw new Error("讀取任務失敗，請重新整理");
+  const data = rows.find((t) => t.id === detail.event.taskId);
   return {
     detail,
     people,
     task: data ? { title: data.title, milestoneId: data.milestone_id } : null,
+    currentTasks: rows.map((t) => ({
+      id: t.id,
+      title: t.title,
+      deadline: t.deadline,
+      assignees: t.task_assignees.map((a) => ({ memberId: a.member_id, part: a.part })),
+    })),
   };
 }
 
@@ -55,7 +68,7 @@ const store = new Map<string, Week3EventDetail>();
 
 function mockDetail(eid: string, red: boolean): Week3EventDetail {
   const now = Date.now();
-  const [pinyu, bohan] = mockMembers;
+  const [pinyu, bohan, shihan] = mockMembers;
   const started = new Date(now - (red ? 30 : 5) * HOUR).toISOString();
   const redAt = red ? new Date(now - 4 * HOUR).toISOString() : null;
   return {
@@ -88,18 +101,42 @@ function mockDetail(eid: string, red: boolean): Week3EventDetail {
               templateLabel: "加共同負責",
               title: "柏翰接手使用者測試整理",
               summary: "品妤先交出原始紀錄，柏翰整理成表格；流程圖仍由品妤完成，截止日延後 1 天。",
+              changes: [
+                {
+                  taskId: "mock-task",
+                  title: null,
+                  assignees: [
+                    { memberId: pinyu!.id, part: "流程圖" },
+                    { memberId: bohan!.id, part: "整理測試結果" },
+                  ],
+                  deadline: mockDay(1),
+                },
+              ],
             },
             {
               id: "p2",
               templateLabel: "拆成兩個任務",
               title: "詩涵接手整理測試結果",
               summary: "「整理測試結果」給詩涵，「更新流程圖」留給品妤，兩邊各自回報。",
+              changes: [
+                {
+                  taskId: null,
+                  title: "整理測試結果",
+                  assignees: [{ memberId: shihan!.id, part: null }],
+                  deadline: mockDay(0),
+                },
+                { taskId: "mock-task", title: null, assignees: null, deadline: mockDay(1) },
+              ],
             },
             {
               id: "p3",
               templateLabel: "縮小範圍",
               title: "這次只更新主要流程",
               summary: "這次只更新主要流程，次要流程放到下一個 Milestone。",
+              dropped: "次要流程",
+              changes: [
+                { taskId: "mock-task", title: "更新主要流程圖", assignees: null, deadline: null },
+              ],
             },
           ]
         : [],
@@ -124,6 +161,7 @@ function mockDetail(eid: string, red: boolean): Week3EventDetail {
 }
 
 const MOCK_TASK_TITLE = "更新流程圖";
+const mockDay = (days: number) => todayInTaipei(new Date(Date.now() + days * 24 * HOUR));
 
 function channelEvent(d: Week3EventDetail) {
   const e = d.event;
@@ -159,6 +197,14 @@ function mockLoad(eid: string, mock?: string): EventPage {
     detail: structuredClone(store.get(key)!),
     people: { me: mockMe, members: mockMembers },
     task: { title: MOCK_TASK_TITLE, milestoneId: null },
+    currentTasks: [
+      {
+        id: "mock-task",
+        title: MOCK_TASK_TITLE,
+        deadline: mockDay(0),
+        assignees: [{ memberId: mockMembers[0]!.id, part: null }],
+      },
+    ],
   };
 }
 

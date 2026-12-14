@@ -12,6 +12,7 @@ import { MOCK_MODE } from "@/lib/mock-mode";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
 import { EndVote } from "./EndVote";
+import { ProposalChanges } from "./ProposalChanges";
 import { actOnEvent, loadEvent, type EventPage } from "./event-data";
 import {
   countdown,
@@ -23,6 +24,7 @@ import {
   reasonText,
   statusText,
 } from "./event-model";
+import { proposalTasks } from "./proposal-changes";
 
 export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?: string }) {
   const base = `/p/${encodeURIComponent(pid)}`;
@@ -303,6 +305,10 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                             ))}
                           </ul>
                         )}
+                        <ProposalChanges
+                          tasks={proposalTasks(p, page.currentTasks)}
+                          members={people.members}
+                        />
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="text-sm text-ink-muted">
                             {adopted ? "已採用" : `${votes} 票`}
