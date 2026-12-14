@@ -14,7 +14,7 @@ import { id as idSchema } from "@/lib/schemas/common";
 import { browserUserId } from "@/lib/auth/browser-user";
 import { createClient } from "@/lib/supabase/client";
 import { eventChannelName } from "@/components/events/event-model";
-import { eventDeadline } from "@/lib/rules/event-rules";
+import { eventDeadline, isAiNotice } from "@/lib/rules/event-rules";
 import {
   PAGE_SIZE,
   sortChannels,
@@ -60,6 +60,7 @@ function preview(
   people: ChatPeople,
 ): ChannelPreview | null {
   if (!m) return null;
+  if (isAiNotice(m.content)) return { sender: "AI", fromMe: false, text: m.content.slice(1, -1) };
   return {
     sender: people.members.find((p) => p.id === m.senderId)?.displayName ?? "已退出的組員",
     fromMe: m.senderId === people.me.id,

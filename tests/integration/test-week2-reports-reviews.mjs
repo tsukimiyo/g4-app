@@ -171,7 +171,7 @@ try {
   expect(await request(`/api/reviews/${r2.id}`, R2, { result: "question", question: "還是看不出差別" }), 200);
   assert.equal(check(await admin.from("reviews").select("recheck_due_at").eq("id", r2.id).single()).recheck_due_at, null);
   const disputed = await notes(pid, "recheck_disputed");
-  assert.deepEqual(disputed.map((n) => n.member_id).sort(), [b, c].sort(), "第二輪仍有疑問 → 通知全組（回報人另收疑問通知）");
+  assert.deepEqual(disputed.map((n) => n.member_id).sort(), [b, c].sort(), "第二輪仍有疑問 → 通知其他組員（回報人看事件卡，不另外通知）");
   assert.equal((await get(`/api/projects/${pid}/reviews`, A)).data.questions.find((x) => x.reviewId === rA1.id).rechecked, true);
   assert.ok(disputed.every((n) => n.title.startsWith("需要協調：") && n.link === `/p/${pid}/personal`));
   // 12/8：個人頁最上方「需要協調」—全組（包含負責人）都看得到，12 小時倒數；不透露檢查人

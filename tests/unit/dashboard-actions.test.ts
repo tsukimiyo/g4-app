@@ -107,6 +107,25 @@ describe("actionItems", () => {
     expect(items.every((i) => !("at" in i) && !i.notificationId)).toBe(true);
   });
 
+  it("the second question is on the event card only, not a personal item", () => {
+    const second: ReviewInbox["questions"][number] = {
+      reviewId: id(14),
+      checkinId: id(15),
+      taskTitle: "畫流程圖",
+      source: "assigned",
+      round: 2,
+      question: "還是看不出來",
+      reviewedAt: "2026-12-08T01:00:00Z",
+      recheckDueAt: null,
+      rechecked: false,
+    };
+    expect(run({ inbox: { toReview: [], questions: [second] }, tasks: [] })).toEqual([]);
+    // 組員主動提出的疑問（不是事件）還是要提醒
+    expect(
+      run({ inbox: { toReview: [], questions: [{ ...second, source: "manual" }] }, tasks: [] }),
+    ).toHaveLength(1);
+  });
+
   it("deadline today/tomorrow is orange, past deadline is red — also without a frequency", () => {
     const items = run({
       tasks: [

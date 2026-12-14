@@ -31,7 +31,7 @@ export default async function Page({
   const [{ data: project }, { data: members }] = await Promise.all([
     db
       .from("projects")
-      .select("title, final_deadline, member_count, created_by")
+      .select("title, final_deadline, ta_emails, created_by")
       .eq("id", pid)
       .maybeSingle(),
     db.from("members").select("id, display_name, color").eq("project_id", pid).order("joined_at"),
@@ -44,7 +44,7 @@ export default async function Page({
       project={{
         title: project.title,
         finalDeadline: project.final_deadline,
-        memberCount: project.member_count,
+        taEmails: project.ta_emails,
       }}
       members={(members ?? []).map((m) => ({
         id: m.id,

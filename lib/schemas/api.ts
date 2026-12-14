@@ -21,7 +21,6 @@ export const CreateProjectInput = z.object({
   course: z.string().min(1).max(60),
   teamName: z.string().min(1).max(40),
   title: z.string().min(1).max(60),
-  memberCount: z.number().int().min(2).max(10),
   finalDeadline: ymd,
   taEmails: z.array(z.email()).max(5).default([]),
   displayName: z.string().min(1).max(20), // 建立者自己的顯示名稱
@@ -29,6 +28,13 @@ export const CreateProjectInput = z.object({
   isTest: z.boolean().default(false),
 });
 export type CreateProjectInput = z.infer<typeof CreateProjectInput>;
+
+// ---------- PATCH /api/projects/[pid]（「其他」頁改專題名稱與助教信箱） ----------
+export const UpdateProjectInput = z.object({
+  title: z.string().trim().min(1).max(60),
+  taEmails: z.array(z.email()).max(5),
+});
+export type UpdateProjectInput = z.infer<typeof UpdateProjectInput>;
 
 // ---------- POST /api/join/[code] ----------
 export const JoinInput = z.object({

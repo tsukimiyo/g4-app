@@ -17,7 +17,7 @@ import { proposeEventPlans, type ProposeEventPlansInput } from "@/lib/agent/even
 import type { EventChatMessage, ReportHistoryEntry } from "@/lib/agent/format-event-chat";
 import { EventProposalContent } from "@/lib/agent/schemas/event-proposals";
 import { rankAvailability } from "@/lib/rules/availability";
-import { agentMention } from "@/lib/rules/event-rules";
+import { AI_NOTICES, agentMention, isAiNotice } from "@/lib/rules/event-rules";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/lib/supabase/types";
 import { todayInTaipei } from "@/lib/time";
@@ -75,11 +75,13 @@ async function eventChat(db: Db, eventId: string, shift: number): Promise<EventC
     .order("created_at")
     .limit(300);
   if (error) throw error;
-  return (data ?? []).map((m) => ({
-    memberId: m.sender_id,
-    text: m.content,
-    at: shiftIso(m.created_at, shift),
-  }));
+  return (data ?? [])
+    .filter((m) => !isAiNotice(m.content))
+    .map((m) => ({
+      memberId: m.sender_id,
+      text: m.content,
+      at: shiftIso(m.created_at, shift),
+    }));
 }
 
 // ---------- #6 紅色事件的 3 個方案 ----------
@@ -273,11 +275,14 @@ async function newerAgentRequest(db: Db, eventId: string, messageAt: string): Pr
   return (data ?? []).some((m) => agentMention(m.content) !== null);
 }
 
-/** 事件聊天室的新訊息：開頭是 @AI、紅色事件、聊天室開著 AI 讀取 → 重新提出方案（在回應送出後跑） */
+/**
+ * 事件聊天室的新訊息：開頭是 @AI、紅色事件、聊天室開著 AI 讀取 → 重新提出方案（在回應送出後跑）。
+ * 開始、完成、失敗都在聊天室放一則通知，全組都看得到；被更新的 @AI 取代（stale）就不放，由那一則通知。
+ */
 export async function handleEventMessage(
   db: Db,
   channelId: string,
-  message: { content: string; createdAt: string },
+  message: { content: string; createdAt: string; projectId: string; senderId: string },
 ): Promise<ProposalOutcome | null> {
   const instruction = agentMention(message.content);
   if (instruction === null) return null;
@@ -289,10 +294,31 @@ export async function handleEventMessage(
   if (channel.error) throw channel.error;
   // 關閉 AI 讀取的聊天室不理會 @AI（聊天室裡也會提示）
   if (!channel.data?.event_id || !channel.data.allow_ai) return null;
-  return generateEventProposals(db, channel.data.event_id, {
-    messageAt: message.createdAt,
-    instruction,
-  });
+  const e = await readEvent(db, channel.data.event_id);
+  if (!e || !isOpenRed(e) || e.adopted_proposal_id !== null) return "skipped";
+  if (Date.now() >= Date.parse(e.red_at!) + DAY_MS) return "skipped";
+
+  const notify = async (content: string) => {
+    const { error } = await db.rpc("send_week2_message", {
+      p_project_id: message.projectId,
+      p_channel_id: channelId,
+      p_member_id: message.senderId,
+      p_content: content,
+    });
+    // 通知放不進去（例如事件剛結束，聊天室唯讀）不影響方案
+    if (error) console.error(`@AI 通知沒有送出（事件 ${e.id}）`, error.message);
+  };
+  await notify(AI_NOTICES.working);
+  let outcome: ProposalOutcome;
+  try {
+    outcome = await generateEventProposals(db, e.id, { messageAt: message.createdAt, instruction });
+  } catch (err) {
+    console.error(`@AI 重新提方案失敗（事件 ${e.id}）`, err);
+    outcome = "failed";
+  }
+  if (outcome === "published") await notify(AI_NOTICES.done);
+  else if (outcome === "failed") await notify(AI_NOTICES.failed);
+  return outcome;
 }
 
 // ---------- #7 採用的方案 → 分工草稿 ----------

@@ -18,7 +18,13 @@ export type DashboardTask = Pick<
   | "reportOverdue"
   | "deadlineCheck"
   | "noteRequired"
+  | "milestoneEnded"
 >;
+
+/** 完工的任務在 Milestone 結束之前沒有例外（可以再回報、求助），結束之後才鎖住（12/14 組上決議） */
+export function isTaskLocked(task: Pick<DashboardTask, "progress" | "milestoneEnded">): boolean {
+  return task.progress === 100 && task.milestoneEnded === true;
+}
 
 export function projectTasks(tasks: readonly MyTask[], pid: string): MyTask[] {
   return tasks.filter((task) => task.projectId === pid && task.milestoneId !== null);
@@ -54,7 +60,7 @@ export function elapsedLabel(fromIso: string, now: Date = new Date()): string {
 
 /** 回報的狀態（第二行）：逾期多久、下次什麼時候、或要先設定頻率 */
 export function reportStatusLabel(task: DashboardTask, now: Date = new Date()): string {
-  if (task.progress === 100) return "已完工";
+  if (task.progress === 100) return isTaskLocked(task) ? "已完工" : "已完工，有變動可以再回報";
   if (task.reportEveryDays === null) return "設定回報頻率後才能回報";
   if (!task.nextReportAt || !Number.isFinite(Date.parse(task.nextReportAt)))
     return "回報時間待排程";
@@ -154,6 +160,7 @@ export function actionItems({
 
   for (const q of inbox?.questions ?? []) {
     if (q.rechecked || q.closed) continue; // closed：協調事件已結束
+    if (q.source === "assigned" && q.round === 2) continue; // 第二次質疑：已經有事件卡，不再個別提醒
     const at = q.recheckDueAt ? Date.parse(q.recheckDueAt) : Date.parse(q.reviewedAt);
     items.push({
       key: `q:${q.reviewId}`,

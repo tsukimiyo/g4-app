@@ -182,3 +182,18 @@ export function agentMention(content: string): string | null {
   const match = /^\s*[@＠]ai(?![a-z0-9_])[\s:：,，]*([\s\S]*)$/iu.exec(content);
   return match ? match[1]!.trim() : null;
 }
+
+/**
+ * @AI 之後系統放進事件聊天室的通知（12/14 組上決議：讓全組知道 AI 正在改方案）。
+ * messages 沒有「系統」這種發送者，所以掛在傳 @AI 的人名下，畫面上認出這幾句就顯示成置中的公告。
+ */
+export const AI_NOTICES = {
+  working: "（AI 正在依大家的討論重新提方案，請等一下）",
+  done: "（AI 已經更新方案，舊的票清空了，請重新投票）",
+  failed: "（AI 這次沒有提出新方案，原本的方案還在；可以再傳一次 @AI）",
+} as const;
+const NOTICE_TEXTS: readonly string[] = Object.values(AI_NOTICES);
+
+export function isAiNotice(content: string): boolean {
+  return NOTICE_TEXTS.includes(content);
+}

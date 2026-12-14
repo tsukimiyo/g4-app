@@ -18,6 +18,7 @@ import { buildCoordinationEvents, type CoordinationTask } from "@/lib/reviews/co
 import { mockDeadlineCheck } from "./mock-deadline-check";
 import { loadDashboardHelp, type DashboardHelp } from "@/components/help/help-data";
 import { DASHBOARD_PARTS, type DashboardPart } from "./dashboard-refresh";
+import { todayInTaipei } from "@/lib/time";
 import mockMembers from "@/mocks/members.json";
 
 export type DashboardData = {
@@ -53,6 +54,7 @@ export async function loadDashboard(
         ...task,
         milestoneName: milestone?.name ?? null,
         reportEveryDays: stored?.reportEveryDays ?? null,
+        milestoneEnded: milestone ? todayInTaipei() > milestone.endDate : false,
       };
     });
     const now = new Date();

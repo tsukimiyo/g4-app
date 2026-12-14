@@ -10,6 +10,7 @@ import { importMilestoneChat } from "@/components/division/milestone-chat-import
 import { classifyMilestoneWarnings } from "@/components/division/milestone-deadline-warnings";
 import {
   canDeleteMilestoneTask,
+  isMilestoneEnded,
   isMilestoneTaskReadOnly,
   preserveCompletedDeadlines,
 } from "@/components/division/milestone-task-permissions";
@@ -181,10 +182,14 @@ export function ChatDraftSession({
         tasks:
           before?.id === server.id
             ? mergeDrafts(included ?? before.tasks, tasks, server.tasks)
-            : preserveCompletedDeadlines(server.tasks, activeRef.current),
+            : preserveCompletedDeadlines(
+                server.tasks,
+                activeRef.current,
+                isMilestoneEnded(milestone.endDate, todayInTaipei()),
+              ),
       });
     },
-    [commit, trackEdits],
+    [commit, trackEdits, milestone.endDate],
   );
 
   // ---------- 讀取：打開時、以及其他人存檔時 ----------
@@ -370,6 +375,7 @@ export function ChatDraftSession({
   const count = tasks.filter((t) => kinds.get(t.key)).length + removed.length;
 
   const today = todayInTaipei();
+  const milestoneEnded = isMilestoneEnded(milestone.endDate, today);
   const raw: Week2DraftWarning[] = validateDivision({
     tasks,
     members,
@@ -407,13 +413,16 @@ export function ChatDraftSession({
     const locked = new Map(
       before.tasks
         .filter(
-          (t) => t.taskId !== null && isMilestoneTaskReadOnly(activeById.get(t.taskId)?.progress),
+          (t) =>
+            t.taskId !== null &&
+            isMilestoneTaskReadOnly(activeById.get(t.taskId)?.progress, milestoneEnded),
         )
         .map((t) => [t.key, t]),
     );
     const guarded = preserveCompletedDeadlines(
       full.map((t) => locked.get(t.key) ?? t),
       active,
+      milestoneEnded,
     );
     if (inRest) {
       const keys = guarded.filter((t) => shown.has(t.key)).map((t) => t.key);
@@ -468,6 +477,7 @@ export function ChatDraftSession({
     members,
     messagesByIdx: evidence,
     milestoneScoped: true,
+    milestoneEnded,
     deadlineRange: {
       min: today > milestone.startDate ? today : milestone.startDate,
       max: milestone.endDate,

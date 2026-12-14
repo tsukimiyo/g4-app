@@ -30,11 +30,7 @@ export function draftFromRow(row: DraftRow) {
 }
 
 export async function projectContext(db: Db, pid: string) {
-  const project = await db
-    .from("projects")
-    .select("member_count,final_deadline")
-    .eq("id", pid)
-    .maybeSingle();
+  const project = await db.from("projects").select("final_deadline").eq("id", pid).maybeSingle();
   if (project.error) throw project.error;
   if (!project.data) throw new ApiError(404, "PROJECT_NOT_FOUND", "找不到這個專題");
   const members = await db
@@ -47,7 +43,7 @@ export async function projectContext(db: Db, pid: string) {
   return {
     project: project.data as Pick<
       Database["public"]["Tables"]["projects"]["Row"],
-      "member_count" | "final_deadline"
+      "final_deadline"
     >,
     members: (members.data ?? []) as { id: string }[],
   };

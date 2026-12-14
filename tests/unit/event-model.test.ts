@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countdown, permissions, proposalText, statusText } from "@/components/events/event-model";
+import {
+  countdown,
+  permissions,
+  proposalText,
+  statusText,
+  taEmailWarning,
+} from "@/components/events/event-model";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
 
 const NOW = Date.parse("2026-12-12T12:00:00.000Z");
@@ -143,5 +149,17 @@ describe("proposalText", () => {
       body: null,
       points: [],
     });
+  });
+});
+
+describe("taEmailWarning", () => {
+  it("還沒到期：說會寄信給助教", () => {
+    expect(taEmailWarning("waiting", false)).toBe("沒選出方案，就會寄信給助教！");
+    expect(taEmailWarning("waiting", false, true)).toBe("分工沒送出，就會寄信給助教！");
+  });
+  it("寄不出去就照實說", () => {
+    expect(taEmailWarning("no_address", false)).toContain("還沒填 Email");
+    expect(taEmailWarning("not_configured", true)).toContain("尚未寄信");
+    expect(taEmailWarning("retry", true)).toContain("寄信失敗");
   });
 });

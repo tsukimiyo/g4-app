@@ -41,6 +41,8 @@ export const MyTask = z.object({
   // the note is required (the API answers 400 CHECK_NOTE_REQUIRED without it).
   deadlineCheck: z.boolean().optional(),
   noteRequired: z.boolean().optional(),
+  // 12/14：任務的 Milestone 已經結束（台北日期晚於結束日）。完工的任務到這時才鎖住
+  milestoneEnded: z.boolean().optional(),
 });
 export const MyTasksResult = z.object({ tasks: z.array(MyTask) });
 export type MyTask = z.infer<typeof MyTask>;

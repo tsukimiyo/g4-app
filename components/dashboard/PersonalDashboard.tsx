@@ -29,6 +29,7 @@ import {
   dateTimeLabel,
   deadlineLabel,
   frequencyHref,
+  isTaskLocked,
   reportStatusLabel,
   updateItems,
   type ActionItem,
@@ -151,7 +152,9 @@ function TaskCard({
   liveRequest?: LiveHelpItem;
   liveHelp?: DashboardHelp;
 }) {
-  const open = task.progress !== 100;
+  const done = task.progress === 100;
+  // 完工的任務在 Milestone 結束之前跟其他任務一樣，只是不催（12/14 組上決議）
+  const open = !isTaskLocked(task);
   const needsFrequency = open && task.reportEveryDays === null;
   return (
     <Card className="space-y-2 p-4">
@@ -183,7 +186,7 @@ function TaskCard({
       )}
       {/* 12/9：任務截止日和回報期限分成兩行 */}
       <div className="space-y-0.5 text-xs">
-        <p className={open && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}>
+        <p className={!done && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}>
           {deadlineLabel(task, today)}
         </p>
         {open && (
@@ -191,7 +194,7 @@ function TaskCard({
             className={
               needsFrequency
                 ? "text-info"
-                : task.reportOverdue
+                : task.reportOverdue && !done
                   ? "font-bold text-danger"
                   : task.deadlineCheck
                     ? "font-medium text-warn"
@@ -325,8 +328,8 @@ export function PersonalDashboard({
 
   const now = projectNow(shift);
   const today = projectToday(shift);
-  const openTasks = data?.tasks.filter((task) => task.progress !== 100) ?? [];
-  const completed = data?.tasks.filter((task) => task.progress === 100) ?? [];
+  const openTasks = data?.tasks.filter((task) => !isTaskLocked(task)) ?? [];
+  const completed = data?.tasks.filter(isTaskLocked) ?? [];
   const notifications = (data?.notifications ?? []).filter((n) => !dismissed.has(n.id));
   const baseActions = data
     ? actionItems({

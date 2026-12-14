@@ -1,12 +1,14 @@
 // owner：D（Week 3）
 import { describe, expect, it } from "vitest";
 import {
+  AI_NOTICES,
   agentMention,
   endVoteResult,
   EVENT_WINDOW_MS,
   eventDeadline,
   helpCandidates,
   helpOutcome,
+  isAiNotice,
   majorityNeeded,
   nextEventStep,
   proposalVoteResult,
@@ -176,5 +178,15 @@ describe("agentMention", () => {
     expect(agentMention("我覺得 @AI 可以")).toBeNull();
     expect(agentMention("@AIDA 你好")).toBeNull();
     expect(agentMention("今天開會")).toBeNull();
+  });
+});
+
+describe("isAiNotice", () => {
+  it("只認得系統放的通知，而且通知本身不會再觸發 @AI", () => {
+    for (const text of Object.values(AI_NOTICES)) {
+      expect(isAiNotice(text)).toBe(true);
+      expect(agentMention(text)).toBeNull();
+    }
+    expect(isAiNotice("AI 正在改嗎？")).toBe(false);
   });
 });

@@ -7,6 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { toHm } from "@/lib/time";
 
+/** 不用設定專題人數（12/14 組上決議）；資料庫仍要一個加入上限，組員顏色只有 10 種 */
+const MAX_MEMBERS = 10;
+
 export const POST = handle(async (req: Request) => {
   // 1. 驗證登入身分
   const user = await requireUser();
@@ -38,7 +41,7 @@ export const POST = handle(async (req: Request) => {
     p_course: input.course,
     p_team_name: input.teamName,
     p_title: input.title,
-    p_member_count: input.memberCount,
+    p_member_count: MAX_MEMBERS,
     p_final_deadline: input.finalDeadline,
     p_ta_emails: input.taEmails,
     p_display_name: input.displayName,

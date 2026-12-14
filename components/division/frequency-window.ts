@@ -24,11 +24,11 @@ export function frequencyWindowLocked(window: FrequencyWindow | undefined, now: 
   return window !== undefined && now >= window.expiresAt;
 }
 
+/** 「23 小時 59 分」；只到分鐘（12/14 組上決議），不滿一分鐘算一分鐘 */
 export function formatFrequencyRemaining(expiresAt: number, now: number): string {
-  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
-  return [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
+  const minutes = Math.max(0, Math.ceil((expiresAt - now) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours} 小時 ${minutes % 60} 分` : `${minutes} 分`;
 }
 
 // Evidence/AI confidence changes do not reopen a task. Reordering assignees does not either.

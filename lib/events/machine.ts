@@ -18,6 +18,7 @@ import { EVENT_WINDOW_MS } from "@/lib/rules/event-rules";
 import { planEventSync, type EventCandidate, type ExistingEvent } from "@/lib/rules/event-sync";
 import type { EventPassResult } from "@/lib/schemas/week2-reminders";
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { todayInTaipei } from "@/lib/time";
 
 type Db = ReturnType<typeof createAdminClient>;
 
@@ -124,7 +125,7 @@ export async function findEventCandidates(
  * 從檢查紀錄來的事件（只回傳任務與負責人，不含檢查人）：
  * - disputed：第二輪檢查仍有疑問（從提出疑問的時間起算）
  * - missed：第一輪有疑問、過了重新回報期限還沒重新回報（從期限起算）
- * 只看生效中、還沒完工的任務。
+ * 完工的任務也算：Milestone 結束之前沒有例外（12/14 組上決議）。
  */
 async function reviewCandidates(
   db: Db,
@@ -154,7 +155,7 @@ async function reviewCandidates(
     if (r.error) throw r.error;
     for (const c of r.data ?? []) if (c.parent_checkin_id) rechecked.add(c.parent_checkin_id);
   }
-  const tasks = await activeTasks(db, [...new Set(rows.map((r) => r.checkins!.task_id))]);
+  const tasks = await activeTasks(db, [...new Set(rows.map((r) => r.checkins!.task_id))], now);
 
   const out: EventCandidate[] = [];
   for (const r of rows) {
@@ -184,19 +185,23 @@ async function reviewCandidates(
   return out;
 }
 
-/** 生效中、還沒完工的任務與負責人 */
-async function activeTasks(db: Db, ids: readonly string[]) {
+/** 生效中的任務與負責人；已完工的只到 Milestone 結束為止 */
+async function activeTasks(db: Db, ids: readonly string[], now: number) {
+  const today = todayInTaipei(new Date(now));
   const out = new Map<string, { id: string; assigneeIds: string[] }>();
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await db
       .from("tasks")
-      .select("id, task_assignees(member_id), division_drafts!tasks_draft_id_fkey!inner(status)")
+      .select(
+        "id, progress, task_assignees(member_id), division_drafts!tasks_draft_id_fkey!inner(status), milestones!tasks_milestone_project_fkey(end_date)",
+      )
       .in("id", ids.slice(i, i + 100))
-      .eq("division_drafts.status", "active")
-      .lt("progress", 100);
+      .eq("division_drafts.status", "active");
     if (error) throw error;
-    for (const t of data ?? [])
+    for (const t of data ?? []) {
+      if (t.progress >= 100 && (!t.milestones || today > t.milestones.end_date)) continue;
       out.set(t.id, { id: t.id, assigneeIds: t.task_assignees.map((a) => a.member_id) });
+    }
   }
   return out;
 }

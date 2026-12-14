@@ -38,7 +38,7 @@ export function HelpRequestForm({
       }
       const project = await loadMilestones(pid);
       const task = project.tasks.find((t) => t.id === data.task.id);
-      if (!task || task.progress === 100) throw new Error("此任務已不存在或已完工。");
+      if (!task) throw new Error("此任務已不存在。");
       createMockHelp({
         taskId: task.id,
         milestoneId: task.milestoneId,

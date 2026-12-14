@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/nav/PageHeader";
 import { SectionLabel } from "@/components/nav/labels";
 import { AvatarList, buttonClass } from "@/components/ui";
 import { DeleteProject } from "../DeleteProject";
+import { ProjectInfo } from "./ProjectInfo";
 import { TimeMachine } from "@/components/time-machine/TimeMachine";
 
 export type OtherViewProps = {
@@ -12,7 +13,7 @@ export type OtherViewProps = {
   project: {
     title: string;
     finalDeadline: string;
-    memberCount: number;
+    taEmails: string[];
   };
   members: { id: string; displayName: string; color: string }[];
   /** 只有建立者能刪除專題 */
@@ -23,10 +24,6 @@ export type OtherViewProps = {
 
 export function OtherView({ pid, project, members, isOwner, children }: OtherViewProps) {
   const base = `/p/${encodeURIComponent(pid)}`;
-  const info = [
-    ["專題名稱", project.title],
-    ["最終截止", project.finalDeadline],
-  ];
   return (
     <main>
       {children}
@@ -34,28 +31,14 @@ export function OtherView({ pid, project, members, isOwner, children }: OtherVie
       <div className="px-5 py-4">
         <ul className="rounded-card border border-line">
           <MenuItem href={`${base}/contrib`} label="貢獻表" />
-          <MenuItem
-            href={`${base}/invite`}
-            label="邀請組員"
-            note={`${members.length}/${project.memberCount} 人`}
-          />
+          <MenuItem href={`${base}/invite`} label="邀請組員" note={`${members.length} 人`} />
         </ul>
 
         <SectionLabel>組員</SectionLabel>
         <AvatarList items={members.map((m) => ({ member: m }))} />
 
         <SectionLabel>專題資訊</SectionLabel>
-        <dl className="rounded-card border border-line text-sm">
-          {info.map(([label, value]) => (
-            <div
-              key={label}
-              className="flex justify-between gap-4 border-b border-line px-3 py-3 last:border-b-0"
-            >
-              <dt className="flex-none text-ink-muted">{label}</dt>
-              <dd className="min-w-0 text-right break-words">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <ProjectInfo pid={pid} project={project} />
 
         {/* D（12/8 決議）：只有測試專題會出現 */}
         <TimeMachine pid={pid} />

@@ -8,6 +8,7 @@ import { nextReportAt, noteRequired } from "@/lib/rules/report-schedule";
 import { MyTasksResult } from "@/lib/schemas/week2-chat";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { todayInTaipei } from "@/lib/time";
 
 export const GET = handle(async () => {
   await requireUser();
@@ -27,13 +28,15 @@ export const GET = handle(async () => {
       const r = await admin
         .from("tasks")
         .select(
-          "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes)",
+          "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes), milestones!tasks_milestone_project_fkey(end_date)",
         )
         .in("id", ids.slice(i, i + 100));
       if (r.error) throw r.error;
       rows.push(...(r.data ?? []));
     }
-    return new Map(rows.map((r) => [r.id, scheduleTask(r)]));
+    return new Map(
+      rows.map((r) => [r.id, { ...scheduleTask(r), endDate: r.milestones?.end_date ?? null }]),
+    );
   };
   const [schedule, filled] = await Promise.all([readSchedules(), filledPeriods(admin, ids, now)]);
   return json(
@@ -47,6 +50,7 @@ export const GET = handle(async () => {
           nextReportAt: next ? new Date(next.dueAt).toISOString() : null,
           reportOverdue: next?.overdue ?? false,
           deadlineCheck: next?.deadlineCheck ?? false,
+          milestoneEnded: s?.endDate ? todayInTaipei(new Date(now)) > s.endDate : false,
           noteRequired: s !== undefined && noteRequired(s, now, taskFilled),
         };
       }),

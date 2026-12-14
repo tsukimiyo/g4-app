@@ -38,7 +38,7 @@ export function pendingQuestions(
 ) {
   return questions.filter((q) => {
     if (q.closed) return false; // 協調事件已結束
-    if (q.source !== "manual") return !q.rechecked;
+    if (q.source !== "manual") return q.round === 1 && !q.rechecked; // 第二次質疑看事件卡
     if (manualNotification(q, questions, notifications)?.readAt) return false;
     try {
       return localStorage.getItem(readKey(pid, userId, q.reviewId)) !== "1";

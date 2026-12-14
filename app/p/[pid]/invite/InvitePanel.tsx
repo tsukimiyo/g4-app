@@ -25,7 +25,6 @@ function useCanShare() {
 export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: boolean }) {
   const [link, setLink] = useState<string | null>(null);
   const [members, setMembers] = useState<Joined[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const started = useRef(false);
@@ -35,18 +34,17 @@ export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: b
     if (MOCK_MODE) {
       // 假裝目前有 2 個人加入
       setMembers(mockMembers.slice(0, 2));
-      setTotal(mockMembers.length);
       return;
     }
     const db = createClient();
-    const [m, p] = await Promise.all([
-      db.from("members").select("id, display_name, color").eq("project_id", pid).order("joined_at"),
-      db.from("projects").select("member_count").eq("id", pid).maybeSingle(),
-    ]);
+    const m = await db
+      .from("members")
+      .select("id, display_name, color")
+      .eq("project_id", pid)
+      .order("joined_at");
     if (m.data) {
       setMembers(m.data.map((r) => ({ id: r.id, displayName: r.display_name, color: r.color })));
     }
-    if (p.data) setTotal(p.data.member_count);
   }, [pid]);
 
   useEffect(() => {
@@ -148,7 +146,7 @@ export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: b
         )}
       </Card>
 
-      <SectionLabel>已加入{total !== null ? `（${members.length} / ${total}）` : ""}</SectionLabel>
+      <SectionLabel>已加入{members.length > 0 ? `（${members.length} 人）` : ""}</SectionLabel>
       <Card>
         {members.length === 0 ? (
           <Note className="mt-0">{error ? "無法載入組員" : "載入中…"}</Note>

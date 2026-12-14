@@ -76,7 +76,7 @@ describe("eventMarkers", () => {
     expect(eventMarkers(d, messages, nameOf).map((m) => [m.key, m.index, m.text])).toEqual([
       ["red", 0, "轉成紅色事件：AI 會提出方案，全組投票選一個"],
       ["end-vote", 1, "柏翰 發起了結束事件投票"],
-      ["resolved", 2, "全組同意，事件結束"],
+      ["resolved", 2, "全組過半同意，事件結束"],
     ]);
   });
   it("比所有訊息都早 → index -1", () => {

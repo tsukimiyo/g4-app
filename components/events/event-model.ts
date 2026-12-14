@@ -1,5 +1,6 @@
 // 事件頁的純函式：狀態文字、倒數、誰能按哪個按鈕、AI 方案的顯示文字。owner：B（spec-changes #44）
 import { EVENT_REASON_TEXT } from "@/lib/agent/event-card";
+import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
 
 type Event = Week3EventDetail["event"];
@@ -52,6 +53,25 @@ export function reasonText(reason: string): string {
 /** 倒數結束後會發生什麼 */
 export function deadlineLabel(event: Pick<Event, "severity">): string {
   return event.severity === "red" ? "沒選出方案就寄信通知助教" : "沒協調完就轉成紅色事件";
+}
+
+export type TaEmailState = NonNullable<CoordinationEvent["taEmailStatus"]>;
+
+/** 紅色事件寄信給助教的提醒文字。真的寄不出去（沒填 Email、沒有寄件設定）就照實說 */
+export function taEmailWarning(state: TaEmailState, overdue: boolean, adopted = false): string {
+  if (overdue) {
+    const text: Record<TaEmailState, string> = {
+      waiting: "已逾期，等待寄信給助教",
+      sending: "正在寄信給助教",
+      retry: "寄信失敗，等待重試",
+      manual_review: "尚未確認寄送：需人工處理",
+      no_address: "尚未寄信：還沒填助教 Email",
+      not_configured: "尚未寄信：網站沒有寄件設定",
+    };
+    return text[state];
+  }
+  const text = adopted ? "分工沒送出，就會寄信給助教！" : "沒選出方案，就會寄信給助教！";
+  return state === "no_address" ? `${text}（還沒填 Email）` : text;
 }
 
 export type EventPermissions = {

@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { coordinationDisplayStage } from "./dashboard-model";
+import { DisputeHistory } from "@/components/events/DisputeHistory";
+import { TaEmailWarning } from "@/components/events/TaEmailWarning";
 import { eventHref } from "@/components/help/help-data";
 import type { MockHelpCoordinationEvent } from "@/components/help/mock-help";
 
@@ -50,14 +52,6 @@ function CoordinationCard({
   const eventId = event.eventId;
   const red = stage.escalated;
   const coordinating = Boolean(event.coordinatorId);
-  const overdue = Date.parse(event.deadlineAt) <= now.getTime();
-  const emailStatus = event.taEmailStatus;
-  const emailLabel = !overdue ? "逾時將通知助教"
-    : emailStatus === "not_configured" ? "尚未寄信：寄件設定缺漏"
-    : emailStatus === "manual_review" ? "尚未確認寄送：需人工處理"
-    : emailStatus === "retry" ? "寄信失敗，等待重試"
-    : emailStatus === "sending" ? "正在通知助教"
-    : "已逾期，等待寄信";
   const channelId = "channelId" in event ? (event.channelId ?? null) : null;
   const tone = red
     ? {
@@ -78,6 +72,14 @@ function CoordinationCard({
       aria-label={`需要協調：${event.taskTitle}`}
       className={`space-y-2 rounded-card border-2 p-3 ${tone.box}`}
     >
+      {red && (
+        <TaEmailWarning
+          state={event.taEmailStatus ?? "waiting"}
+          overdue={Date.parse(event.deadlineAt) <= now.getTime()}
+          adopted={"adopted" in event && event.adopted === true}
+        />
+      )}
+
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <p className="break-words text-base font-bold">{event.taskTitle}</p>
@@ -94,7 +96,7 @@ function CoordinationCard({
           >
             {stage.label}
           </span>
-          <p className={`text-xs ${tone.text}`}>{red ? emailLabel : "逾時將由 AI 介入"}</p>
+          {!red && <p className={`text-xs ${tone.text}`}>逾時將由 AI 介入</p>}
         </div>
       </div>
 
@@ -108,6 +110,8 @@ function CoordinationCard({
           </span>
         )}
       </p>
+
+      {"dispute" in event && event.dispute && <DisputeHistory entries={event.dispute} />}
 
       <div className="flex gap-2">
         <Link

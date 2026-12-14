@@ -35,9 +35,9 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid" | "cid">) => {
   // D：紅色事件聊天室打 @AI → 回應送出後依討論重新提出方案（AI 要幾秒到幾十秒）
   if (agentMention(m.content) !== null)
     after(() =>
-      handleEventMessage(createAdminClient(), cid, { content: m.content, createdAt: m.created_at }).catch(
-        (err) => console.error(err),
-      ),
+      handleEventMessage(createAdminClient(), cid, {
+        content: m.content, createdAt: m.created_at, projectId: pid, senderId: member.id,
+      }).catch((err) => console.error(err)),
     );
   return json({ message: { id: m.id, projectId: m.project_id, channelId: m.channel_id,
     senderId: m.sender_id, content: m.content, createdAt: m.created_at } }, 201);

@@ -60,7 +60,7 @@ export function JoinForm({ code, initialName }: { code: string; initialName: str
       {error && (
         <Banner tone={fatal ? "warn" : "danger"} title={error.message} className="mb-3">
           {error.code === "INVITE_INVALID" && <p>請向邀請你的組員要一個新的連結。</p>}
-          {error.code === "PROJECT_FULL" && <p>請確認小組人數，或請建立者調整。</p>}
+          {error.code === "PROJECT_FULL" && <p>一個專題最多 10 人。</p>}
         </Banner>
       )}
 

@@ -137,8 +137,15 @@ assert.ok(recordedHelp.every((r) => r.kind === "help"));
   const ar = await send(A, all.id); expect(ar, 200);
   assert.equal(ar.data.request.status, "coordinated");
   assert.equal(await countEvents(ar.data.request.id), 1);
-  expect(await send(A, (await task("Done", [a.id], 100)).id), 409, "TASK_COMPLETED");
-  pass("Excludes all co-owners; no candidates escalates immediately; completed task rejected");
+  // 12/14：Milestone 結束之前，完工的任務也可以求助、有人答應；結束之後才擋
+  const done = await task("Done", [a.id], 100);
+  const doneSent = await send(A, done.id); expect(doneSent, 200);
+  const doneHelp = (await invitations(doneSent.data.request.id)).find((h) => h.recipient_id === b.id);
+  expect(await respond(B, doneHelp.id, "accept"), 200);
+  check(await admin.from("milestones").update({ start_date: "2020-01-01", end_date: "2020-02-01" }).eq("id", ms.id));
+  expect(await send(A, (await task("Done late", [a.id], 100)).id), 409, "TASK_COMPLETED");
+  check(await admin.from("milestones").update({ start_date: "2099-01-01", end_date: "2099-02-01" }).eq("id", ms.id));
+  pass("Excludes all co-owners; no candidates escalates immediately; completed task allowed until the milestone ends");
 
   const timeout = await task("Timeout");
   const tr = await send(A, timeout.id); expect(tr, 200);

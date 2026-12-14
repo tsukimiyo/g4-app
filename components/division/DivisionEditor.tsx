@@ -22,6 +22,8 @@ export type DivisionEditorProps = {
   }[];
   warnings: Week2DraftWarning[];
   milestoneScoped?: boolean;
+  /** Milestone 已結束：完工的任務鎖住；結束之前完工的任務一樣可以改 */
+  milestoneEnded?: boolean;
   deadlineRange?: { min: string; max: string };
   canDeleteMilestoneTask?: (task: DraftTask) => boolean;
   getMilestoneTaskProgress?: (task: DraftTask) => number | undefined;
@@ -105,6 +107,7 @@ export function DivisionEditor({
   readOnly = false,
   milestoneScoped = false,
   deadlineRange,
+  milestoneEnded = false,
   canDeleteMilestoneTask,
   getMilestoneTaskProgress,
   onPendingChange,
@@ -148,7 +151,8 @@ export function DivisionEditor({
 
   function taskIsReadOnly(task: DraftTask) {
     return (
-      readOnly || (milestoneScoped && isMilestoneTaskReadOnly(getMilestoneTaskProgress?.(task)))
+      readOnly ||
+      (milestoneScoped && isMilestoneTaskReadOnly(getMilestoneTaskProgress?.(task), milestoneEnded))
     );
   }
 

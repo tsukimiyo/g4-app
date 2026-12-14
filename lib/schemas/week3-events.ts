@@ -1,6 +1,7 @@
 // owner C | Event API contract. E owns the content of AI proposals.
 import { z } from "zod";
 import { id } from "./common";
+import { DisputeEntry, TaEmailSetup } from "./week2-coordination";
 export const EventAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("claim") }),
   z.object({ action: z.literal("start_end") }),
@@ -25,5 +26,7 @@ export const Week3EventDetail = z.object({ event: Week3Event, channelId: id.null
   proposalVote: z.object({ counts: z.record(z.string(), z.number()), needed: z.number(), adoptedId: z.string().nullable() }),
   myEndVote: z.enum(["yes", "no"]).nullable(), myProposalVote: z.string().nullable(),
   canSubmit: z.boolean(),
+  // 12/14：兩次質疑的回報與疑問（只有 disputed 有）、逾時能不能寄信給助教
+  dispute: z.array(DisputeEntry).optional(), taEmail: TaEmailSetup.optional(),
 });
 export type Week3EventDetail = z.infer<typeof Week3EventDetail>;

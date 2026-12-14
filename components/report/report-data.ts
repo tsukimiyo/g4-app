@@ -4,6 +4,7 @@ import { canRecheck } from "@/components/review/review-model";
 import { RecheckInput } from "@/lib/schemas/week2-reviews";
 import { loadPublicCheckin, loadReviewInbox } from "@/components/review/review-data";
 import { loadDashboard, demoMembers } from "@/components/dashboard/dashboard-data";
+import { isTaskLocked } from "@/components/dashboard/dashboard-model";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { createClient } from "@/lib/supabase/client";
 import { SubmitCheckinInput } from "@/lib/schemas/week2-checkins";
@@ -39,7 +40,8 @@ export async function loadReport(
   }
   const task = dashboard.tasks.find((item) => item.id === taskId);
   if (!task || !task.milestoneId) throw new Error("找不到你的生效任務，請返回個人頁面。");
-  if (task.progress === 100 && !previous) throw new Error("此任務已完工。");
+  // 完工的任務在 Milestone 結束之前都可以再回報（12/14 組上決議）
+  if (isTaskLocked(task) && !previous) throw new Error("Milestone 已結束，這項任務已完工。");
   let member;
   if (isMilestoneDemo(pid)) {
     member = demoMembers.find((item) => item.id === memberId);
@@ -89,13 +91,7 @@ export async function submitReport(
     // Mock has no review scheduler. Save the note separately for future demo review UI.
     const storageKey = `g4-app:demo:checkin:${requestId}`;
     if (sessionStorage.getItem(storageKey)) return;
-    saveMockWeek2Checkin(
-      data.task.milestoneId!,
-      input.taskId,
-      data.member.id,
-      input.progress,
-      Boolean(data.previous),
-    );
+    saveMockWeek2Checkin(data.task.milestoneId!, input.taskId, data.member.id, input.progress);
     addReview(
       pid,
       {

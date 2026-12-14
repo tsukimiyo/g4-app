@@ -12,7 +12,9 @@ import { MOCK_MODE } from "@/lib/mock-mode";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import type { Week3EventDetail } from "@/lib/schemas/week3-events";
 import { EndVote } from "./EndVote";
+import { DisputeHistory } from "./DisputeHistory";
 import { ProposalChanges } from "./ProposalChanges";
+import { TaEmailWarning } from "./TaEmailWarning";
 import { actOnEvent, loadEvent, type EventPage } from "./event-data";
 import {
   countdown,
@@ -169,6 +171,14 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
     <main className="pb-8">
       {header}
       <div className="space-y-4 px-5 py-4">
+        {red && event.emailedAt === null && (
+          <TaEmailWarning
+            state={!detail.taEmail || detail.taEmail === "ready" ? "waiting" : detail.taEmail}
+            overdue={left === null}
+            adopted={event.adoptedProposalId !== null}
+          />
+        )}
+
         <section
           className={cx(
             "rounded-card border-2 p-4",
@@ -189,10 +199,15 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
           </p>
           <h2 className="mt-1 text-lg font-bold break-words">{task?.title ?? "任務"}</h2>
           <p className="mt-1 text-sm break-words">{reasonText(event.reason)}</p>
+          {detail.dispute && (
+            <div className="mt-3">
+              <DisputeHistory entries={detail.dispute} />
+            </div>
+          )}
           {left && (
             <p className="mt-3 text-sm">
               <span className="font-bold">{left}</span>
-              <span className="text-ink-muted">・{deadlineLabel(event)}</span>
+              {!red && <span className="text-ink-muted">・{deadlineLabel(event)}</span>}
             </p>
           )}
         </section>

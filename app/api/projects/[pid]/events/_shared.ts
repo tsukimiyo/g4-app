@@ -1,5 +1,6 @@
 import "server-only";
 import { ApiError } from "@/lib/api/http";
+import { disputeEntries, taEmailSetup } from "@/lib/events/dispute";
 import { endVoteResult, eventDeadline, majorityNeeded, proposalVoteResult } from "@/lib/rules/event-rules";
 import { Week3Event, Week3EventDetail } from "@/lib/schemas/week3-events";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,10 +24,12 @@ export async function getEvent(db: Db, pid: string, eid: string) {
   return data;
 }
 export async function eventDetail(db: Db, e: Row, memberId: string) {
-  const [members, votes, channel] = await Promise.all([
+  const [members, votes, channel, disputes, taEmail] = await Promise.all([
     db.from("members").select("id").eq("project_id", e.project_id),
     db.from("event_votes").select("*").eq("event_id", e.id),
     db.from("channels").select("id").eq("event_id", e.id).maybeSingle(),
+    disputeEntries(db, [e.source_key]),
+    taEmailSetup(db, e.project_id),
   ]);
   if (members.error) throw members.error;
   if (votes.error) throw votes.error;
@@ -43,6 +46,7 @@ export async function eventDetail(db: Db, e: Row, memberId: string) {
   return Week3EventDetail.parse({ event, channelId: channel.data?.id ?? null, memberCount: memberIds.length, needed: majorityNeeded(memberIds.length), endVote,
     proposalVote: { ...proposalVote, adoptedId: e.adopted_proposal_id }, myEndVote: ends.find(v => v.member_id === memberId)?.choice ?? null,
     myProposalVote: proposals.find(v => v.member_id === memberId)?.choice ?? null,
+    dispute: disputes.get(e.source_key), taEmail,
     canSubmit: e.adopted_draft_id !== null && e.resolved_at === null && e.emailed_at === null && event.expiresAt !== null && Date.parse(event.expiresAt)>Date.now() && (e.coordinator_id === null || e.coordinator_id === memberId) });
 }
 export function eventRpcError(error: { message: string }): never {

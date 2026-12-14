@@ -40,8 +40,9 @@ try {
   assert.equal(draft.importId, null);
   assert.deepEqual(draft.tasks, []);
   assert.deepEqual(warnings, [{ code: "MEMBER_NO_TASK", memberId: member.id }]);
-  expect(await post(path + "/submit", owner), 409, "MEMBERS_NOT_JOINED");
-  pass("draft creation, access and incomplete membership");
+  // 12/14：不設定專題人數，沒有「全員到齊」的檢查，只剩分工本身的警告
+  expect(await post(path + "/submit", owner), 409, "DRAFT_HAS_WARNINGS");
+  pass("draft creation, access and no head count check");
   const concurrent = await Promise.all([post(createPath, owner), post(createPath, owner)]);
   for (const r of concurrent) expect(r, 201);
   assert.deepEqual(concurrent.map((r) => r.data.draft.version).sort((a,b) => a-b), [2,3]);

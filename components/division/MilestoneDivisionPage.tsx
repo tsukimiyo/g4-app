@@ -12,6 +12,7 @@ import { validateDivision } from "@/lib/rules/validate-division";
 import { loadMilestones } from "@/components/milestone/milestone-data";
 import {
   canDeleteMilestoneTask,
+  isMilestoneEnded,
   isMilestoneTaskReadOnly,
   preserveCompletedDeadlines,
 } from "./milestone-task-permissions";
@@ -274,7 +275,13 @@ function DraftSession({
   const [stage, setStage] = useState<"source" | NewTaskSource | "edit">(
     add ? (source ?? "source") : "edit",
   );
-  const [tasks, setTasks] = useState(() => preserveCompletedDeadlines(initial.tasks, active));
+  const [tasks, setTasks] = useState(() =>
+    preserveCompletedDeadlines(
+      initial.tasks,
+      active,
+      isMilestoneEnded(context.milestone.endDate, todayInTaipei()),
+    ),
+  );
   const revision = useRef(initial);
   const [busy, setBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
@@ -309,6 +316,7 @@ function DraftSession({
   const manualPending = Boolean(title.trim() || assigneeIds.length || deadline || manualEditingKey);
   const today = todayInTaipei();
   const { project, milestone } = context;
+  const milestoneEnded = isMilestoneEnded(milestone.endDate, today);
   const rawWarnings: Week2DraftWarning[] = validateDivision({
     tasks,
     members: project.members,
@@ -720,6 +728,7 @@ function DraftSession({
             warnings={warnings}
             messagesByIdx={messages}
             milestoneScoped
+            milestoneEnded={milestoneEnded}
             deadlineRange={{
               min: today > milestone.startDate ? today : milestone.startDate,
               max: milestone.endDate,
@@ -741,6 +750,7 @@ function DraftSession({
                         task.taskId !== null &&
                         isMilestoneTaskReadOnly(
                           active.find((item) => item.id === task.taskId)?.progress,
+                          milestoneEnded,
                         ),
                     )
                     .map((task) => [task.key, task]),
@@ -749,6 +759,7 @@ function DraftSession({
                   preserveCompletedDeadlines(
                     next.map((task) => protectedTasks.get(task.key) ?? task),
                     active,
+                    milestoneEnded,
                   ),
                 );
               }

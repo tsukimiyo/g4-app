@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/nav/PageHeader";
 import { Avatar, Banner, Button, inputClass } from "@/components/ui";
 import { timeLabel } from "@/lib/format-time";
 import { shiftIso, useTimeShift } from "@/components/time-machine/display-time";
+import { isAiNotice } from "@/lib/rules/event-rules";
 import { projectNow } from "@/components/time-machine/project-clock";
 import type { LiveChanges } from "@/lib/hooks/refresh-queue";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
@@ -35,6 +36,7 @@ import {
 import { PAGE_SIZE, mergeLatestPage, mergeMessages, type ChatMessage } from "./chat-model";
 import { ChatMarkerRow, useChatDraft } from "./ChatDraft";
 import { EventMarkerRow, useEventRoom } from "./EventRoom";
+import type { EventMarker } from "./event-room-model";
 import { useContribReviewRoom } from "@/components/contrib/ContribReviewRoom";
 
 type Log = { messages: ChatMessage[]; hasMore: boolean };
@@ -165,7 +167,6 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     setSendError(null);
     try {
       const message = await sendMessage(pid, cid, content);
-      eventRoom.onSent(content);
       nearBottom.current = true;
       setLog((old) => ({ ...old, messages: mergeMessages(old.messages, [message]) }));
       // 傳送期間又打了新的字就保留
@@ -222,6 +223,12 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
   // 比已載入的訊息更早發生的事件標記：還有更早的訊息沒載入時先不顯示（位置會錯）
   const markersAt = (index: number) =>
     eventRoom.markers.filter((m) => m.index === index && (index >= 0 || !hasMore));
+  const markerRow = (marker: EventMarker) => (
+    <Fragment key={marker.key}>
+      <EventMarkerRow marker={marker} />
+      {marker.key === "end-vote" && eventRoom.poll}
+    </Fragment>
+  );
 
   return (
     <main className="flex h-dvh flex-col">
@@ -253,7 +260,10 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         </p>
       ) : (
         <>
-          {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
+          {eventRoom.warning}
+          {room.channel.event && (
+            <EventNotice pid={pid} event={room.channel.event} hint={eventRoom.notice} />
+          )}
           {eventRoom.panel}
           {contrib.panel}
           {draft.area}
@@ -277,15 +287,17 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
               <p className="text-center text-sm text-ink-muted">還沒有訊息，先打聲招呼吧。</p>
             )}
             <ol aria-live="polite" className="space-y-3">
-              {markersAt(-1).map((marker) => (
-                <EventMarkerRow key={marker.key} marker={marker} />
-              ))}
+              {markersAt(-1).map(markerRow)}
               {messages.map((m, i) => (
                 <Fragment key={m.id}>
-                  <MessageRow message={m} people={room.people} shiftMinutes={shift} />
-                  {markersAt(i).map((marker) => (
-                    <EventMarkerRow key={marker.key} marker={marker} />
-                  ))}
+                  {isAiNotice(m.content) ? (
+                    <EventMarkerRow
+                      marker={{ key: m.id, index: i, tone: "info", text: m.content.slice(1, -1) }}
+                    />
+                  ) : (
+                    <MessageRow message={m} people={room.people} shiftMinutes={shift} />
+                  )}
+                  {markersAt(i).map(markerRow)}
                   {draft.markers
                     .filter((marker) => marker.index === i)
                     .map((marker) => (

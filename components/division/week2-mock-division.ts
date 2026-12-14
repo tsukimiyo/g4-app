@@ -316,14 +316,12 @@ export function saveMockWeek2Checkin(
   taskId: string,
   memberId: string,
   progress: number,
-  rereport = false,
 ) {
   const snapshot = loadMockWeek2Active(mid);
   const task = snapshot.draft.tasks.find((item) => item.taskId === taskId);
   if (!task || !task.assignees.some((assignee) => assignee.memberId === memberId)) {
     throw new Error("只有生效任務的負責人可以回報。");
   }
-  if (snapshot.progress[taskId] === 100 && !rereport) throw new Error("任務已完工。");
   writeSnapshot("active", mid, {
     ...snapshot,
     progress: { ...snapshot.progress, [taskId]: CheckinProgress.parse(progress) },
@@ -334,7 +332,7 @@ export function saveMockWeek2Checkin(
 export function joinMockWeek2Task(mid: string, taskId: string, memberId: string) {
   const snapshot = loadMockWeek2Active(mid);
   const task = snapshot.draft.tasks.find((item) => item.taskId === taskId);
-  if (!task || snapshot.progress[taskId] === 100) throw new Error("此任務已不存在或已完工。");
+  if (!task) throw new Error("此任務已不存在。");
   if (!members.members.some((member) => member.id === memberId)) throw new Error("找不到組員。");
   if (task.assignees.some((a) => a.memberId === memberId)) return;
   const updated = DraftTask.parse({

@@ -24,6 +24,27 @@ export type CoordinationReason = z.infer<typeof CoordinationReason>;
 /** 事件開始後多久沒人協調就轉紅色（Agent 介入） */
 export const COORDINATION_WINDOW_HOURS = 24;
 
+/**
+ * 兩次質疑的事件（disputed）：依序是回報 → 疑問 → 重新回報 → 疑問，全組可看（12/14 組上決議）。
+ * 疑問只放中立改寫版，不放原文與檢查人；沒有改寫成功 = null。
+ */
+export const DisputeEntry = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.enum(["report", "rereport"]),
+    progress: z.number().int(),
+    note: z.string().nullable(),
+  }),
+  z.object({ kind: z.literal("question"), text: z.string().nullable() }),
+]);
+export type DisputeEntry = z.infer<typeof DisputeEntry>;
+
+/**
+ * 紅色事件逾時能不能寄信給助教：ready = 會寄；no_address = 專題沒填助教 Email（「其他」頁可以補）；
+ * not_configured = 伺服器沒有寄件設定
+ */
+export const TaEmailSetup = z.enum(["ready", "no_address", "not_configured"]);
+export type TaEmailSetup = z.infer<typeof TaEmailSetup>;
+
 export const CoordinationEvent = z.object({
   /** 事件識別：`${reason}:${checkinId}` */
   key: z.string(),
@@ -44,7 +65,11 @@ export const CoordinationEvent = z.object({
   coordinatorId: id.nullable().optional(),
   /** 事件聊天室（有人協調或轉紅色時才開）；還沒有 = null */
   channelId: id.nullable().optional(),
-  taEmailStatus: z.enum(["waiting", "sending", "retry", "not_configured", "manual_review"]).optional(),
+  taEmailStatus: z.enum(["waiting", "sending", "retry", "no_address", "not_configured", "manual_review"]).optional(),
+  /** 已經選出方案、分工草稿還沒送出 */
+  adopted: z.boolean().optional(),
+  /** 只有 disputed 有 */
+  dispute: z.array(DisputeEntry).optional(),
 });
 export type CoordinationEvent = z.infer<typeof CoordinationEvent>;
 

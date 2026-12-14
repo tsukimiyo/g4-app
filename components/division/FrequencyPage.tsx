@@ -560,6 +560,13 @@ export function FrequencyPage({ pid, draftId, mid }: FrequencyPageProps) {
     };
   }, [pid, draftId, mid, loadVersion]);
 
+  // 倒數要自己往前走（只顯示到分鐘，15 秒更新一次）；Mock 由下面的計時器每秒更新
+  useEffect(() => {
+    if (pid === "demo") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [pid]);
+
   // The Mock snapshot persists each task's original window. Only reconcile due
   // unset tasks; other tasks' unsaved input is never replaced by the timer.
   useEffect(() => {

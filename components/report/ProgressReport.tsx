@@ -17,7 +17,6 @@ import {
 import { loadReport, submitReport, type ReportData } from "./report-data";
 import {
   personalHref,
-  reportHref,
   REPORT_STEPS,
   reportStepIndex,
   requiresReportNote,
@@ -111,8 +110,6 @@ export function ProgressReport({
   }, [pid, data, helpVersion]);
   // 12/9：不分例行／自由回報，每次回報都算進目前這一期
   const noteRequired = !!data && requiresReportNote(data.task, Boolean(data.previous));
-  // 被質疑頁按「我需要幫忙」，但任務回報過完工：先重新回報實際進度，送出後接著填求助
-  const helpNext = openHelp && !!data?.previous && data.task.progress === 100;
   async function submit() {
     if (!data || busy.current || (noteRequired && !note.trim())) return;
     busy.current = true;
@@ -123,9 +120,7 @@ export function ProgressReport({
       attempt.current = { payload, id: crypto.randomUUID() };
     try {
       await submitReport(pid, data, progress, note, attempt.current.id);
-      router.replace(
-        helpNext && progress < 100 ? `${reportHref(pid, data.task.id, memberId)}&help=1` : back,
-      );
+      router.replace(back);
     } catch (err) {
       setError(err instanceof Error ? err.message : "回報失敗，請重試。");
       busy.current = false;
@@ -135,12 +130,11 @@ export function ProgressReport({
   const needsFrequency =
     !!data && !data.previous && data.task.reportEveryDays === null && !isMilestoneDemo(pid);
   const demoHelp = isMilestoneDemo(pid);
-  // ?help=1 連過來的也要等求助狀態讀完；已經求助過、已完工就停在回報頁（按鈕會顯示「已送出求助」）
+  // ?help=1 連過來的也要等求助狀態讀完；已經求助過就停在回報頁（按鈕會顯示「已送出求助」）
   const helpAllowed =
     !!data &&
     (demoHelp || helpReadyFor === `${pid}:${data.task.id}`) &&
-    !helpSent &&
-    data.task.progress < 100;
+    !helpSent;
   if (helpOpen && data && (!openHelp || helpAllowed)) {
     return (
       <HelpRequestForm
@@ -209,11 +203,6 @@ export function ProgressReport({
                   前往我的回報頻率
                 </Link>
                 ，設定後就能回報。
-              </Banner>
-            )}
-            {helpNext && (
-              <Banner tone="info" title="先更新進度，再求助">
-                這項任務回報過完工。請改成實際進度並說明，送出後就會接著填求助內容。
               </Banner>
             )}
             <Card className="space-y-3 p-4">
@@ -291,7 +280,7 @@ export function ProgressReport({
               onClick={() => void submit()}
               className="min-h-11"
             >
-              {helpNext && progress < 100 ? "送出，接著求助" : "送出回報"}
+              送出回報
             </Button>
             {helpError && (
               <Banner tone="danger" title="無法讀取求助狀態">
@@ -307,12 +296,10 @@ export function ProgressReport({
             )}
             <button
               type="button"
-              hidden={helpNext}
               disabled={
                 (!demoHelp && helpReadyFor !== `${pid}:${data.task.id}`) ||
                 saving ||
-                helpSent ||
-                data.task.progress === 100
+                helpSent
               }
               onClick={() => setHelpOpen(true)}
               className="min-h-11 w-full cursor-pointer rounded-lg bg-violet-700 px-3 py-2 text-sm font-bold text-white disabled:cursor-default disabled:opacity-70"

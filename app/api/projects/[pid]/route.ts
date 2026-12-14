@@ -1,9 +1,26 @@
+// PATCH /api/projects/[pid] — 改專題名稱與助教信箱（任何組員都可以，12/14 組上決議）
 // DELETE /api/projects/[pid] — 刪除專題（只有建立專題的人可以）
 // owner：D（經全組同意代寫，原屬 C 的 projects API）｜spec-changes #28
 import { routeId } from "@/app/api/drafts/_shared";
-import { requireCreator } from "@/lib/api/auth";
-import { handle, json, type Ctx } from "@/lib/api/http";
+import { requireCreator, requireMember } from "@/lib/api/auth";
+import { handle, json, parseBody, type Ctx } from "@/lib/api/http";
+import { UpdateProjectInput } from "@/lib/schemas/api";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export const PATCH = handle(async (req: Request, ctx: Ctx<"pid">) => {
+  const pid = routeId((await ctx.params).pid);
+  await requireMember(pid);
+  const input = await parseBody(req, UpdateProjectInput);
+
+  const db = createAdminClient();
+  const { error } = await db
+    .from("projects")
+    .update({ title: input.title, ta_emails: [...new Set(input.taEmails)] })
+    .eq("id", pid);
+  if (error) throw error;
+
+  return json({ ok: true });
+});
 
 /**
  * 1. requireCreator(pid)：未登入 401、不是組員 403 NOT_MEMBER、不是建立者 403 NOT_CREATOR

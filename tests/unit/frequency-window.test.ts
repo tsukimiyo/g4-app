@@ -41,9 +41,9 @@ describe("Mock frequency window", () => {
     expect(frequencyWindowLocked(undefined, window.expiresAt)).toBe(false);
   });
   it("formats a nonnegative countdown", () => {
-    expect(formatFrequencyRemaining(window.expiresAt, activatedAt)).toBe("24:00:00");
-    expect(formatFrequencyRemaining(window.expiresAt, window.expiresAt - 1001)).toBe("00:00:02");
-    expect(formatFrequencyRemaining(window.expiresAt, window.expiresAt + 1000)).toBe("00:00:00");
+    expect(formatFrequencyRemaining(window.expiresAt, activatedAt)).toBe("24 小時 0 分");
+    expect(formatFrequencyRemaining(window.expiresAt, window.expiresAt - 61_000)).toBe("2 分");
+    expect(formatFrequencyRemaining(window.expiresAt, window.expiresAt + 1000)).toBe("0 分");
   });
   it("does not auto-save before expiry, applies default once at expiry", () => {
     expect(resolveMockFrequency(unset, window, window.expiresAt - 1)).toEqual({

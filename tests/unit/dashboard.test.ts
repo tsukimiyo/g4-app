@@ -3,6 +3,7 @@ import type { MyTask } from "@/lib/schemas/week2-chat";
 import {
   deadlineLabel,
   nextReportLabel,
+  isTaskLocked,
   reportStatusLabel,
   projectTasks,
   sortDashboardTasks,
@@ -68,7 +69,11 @@ describe("personal dashboard", () => {
       ),
     ).toBe("下次回報 今天 12/4 21:00");
     expect(reportStatusLabel(base, now)).toBe("設定回報頻率後才能回報");
-    expect(reportStatusLabel({ ...task, progress: 100 }, now)).toBe("已完工");
+    // 完工的任務在 Milestone 結束之前還能回報，結束之後才鎖住
+    expect(reportStatusLabel({ ...task, progress: 100 }, now)).toBe("已完工，有變動可以再回報");
+    expect(reportStatusLabel({ ...task, progress: 100, milestoneEnded: true }, now)).toBe("已完工");
+    expect(isTaskLocked({ progress: 100, milestoneEnded: false })).toBe(false);
+    expect(isTaskLocked({ progress: 90, milestoneEnded: true })).toBe(false);
   });
   it("labels deadline checks from the server without replacing routine scheduling", () => {
     const now = new Date("2026-12-02T01:00:00Z");

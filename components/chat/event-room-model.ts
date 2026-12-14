@@ -45,8 +45,8 @@ export function eventMarkers(
     e.adoptedProposalId
       ? "採用方案的分工已送出，事件結束"
       : red
-        ? "全組同意，事件結束"
-        : "全組同意，協調結束",
+        ? "全組過半同意，事件結束"
+        : "全組過半同意，協調結束",
   );
   add("emailed", e.emailedAt, "danger", "沒有在期限內選出方案，已寄信通知助教");
   return list

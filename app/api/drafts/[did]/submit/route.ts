@@ -76,9 +76,6 @@ export const POST = handle(async (req: Request, ctx: Ctx<"did">) => {
   }
   const { row, member } = await loadDraft(db, did, user);
   const context = await projectContext(db, row.project_id);
-  if (context.members.length < context.project.member_count) {
-    throw new ApiError(409, "MEMBERS_NOT_JOINED", "組員尚未全部加入");
-  }
   const draft = draftFromRow(row);
   await checkTaskIntegrity(db, row, draft.tasks, context.members);
   const warnings = warningsFor(draft.tasks, context);

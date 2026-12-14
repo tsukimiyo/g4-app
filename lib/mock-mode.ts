@@ -20,7 +20,7 @@ export const mockProject = {
   course: "多媒體",
   teamName: "第 4 組",
   finalDeadline: membersMock.finalDeadline,
-  memberCount: membersMock.members.length,
+  taEmails: [] as string[],
 };
 
 export const mockMembers = membersMock.members;

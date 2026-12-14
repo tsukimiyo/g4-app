@@ -41,7 +41,7 @@ export function helpRpcError(error: { message: string }): never {
     case "NOT_MEMBER": throw new ApiError(403, error.message, "你不是這個專題的組員");
     case "NOT_ASSIGNEE": throw new ApiError(403, error.message, "你不是這項任務的負責人");
     case "TASK_INACTIVE": throw new ApiError(409, error.message, "此任務已不屬於生效分工");
-    case "TASK_COMPLETED": throw new ApiError(409, error.message, "這項任務已完工");
+    case "TASK_COMPLETED": throw new ApiError(409, error.message, "Milestone 已結束，這項任務已完工");
     case "REQUESTER_NOT_ASSIGNEE": throw new ApiError(409, error.message, "求助者已不是此任務的負責人");
     case "HELP_ALREADY_ASSIGNEE": throw new ApiError(409, error.message, "你已是此任務的負責人");
     case "HELP_ALREADY_RESPONDED": throw new ApiError(409, error.message, "你已回覆這筆求助");

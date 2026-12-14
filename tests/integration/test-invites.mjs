@@ -20,6 +20,9 @@ try {
   const localProject = check(await admin.from("projects").select("id,created_by").eq("id", pid).single());
   assert.equal(localProject.created_by, owner.user.id);
   projectIds.push(pid);
+  // 12/14：建立專題不再設定人數，上限一律 10；這裡改成 2 才測得到「已滿」
+  assert.equal(created.data.project.memberCount, 10);
+  check(await admin.from("projects").update({ member_count: 2 }).eq("id", pid));
   assert.equal(created.data.member.color, "#ef4444");
   pass("C-01 created local project and owner");
 

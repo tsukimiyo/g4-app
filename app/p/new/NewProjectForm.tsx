@@ -1,6 +1,6 @@
 "use client";
 
-// 建立專題：專題名稱、人數、最終截止日、助教信箱 → POST /api/projects。owner：B（W1）
+// 建立專題：專題名稱、最終截止日、助教信箱 → POST /api/projects。owner：B（W1）
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import { Field } from "@/components/nav/labels";
 import { Banner, Button, Input, Textarea } from "@/components/ui";
 import { ApiClientError, postJson } from "@/lib/api-client";
 import { CreateProjectInput } from "@/lib/schemas/api";
+import { parseEmails } from "@/lib/parse-emails";
 import { todayInTaipei } from "@/lib/time";
 
 // 表單不問課程和組別，但 API 與資料庫（C）還是必填，先送固定文字；畫面上不顯示這兩欄
@@ -30,17 +31,8 @@ const FormSchema = AskedInput.refine((v) => v.finalDeadline > todayInTaipei(), {
   message: "DEADLINE_NOT_FUTURE",
 });
 
-/** 用逗號、分號、空白或換行分隔的 Email → 陣列 */
-function parseEmails(value: unknown): string[] {
-  return String(value ?? "")
-    .split(/[,;，；\s]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 const messages: Record<keyof FormInput, string> = {
   title: "請填專題名稱（60 字以內）",
-  memberCount: "人數請填 2～10 的整數",
   finalDeadline: "請選擇最終截止日",
   taEmails: "助教信箱格式不正確（最多 5 個）",
   displayName: "請填你的顯示名稱（20 字以內）",
@@ -100,17 +92,6 @@ export function NewProjectForm({ displayName }: { displayName: string }) {
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Field label="專題名稱" htmlFor="title" error={errorOf("title")}>
           <Input id="title" aria-invalid={!!errors.title} {...register("title")} />
-        </Field>
-        <Field label="組員人數（含你）" htmlFor="memberCount" error={errorOf("memberCount")}>
-          <Input
-            id="memberCount"
-            type="number"
-            inputMode="numeric"
-            min={2}
-            max={10}
-            aria-invalid={!!errors.memberCount}
-            {...register("memberCount", { valueAsNumber: true })}
-          />
         </Field>
         <Field label="最終截止日" htmlFor="finalDeadline" error={errorOf("finalDeadline")}>
           <Input
