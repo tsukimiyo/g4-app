@@ -163,7 +163,7 @@ describe("聊天訊息", () => {
 });
 
 describe("buildContributions", () => {
-  it("分開列負責與合作，我排第一，其他照加入順序", () => {
+  it("負責的任務列在一起，多人負責的附上夥伴；我排第一，其他照加入順序", () => {
     const people = ["a", "b", "c"].map((id) => ({ id, displayName: id.toUpperCase(), color: "" }));
     const rows = buildContributions(
       people,
@@ -180,12 +180,12 @@ describe("buildContributions", () => {
       "b",
     );
     expect(rows.map((r) => r.member.id)).toEqual(["b", "a", "c"]);
-    expect(rows[0]).toMatchObject({
-      owned: ["單人"],
-      shared: [{ title: "一起", part: null, partners: ["A"] }],
-    });
-    expect(rows[1]!.shared[0]).toMatchObject({ part: "剪接", partners: ["B"] });
-    expect(rows[2]).toMatchObject({ owned: [], shared: [] });
+    expect(rows[0]!.tasks).toEqual([
+      { title: "單人", part: null, partners: [] },
+      { title: "一起", part: null, partners: ["A"] },
+    ]);
+    expect(rows[1]!.tasks).toEqual([{ title: "一起", part: "剪接", partners: ["B"] }]);
+    expect(rows[2]!.tasks).toEqual([]);
   });
 });
 

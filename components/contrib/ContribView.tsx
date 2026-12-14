@@ -1,6 +1,6 @@
 "use client";
 
-// 貢獻表的畫面。owner：B（Week 2 負責／合作；Week 3 加上完工、幫忙、接手、協調與回報、檢查次數）
+// 貢獻表的畫面。owner：B（Week 2 負責；Week 3 加上完工、幫忙、接手、協調與回報、檢查次數）
 import { Fragment, useEffect, useState } from "react";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { SectionLabel } from "@/components/nav/labels";
@@ -71,19 +71,14 @@ function Row({ row, name, extra }: { row: Contribution; name: string; extra?: We
       <dl className="grid grid-cols-[3rem_1fr] gap-y-1 text-[13px]">
         <dt className="text-ink-muted">負責</dt>
         <dd className="min-w-0 break-words">
-          {row.owned.length === 0 && <span className="text-ink-muted">—</span>}
-          {row.owned.map((title, i) => (
-            <p key={i}>{title}</p>
-          ))}
-        </dd>
-        <dt className="text-ink-muted">合作</dt>
-        <dd className="min-w-0 break-words">
-          {row.shared.length === 0 && <span className="text-ink-muted">—</span>}
-          {row.shared.map((s, i) => (
+          {row.tasks.length === 0 && <span className="text-ink-muted">—</span>}
+          {row.tasks.map((t, i) => (
             <p key={i}>
-              {s.title}
-              {s.part && `・${s.part}`}
-              <span className="text-ink-muted">（與{s.partners.join("、")}合作）</span>
+              {t.title}
+              {t.part && `・${t.part}`}
+              {t.partners.length > 0 && (
+                <span className="text-ink-muted">（與{t.partners.join("、")}一起）</span>
+              )}
             </p>
           ))}
         </dd>
