@@ -19,7 +19,9 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
   const db = createAdminClient();
   const found = await db
     .from("reviews")
-    .select("id, project_id, reviewer_id, kind, round, result, checkin_id, checkin_member_id")
+    .select(
+      "id, project_id, reviewer_id, kind, round, result, checkin_member_id, checkins!reviews_checkin_fkey(progress, note, tasks(title))",
+    )
     .eq("id", rid)
     .maybeSingle();
   if (found.error) throw found.error;
@@ -32,13 +34,18 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
 
   const input = await parseBody(req, ReviewResultInput);
   const now = new Date();
+  const checkin = review.checkins;
+  const title = checkin?.tasks?.title ?? "任務";
   const patch =
     input.result === "ok"
       ? { result: "ok", reviewed_at: now.toISOString() }
       : {
           result: "question",
           question: input.question,
-          neutral_question: await neutralQuestion(input.question),
+          neutral_question: await neutralQuestion(
+            input.question,
+            checkin ? { taskTitle: title, progress: checkin.progress, note: checkin.note } : null,
+          ),
           reviewed_at: now.toISOString(),
           recheck_due_at:
             review.round === 1 ? new Date(now.getTime() + RECHECK_WINDOW_MS).toISOString() : null,
@@ -57,12 +64,6 @@ export const POST = handle(async (req: Request, ctx: Ctx<"rid">) => {
   if (input.result === "question") {
     const shown = updated.data.neutral_question ?? updated.data.question ?? "";
     const pid = review.project_id;
-    const task = await db
-      .from("checkins")
-      .select("tasks(title)")
-      .eq("id", review.checkin_id)
-      .single();
-    const title = task.data?.tasks?.title ?? "任務";
     await bestEffort(async () => {
       if (review.round === 1) {
         await notifyMembers(db, pid, [review.checkin_member_id], {

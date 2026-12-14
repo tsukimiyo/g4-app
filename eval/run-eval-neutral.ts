@@ -38,7 +38,10 @@ export async function runNeutralEval(evalDir: string, runs: number): Promise<voi
     if (runs > 1) console.log(`\n=== 第 ${run}/${runs} 次 ===`);
     const scores: NeutralScore[] = [];
     for (const c of cases) {
-      const s = scoreNeutral(c, await rewriteQuestionNeutral(c.question, { useCache: false }));
+      const s = scoreNeutral(
+        c,
+        await rewriteQuestionNeutral(c.question, c.report ?? null, { useCache: false }),
+      );
       scores.push(s);
       const problems = [
         s.failed ? "改寫失敗" : null,

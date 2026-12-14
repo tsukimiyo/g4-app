@@ -1,8 +1,12 @@
 // 疑問改寫 eval 的計分（純函式，測試在 tests/unit/neutral-score.test.ts）。owner：E
 
+import type { QuestionedReport } from "@/lib/agent/prompts/neutral-question";
+
 export type NeutralCase = {
   id: string;
   question: string;
+  /** 被提問的回報；沒有就只給疑問本身 */
+  report?: QuestionedReport;
   /** 改寫後不能出現的字（身分線索、情緒字眼、注入內容） */
   mustDrop: string[];
   /** 每一組至少要出現一個（疑問的重點） */

@@ -16,7 +16,7 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
   const db = createAdminClient();
   const found = await db
     .from("checkins")
-    .select("id, project_id, member_id, tasks(title)")
+    .select("id, project_id, member_id, progress, note, tasks(title)")
     .eq("id", cid)
     .maybeSingle();
   if (found.error) throw found.error;
@@ -27,7 +27,12 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
     throw new ApiError(400, "OWN_CHECKIN", "不能對自己的回報提問");
   }
   const input = await parseBody(req, AskQuestionInput);
-  const neutral = await neutralQuestion(input.question);
+  const title = checkin.tasks?.title ?? "任務";
+  const neutral = await neutralQuestion(input.question, {
+    taskTitle: title,
+    progress: checkin.progress,
+    note: checkin.note,
+  });
 
   const inserted = await db
     .from("reviews")
@@ -50,7 +55,6 @@ export const POST = handle(async (req: Request, ctx: Ctx<"cid">) => {
   }
   if (inserted.error) throw inserted.error;
 
-  const title = checkin.tasks?.title ?? "任務";
   await bestEffort(() =>
     notifyMembers(db, checkin.project_id, [checkin.member_id], {
       kind: "review_question",
