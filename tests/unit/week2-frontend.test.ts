@@ -7,7 +7,7 @@ import {
   urgentTaskIds,
 } from "@/app/tasks/task-groups";
 import { mergeLatestPage, mergeMessages, sortChannels } from "@/components/chat/chat-model";
-import { buildContributions } from "@/components/contrib/contrib-model";
+import { buildContributions, reviewedSections } from "@/components/contrib/contrib-model";
 import { projectTab } from "@/components/nav/project-tabs";
 import { authMessage, isEmail, passwordProblem } from "@/lib/auth/messages";
 import { afterLoginPath, safeNext, withNext } from "@/lib/auth/next-path";
@@ -195,5 +195,36 @@ describe("時間文字", () => {
     expect(timeLabel("2026-12-02T16:05:00Z", now)).toBe("00:05");
     expect(timeLabel("2026-12-02T15:59:00Z", now)).toBe("12/2 23:59");
     expect(shortDate("2026-12-03")).toBe("12/3");
+  });
+});
+
+describe("reviewedSections", () => {
+  const item = (key: string, kind: "owner" | "help", title: string, ids: string[]) => ({
+    key,
+    kind,
+    title,
+    taskId: null,
+    done: true,
+    people: ids.map((memberId) => ({ memberId, part: memberId === "a" ? "講稿" : null })),
+  });
+  const names = new Map([
+    ["a", "詩涵"],
+    ["b", "品妤"],
+  ]);
+  it("每人只列自己的項目，依種類分組，附上負責的部分與夥伴", () => {
+    const items = [item("1", "help", "影片", ["a"]), item("2", "owner", "簡報", ["b", "a", "x"])];
+    expect(reviewedSections(items, "a", names)).toEqual([
+      {
+        label: "負責",
+        entries: [
+          { key: "2", title: "簡報", done: true, part: "講稿", partners: ["品妤", "已退出的組員"] },
+        ],
+      },
+      {
+        label: "幫忙",
+        entries: [{ key: "1", title: "影片", done: true, part: "講稿", partners: [] }],
+      },
+    ]);
+    expect(reviewedSections(items, "c", names)).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 // 貢獻表：只列負責了什麼（多人負責時附上一起做的人），不做分數、比例、排行。owner：B（Week 2）
+import type { ContributionItem } from "@/lib/schemas/week3-contribution-review";
+
 type Person = { id: string; displayName: string; color: string };
 type Task = { title: string; assignees: { memberId: string; part: string | null }[] };
 
@@ -29,4 +31,37 @@ export function buildContributions<P extends Person>(
       }
       return row;
     });
+}
+
+// ---------- 期末確認的貢獻表：同一份清單換成每人一張卡片 ----------
+
+const KINDS = [
+  ["owner", "負責"],
+  ["help", "幫忙"],
+  ["takeover", "接手"],
+  ["coordination", "協調"],
+] as const;
+
+export type ReviewedSection = {
+  label: string;
+  entries: { key: string; title: string; done: boolean; part: string | null; partners: string[] }[];
+};
+
+/** 這個人在清單裡的項目，依種類分組；沒有的種類不列 */
+export function reviewedSections(
+  items: readonly ContributionItem[],
+  memberId: string,
+  names: ReadonlyMap<string, string>,
+): ReviewedSection[] {
+  return KINDS.map(([kind, label]) => ({
+    label,
+    entries: items.flatMap((i) => {
+      const mine = i.kind === kind && i.people.find((p) => p.memberId === memberId);
+      if (!mine) return [];
+      const partners = i.people
+        .filter((p) => p.memberId !== memberId)
+        .map((p) => names.get(p.memberId) ?? "已退出的組員");
+      return [{ key: i.key, title: i.title, done: i.done, part: mine.part, partners }];
+    }),
+  })).filter((s) => s.entries.length > 0);
 }

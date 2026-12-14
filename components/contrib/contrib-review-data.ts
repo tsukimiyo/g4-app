@@ -3,7 +3,9 @@
 import { getJson, postJson } from "@/lib/api-client";
 import { MOCK_MODE } from "@/lib/mock-mode";
 import {
+  ConfirmContributionReviewResponse,
   ContributionReviewResponse,
+  UpdateContributionReviewResponse,
   type ContributionReview,
 } from "@/lib/schemas/week3-contribution-review";
 import { createClient } from "@/lib/supabase/client";
@@ -31,13 +33,17 @@ export async function isContribReviewChannel(cid: string): Promise<boolean> {
 export async function updateContribReview(
   pid: string,
   expectedVersion: number,
-): Promise<ContributionReview | null> {
-  return parse(await postJson<unknown>(`${base(pid)}/update`, { expectedVersion }));
+): Promise<UpdateContributionReviewResponse> {
+  return UpdateContributionReviewResponse.parse(
+    await postJson<unknown>(`${base(pid)}/update`, { expectedVersion }),
+  );
 }
 
 export async function confirmContribReview(
   pid: string,
   version: number,
-): Promise<ContributionReview | null> {
-  return parse(await postJson<unknown>(`${base(pid)}/confirm`, { version }));
+): Promise<ConfirmContributionReviewResponse> {
+  return ConfirmContributionReviewResponse.parse(
+    await postJson<unknown>(`${base(pid)}/confirm`, { version }),
+  );
 }

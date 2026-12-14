@@ -62,7 +62,7 @@ try {
 
   // ---------- 存一版草稿（模擬 AI 整理的結果）→ 過半確認 ----------
   const v0 = check(await admin.from("contribution_reviews").select("version").eq("project_id", pid).single()).version;
-  const draft1 = ids.map((id, i) => ({ memberId: id, text: `第一版 ${i}` }));
+  const draft1 = ids.map((id, i) => ({ key: `k${i}`, kind: "owner", title: `第一版 ${i}`, taskId: null, done: true, people: [{ memberId: id, part: null }] }));
   check(await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: a, p_expected_version: v0, p_draft: draft1, p_until: new Date().toISOString() }));
   assert.equal((await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: a, p_expected_version: v0, p_draft: draft1, p_until: null })).error?.message, "STALE_CONTRIB_VERSION");
   const v1 = v0 + 1;
@@ -73,6 +73,12 @@ try {
   r = await request(`${path}/confirm`, A, { version: v1 }); expect(r, 200); assert.equal(r.data.review.votes.memberIds.length, 1, "同一人不重複計票");
   expect(await request(`${path}/confirm`, outsider, { version: v1 }), 403, "NOT_MEMBER");
   r = await request(`${path}/confirm`, B, { version: v1 }); expect(r, 200);
+  assert.equal(r.data.taEmail, "no_ta", "沒填助教信箱就不寄");
+  const taPath = r.data.review.taPath;
+  const ta = await fetch(base + taPath);
+  const html = await ta.text();
+  assert.equal(ta.status, 200, "助教不用登入"); assert.ok(html.includes("第一版 0") && html.includes("阿明"));
+  assert.equal((await fetch(`${base}${taPath.slice(0, -2)}xx`)).status, 404, "改過的連結無效");
   assert.deepEqual(r.data.review.confirmed, draft1); assert.equal(r.data.review.confirmedVersion, v1);
   expect(await request(`${path}/confirm`, C, { version: v1 }), 409, "CONTRIB_ALREADY_CONFIRMED");
   assert.ok((await notes()).some((n) => n.title === "貢獻表已確認"));
@@ -81,7 +87,7 @@ try {
   // ---------- 新的討論 → 新版本，要重新確認；舊的正式版本保留到新版本確認 ----------
   expect(await request(`/api/projects/${pid}/channels/${review.channelId}/messages`, C, { content: "小美也有做簡報" }), 201);
   r = await get(path, C); assert.equal(r.data.review.newMessages, 1);
-  const draft2 = ids.map((id, i) => ({ memberId: id, text: `第二版 ${i}` }));
+  const draft2 = ids.map((id, i) => ({ key: `k${i}`, kind: "owner", title: `第二版 ${i}`, taskId: null, done: true, people: [{ memberId: id, part: null }] }));
   check(await admin.rpc("save_week3_contribution_draft", { p_project_id: pid, p_member_id: c, p_expected_version: v1, p_draft: draft2, p_until: new Date().toISOString() }));
   r = await get(path, C);
   assert.equal(r.data.review.version, v1 + 1); assert.equal(r.data.review.newMessages, 0);

@@ -7,6 +7,7 @@
 //   pnpm eval --runs=5                 每份逐字稿跑 5 次，看結果穩不穩定（費用 × 5）
 //   pnpm eval --neutral                改跑「有疑問」中性改寫的評估（見 run-eval-neutral.ts，可加 --runs=N）
 //   pnpm eval --revise                 改跑「依逐字稿修改現有分工」的評估（見 run-eval-revise.ts，可加 --runs=N、案例名稱）
+//   pnpm eval --contrib-list           改跑「依討論修改貢獻表」的評估（見 run-eval-contrib-list.ts，費用上限 --budget=0.3）
 //   pnpm eval --week3                  改跑 Week 3 AI：紅色事件方案、協調摘要、期末貢獻整理（見 run-eval-week3.ts；
 //                                      也可只跑 --proposals / --summary / --contrib，費用上限 --budget=1）
 //   pnpm eval --proposals-demo --save-cache
@@ -187,6 +188,12 @@ async function main() {
   if (args.includes("--revise")) {
     const { runReviseEval } = await import("./run-eval-revise");
     await runReviseEval(EVAL_DIR, runs, filters);
+    return;
+  }
+  if (args.includes("--contrib-list")) {
+    const { runContribListEval } = await import("./run-eval-contrib-list");
+    const cap = args.find((a) => a.startsWith("--budget="))?.slice("--budget=".length);
+    await runContribListEval(EVAL_DIR, runs, filters, Number(cap ?? 0.3));
     return;
   }
   const week3 = (["proposals", "summary", "contrib"] as const).filter(

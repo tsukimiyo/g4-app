@@ -1,4 +1,4 @@
-// POST /api/projects/[pid]/contribution-review/confirm — 確認目前這一版貢獻表；過半就成為正式版本
+// POST /api/projects/[pid]/contribution-review/confirm — 確認目前這一版貢獻表；過半就成為正式版本，並把連結寄給助教
 // owner: D（12/13 組上需求）
 import { requireMember } from "@/lib/api/auth";
 import { handle, json, parseBody, type Ctx } from "@/lib/api/http";
@@ -6,7 +6,7 @@ import { confirmContributionReview, loadContributionReview } from "@/lib/contrib
 import { id } from "@/lib/schemas/common";
 import {
   ConfirmContributionReviewInput,
-  ContributionReviewResponse,
+  ConfirmContributionReviewResponse,
 } from "@/lib/schemas/week3-contribution-review";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reviewError } from "../_shared";
@@ -16,11 +16,12 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid">) => {
   const { member } = await requireMember(pid);
   const input = await parseBody(req, ConfirmContributionReviewInput);
   const db = createAdminClient();
+  let taEmail: Awaited<ReturnType<typeof confirmContributionReview>>;
   try {
-    await confirmContributionReview(db, pid, member.id, input.version);
+    taEmail = await confirmContributionReview(db, pid, member.id, input.version);
   } catch (err) {
     reviewError(err);
   }
   const review = await loadContributionReview(db, pid, member.id);
-  return json(ContributionReviewResponse.parse({ review }));
+  return json(ConfirmContributionReviewResponse.parse({ review, taEmail }));
 });

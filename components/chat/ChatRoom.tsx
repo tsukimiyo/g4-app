@@ -212,8 +212,8 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     allowAi: room?.channel.allowAi ?? false,
     messages,
   });
-  // 期末「貢獻表確認」聊天室：AI 整理與過半確認（D，12/13）
-  const contribPanel = useContribReviewRoom({
+  // 期末「貢獻表確認」聊天室：AI 整理與過半確認（D，12/13）；標題列的按鈕換成「更新貢獻表」
+  const contrib = useContribReviewRoom({
     pid,
     cid,
     people: room?.people ?? null,
@@ -231,7 +231,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         right={
           room && (
             <>
-              {draft.button}
+              {contrib.active === null ? null : contrib.active ? contrib.button : draft.button}
               <Link
                 href={`/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(cid)}/settings`}
                 aria-label="聊天室設定"
@@ -255,7 +255,7 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         <>
           {room.channel.event && <EventNotice pid={pid} event={room.channel.event} />}
           {eventRoom.panel}
-          {contribPanel}
+          {contrib.panel}
           {draft.area}
           <div
             ref={listRef}
