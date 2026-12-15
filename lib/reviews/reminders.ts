@@ -15,6 +15,7 @@ import { processPendingReviewJobs } from "@/lib/reviews/dispatch";
 import {
   isDeadlineCheck,
   missedGraceMs,
+  milestoneDays,
   missedReportPeriod,
   remindersDue,
   type ScheduleTask,
@@ -87,6 +88,8 @@ export type TaskScheduleRow = {
   progress: number;
   /** 測試專題的時光機（select 時 embed projects(time_shift_minutes)） */
   projects?: { time_shift_minutes: number } | null;
+  /** 截止前檢查用里程碑總日數（select 時 embed milestones(start_date, end_date)） */
+  milestones?: { start_date: string; end_date: string } | null;
 };
 
 export function scheduleTask(row: TaskScheduleRow): ScheduleTask {
@@ -98,6 +101,9 @@ export function scheduleTask(row: TaskScheduleRow): ScheduleTask {
     shiftMs: (row.projects?.time_shift_minutes ?? 0) * 60_000,
     deadline: row.deadline ?? null,
     startAt: row.created_at,
+    milestoneDays: row.milestones
+      ? milestoneDays(row.milestones.start_date, row.milestones.end_date)
+      : null,
   };
 }
 
@@ -132,7 +138,7 @@ async function readScheduledBatch(db: Db, draftIds: readonly string[], now: numb
   const { data, error } = await db
     .from("tasks")
     .select(
-      "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes)",
+      "id, project_id, title, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, task_assignees(member_id), projects!tasks_project_id_fkey(time_shift_minutes), milestones!tasks_milestone_project_fkey(start_date, end_date)",
     )
     .in("draft_id", draftIds)
     .not("report_every_days", "is", null)

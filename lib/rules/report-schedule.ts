@@ -12,8 +12,9 @@
 // - 測試專題用時光機快轉過（shiftMs）：起算點已被往前推，算台北日期時先加回去、結果再減掉，
 //   期次才會跟著前進（每天幾點的對齊不變）。一般專題 shiftMs = 0
 //
-// 截止前檢查（Week 3，spec-changes #44；與 migration week3_deadline_check 的 week3_deadline_check_at() 一致）：
-// - 截止日前 N 天的回報時間多一期；N = 任務期間（生效日到截止日）的 1/4，最少 1 天、最多 3 天
+// 截止前檢查（Week 3，spec-changes #44；與 migration deadline_check_milestone_quarter 的 week3_deadline_check_at() 一致）：
+// - 截止日前 N 天的回報時間多一期；N = 里程碑總日數（開始日到結束日，含頭尾）÷ 4 取整數，最少 1 天
+//   （12/15 組上決議；之前是任務期間的 1/4、最多 3 天）。沒有里程碑的任務用任務期間（生效日到截止日）
 // - 那個時間點往前 24 小時內已經有一期一般回報 → 不另外加，那一期就是截止前檢查
 // - 排在回報頻率設定之前（或剛好同時）就不加
 // - 這一期的第一筆回報一定要寫近況說明（noteRequired）；沒回報 12 小時（不是 24 小時）就變成需要協調
@@ -37,7 +38,19 @@ export type ScheduleTask = {
   deadline?: string | null;
   /** 任務生效時間（tasks.created_at）；沒給 = 不排截止前檢查 */
   startAt?: string | null;
+  /** 里程碑總日數（含頭尾）；沒有里程碑 = null，改用任務期間 */
+  milestoneDays?: number | null;
 };
+
+/** 截止前檢查在截止日前幾天：總日數 ÷ 4 取整數，最少 1 天 */
+export function deadlineCheckDays(totalDays: number): number {
+  return Math.max(1, Math.floor(totalDays / 4));
+}
+
+/** 里程碑總日數（台北日期 YYYY-MM-DD，含頭尾）。時光機會把開始日、結束日一起往前推，天數不變 */
+export function milestoneDays(startDate: string, endDate: string): number {
+  return Math.round((taipeiAt(endDate, 0, "00:00") - taipeiAt(startDate, 0, "00:00")) / DAY_MS) + 1;
+}
 
 /** 截止前檢查沒回報，多久變成需要協調 */
 export const CHECK_GRACE_MS = 12 * 60 * 60 * 1000;
@@ -77,7 +90,7 @@ export function deadlineCheckAt(task: ScheduleTask): number | null {
   const deadline = taipeiDate(taipeiAt(task.deadline, Math.floor(shiftMs / DAY_MS), "00:00"));
   const start = taipeiDate(Date.parse(task.startAt) + shiftMs);
   const span = Math.round((taipeiAt(deadline, 0, "00:00") - taipeiAt(start, 0, "00:00")) / DAY_MS);
-  const n = Math.min(3, Math.max(1, Math.floor(span / 4)));
+  const n = deadlineCheckDays(task.milestoneDays ?? span);
   const check = taipeiAt(deadline, -n, task.reportTime) - shiftMs;
   if (check <= Date.parse(task.anchorAt)) return null;
   const first = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, shiftMs);

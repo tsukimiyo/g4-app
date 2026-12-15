@@ -28,7 +28,7 @@ export const GET = handle(async () => {
       const r = await admin
         .from("tasks")
         .select(
-          "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes), milestones!tasks_milestone_project_fkey(end_date)",
+          "id, report_every_days, report_time, report_anchor_at, created_at, deadline, progress, projects!tasks_project_id_fkey(time_shift_minutes), milestones!tasks_milestone_project_fkey(start_date, end_date)",
         )
         .in("id", ids.slice(i, i + 100));
       if (r.error) throw r.error;

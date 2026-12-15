@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   CHECK_GRACE_MS,
   deadlineCheckAt,
+  deadlineCheckDays,
+  milestoneDays,
   duesAround,
   firstDueAt,
   isDeadlineCheck,
@@ -134,12 +136,35 @@ describe("截止前檢查", () => {
   const CHECK = at("2026-12-11T13:00:00Z");
   const W1 = at("2026-12-09T13:00:00Z"); // 每 7 天的第 1 期
 
-  it("截止日前 N 天的回報時間（N = 期間的 1/4，1–3 天）", () => {
+  it("N = 總日數 ÷ 4 取整數，最少 1 天（12/15 起沒有上限）", () => {
+    expect(deadlineCheckDays(12)).toBe(3);
+    expect(deadlineCheckDays(15)).toBe(3);
+    expect(deadlineCheckDays(16)).toBe(4);
+    expect(deadlineCheckDays(31)).toBe(7);
+    expect(deadlineCheckDays(3)).toBe(1);
+    expect(deadlineCheckDays(0)).toBe(1);
+  });
+  it("里程碑總日數含頭尾", () => {
+    expect(milestoneDays("2026-12-01", "2026-12-31")).toBe(31);
+    expect(milestoneDays("2026-12-14", "2026-12-14")).toBe(1);
+    expect(milestoneDays("2026-12-28", "2027-01-03")).toBe(7);
+  });
+  it("有里程碑：截止日前（里程碑總日數 ÷ 4）天", () => {
+    // 里程碑 12/1–12/31（31 天）→ N = 7 → 截止 12/14 前 7 天 = 12/7 21:00（在頻率設定 12/2 之後）
+    expect(deadlineCheckAt({ ...base, milestoneDays: 31 })).toBe(at("2026-12-07T13:00:00Z"));
+    // 里程碑 3 天 → N = 1 → 12/13 21:00
+    expect(deadlineCheckAt({ ...base, milestoneDays: 3 })).toBe(at("2026-12-13T13:00:00Z"));
+    // 里程碑 12 天 → N = 3，和任務期間算出來一樣
+    expect(deadlineCheckAt({ ...base, milestoneDays: 12 })).toBe(CHECK);
+    // N 太大、排到頻率設定之前 → 不排
+    expect(deadlineCheckAt({ ...base, milestoneDays: 80 })).toBeNull();
+  });
+  it("沒有里程碑：用任務期間（生效日到截止日）", () => {
     expect(deadlineCheckAt(base)).toBe(CHECK);
     // 期間 2 天 → N = 1 → 12/3 21:00（每 7 天的第 1 期在 12/9，不合併）
     expect(deadlineCheckAt({ ...base, deadline: "2026-12-04" })).toBe(at("2026-12-03T13:00:00Z"));
-    // 期間 30 天 → 最多 3 天
-    expect(deadlineCheckAt({ ...base, deadline: "2027-01-01" })).toBe(at("2026-12-29T13:00:00Z"));
+    // 期間 30 天 → N = 7（不再限制最多 3 天）
+    expect(deadlineCheckAt({ ...base, deadline: "2027-01-01" })).toBe(at("2026-12-25T13:00:00Z"));
   });
   it("往前 24 小時內已有一期一般回報 → 就用那一期", () => {
     // 每 3 天：12/5、12/8、12/11 21:00；截止 12/15 → 檢查 12/12 21:00 → 合併到 12/11

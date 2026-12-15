@@ -25,15 +25,16 @@ try {
   const invite = await request(`/api/projects/${pid}/invites`, A);
   const b = (await request(`/api/join/${invite.data.code}`, B, { displayName: "小華" })).data.member.id;
 
-  // 今天生效：「畫流程圖」給小華，截止 +12 天（期間 12 天 → N = 3 → 第 9 天）；「整理需求」給阿明，截止 +4 天（N = 1 → 第 3 天）
+  // 12/15 起 N = 里程碑總日數 ÷ 4（取整數、至少 1 天）：里程碑今天到 +12 天（含頭尾 13 天）→ N = 3
+  // 今天生效：「畫流程圖」給小華，截止 +12 天 → 第 9 天；「整理需求」給阿明，截止 +6 天 → 第 3 天
   const today = taipei(Date.now());
-  const ms = await request(`/api/projects/${pid}/milestones`, A, { name: "期中", startDate: today, endDate: plusDays(today, 20) });
+  const ms = await request(`/api/projects/${pid}/milestones`, A, { name: "期中", startDate: today, endDate: plusDays(today, 12) });
   const mid = ms.data.milestone.id;
   const lock = await request(`/api/projects/${pid}/milestones/${mid}/lock`, A);
   const token = lock.data.lockToken;
   const opened = await request(`/api/projects/${pid}/drafts`, A, { milestoneId: mid, lockToken: token });
   const task = (title, memberId, deadline) => ({ key: crypto.randomUUID(), taskId: null, title, assignees: [{ memberId, part: null }], deadline, deadlineText: null, evidence: [], confidence: null, reportEveryDays: null, reportTime: "21:00" });
-  const saved = await request(`/api/drafts/${opened.data.draft.id}`, A, { lockToken: token, expectedUpdatedAt: opened.data.draft.updatedAt, tasks: [task("畫流程圖", b, plusDays(today, 12)), task("整理需求", a, plusDays(today, 4))] }, "PATCH");
+  const saved = await request(`/api/drafts/${opened.data.draft.id}`, A, { lockToken: token, expectedUpdatedAt: opened.data.draft.updatedAt, tasks: [task("畫流程圖", b, plusDays(today, 12)), task("整理需求", a, plusDays(today, 6))] }, "PATCH");
   expect(saved, 200);
   expect(await request(`/api/drafts/${saved.data.draft.id}/submit`, A, { lockToken: token, expectedUpdatedAt: saved.data.draft.updatedAt }), 200);
   const tid = async (title) => check(await admin.from("tasks").select("id").eq("milestone_id", mid).eq("title", title).single()).id;
