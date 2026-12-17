@@ -110,9 +110,9 @@ export function useEventRoom({
           ? "@AI 可以重新提方案"
           : "這個聊天室關閉了 AI 讀取，AI 不會讀這裡的討論，也不能 @AI。"
       : !detail.endVote && !can.startEnd && coordinator
-        ? `${coordinator} 協調完後，會發起結束投票，過半同意就結束。`
+        ? `${coordinator} 協調完後，會發起投票，過半同意即結束協調。`
         : !detail.endVote && can.startEnd
-          ? "談好了就發起結束投票，過半同意就結束協調。"
+          ? "達成共識後，投票結束協調。"
           : null;
 
   const errorBanner = error && <Banner tone="danger" title={error} />;

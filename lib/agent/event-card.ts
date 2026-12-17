@@ -10,7 +10,7 @@ export const EVENT_REASON_TEXT = {
   disputed: "重新回報後仍有疑問",
   missed: "未在期限內重新回報",
   report_missed: "回報逾期 24 小時，尚未補報",
-  check_missed: "截止前檢查逾期 12 小時，尚未回報",
+  check_missed: "截止前回報逾期 12 小時，尚未回報",
   deadline_passed: "任務逾期，尚未完工",
 } as const;
 export type EventReason = keyof typeof EVENT_REASON_TEXT;

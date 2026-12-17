@@ -352,7 +352,7 @@ export function PersonalDashboard({
           .map((r): ActionItem => ({
             key: `mock-question:${r.id}`,
             urgency: "danger",
-            label: "被質疑・請重新回報",
+            label: "受到疑問・請重新回報",
             title: data?.tasks.find((t) => t.id === r.taskId)?.title ?? "任務",
             detail: r.dueAt ? `期限 ${dateTimeLabel(r.dueAt)}` : "請重新回報",
             href: reviewHref(pid, memberId, "notice", r.id),
@@ -662,7 +662,7 @@ export function PersonalDashboard({
                 refresh();
               }}
             >
-              模擬第一項未完工任務的截止前檢查
+              模擬第一項未完工任務的截止前回報
             </Button>
             <Button
               block
@@ -672,7 +672,7 @@ export function PersonalDashboard({
                 refresh();
               }}
             >
-              清除截止前檢查示意
+              清除截止前回報示意
             </Button>
           </details>
         )}

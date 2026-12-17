@@ -18,7 +18,7 @@ export function requiresReportNote(task: DashboardTask, recheck = false): boolea
 }
 export function reportTitle(task: DashboardTask, recheck = false): string {
   if (recheck) return "重新回報";
-  return task.noteRequired || task.deadlineCheck ? "截止前檢查" : "回報進度";
+  return task.noteRequired || task.deadlineCheck ? "截止前回報" : "回報進度";
 }
 export function personalHref(pid: string, memberId = "") {
   return `/p/${encodeURIComponent(pid)}/personal${pid === "demo" && memberId ? `?member=${encodeURIComponent(memberId)}` : ""}`;

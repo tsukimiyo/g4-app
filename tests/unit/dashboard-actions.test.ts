@@ -92,7 +92,7 @@ describe("actionItems", () => {
     });
     expect(items.map((i) => [i.urgency, i.label, i.title])).toEqual([
       ["danger", "回報已逾期", "逾期回報"],
-      ["danger", "被質疑・請重新回報", "畫流程圖"],
+      ["danger", "受到疑問・請重新回報", "畫流程圖"],
       ["warn", "該回報了", "快要回報"],
       ["info", "設定回報頻率", "「期中」2 項任務還沒設定回報頻率"],
     ]);

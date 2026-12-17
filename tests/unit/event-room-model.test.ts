@@ -62,7 +62,7 @@ describe("eventMarkers", () => {
       adoptedAt: "2026-12-13T10:00:00.000Z",
     });
     expect(eventMarkers(d, messages, nameOf)).toEqual([
-      { key: "red", index: 0, tone: "danger", text: "轉成紅色事件：AI 會提出方案，全組投票選一個" },
+      { key: "red", index: 0, tone: "danger", text: "轉為 AI 輔助協調：AI 會提出建議，由全組投票" },
       { key: "adopted", index: 1, tone: "ok", text: "全組過半選了方案「縮小範圍」" },
     ]);
   });
@@ -74,9 +74,9 @@ describe("eventMarkers", () => {
       status: "resolved",
     });
     expect(eventMarkers(d, messages, nameOf).map((m) => [m.key, m.index, m.text])).toEqual([
-      ["red", 0, "轉成紅色事件：AI 會提出方案，全組投票選一個"],
-      ["end-vote", 1, "柏翰 發起了結束事件投票"],
-      ["resolved", 2, "全組過半同意，事件結束"],
+      ["red", 0, "轉為 AI 輔助協調：AI 會提出建議，由全組投票"],
+      ["end-vote", 1, "柏翰 發起了結束協調投票"],
+      ["resolved", 2, "全組過半同意，協調已結束"],
     ]);
   });
   it("比所有訊息都早 → index -1", () => {

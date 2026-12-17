@@ -126,7 +126,7 @@ export function NewProjectForm({ displayName }: { displayName: string }) {
             <span className="font-bold">這是測試專題</span>
             <span className="block text-xs text-ink-muted">
               可以用時光機快轉時間，給 demo 和測試用。不要給受試者使用；建立後不能修改。
-              紅色事件逾時一樣會真的寄信給上面的助教 Email。
+              AI 輔助協調逾時仍會寄信通知助教。
             </span>
           </span>
         </label>

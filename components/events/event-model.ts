@@ -52,7 +52,7 @@ export function reasonText(reason: string): string {
 
 /** 倒數結束後會發生什麼 */
 export function deadlineLabel(event: Pick<Event, "severity">): string {
-  return event.severity === "red" ? "沒選出方案就寄信通知助教" : "沒協調完就轉成紅色事件";
+  return event.severity === "red" ? "沒選出方案就寄信通知助教" : "沒協調完就轉為 AI 輔助協調";
 }
 
 export type TaEmailState = NonNullable<CoordinationEvent["taEmailStatus"]>;

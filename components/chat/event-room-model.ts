@@ -19,18 +19,17 @@ export function eventMarkers(
   nameOf: (memberId: string) => string,
 ): EventMarker[] {
   const e = detail.event;
-  const red = e.severity === "red";
   const list: (Omit<EventMarker, "index"> & { at: string })[] = [];
   const add = (key: string, at: string | null, tone: EventMarker["tone"], text: string) => {
     if (at) list.push({ key, at, tone, text });
   };
-  add("red", e.redAt, "danger", "轉成紅色事件：AI 會提出方案，全組投票選一個");
+  add("red", e.redAt, "danger", "轉為 AI 輔助協調：AI 會提出建議，由全組投票");
   if (e.endVoteStartedAt && e.endVoteStartedBy) {
     add(
       "end-vote",
       e.endVoteStartedAt,
       "info",
-      `${nameOf(e.endVoteStartedBy)} 發起了${red ? "結束事件" : "協調結束"}投票`,
+      `${nameOf(e.endVoteStartedBy)} 發起了結束協調投票`,
     );
   }
   if (e.adoptedProposalId) {
@@ -43,10 +42,8 @@ export function eventMarkers(
     e.resolvedAt,
     "ok",
     e.adoptedProposalId
-      ? "採用方案的分工已送出，事件結束"
-      : red
-        ? "全組過半同意，事件結束"
-        : "全組過半同意，協調結束",
+      ? "採用方案的分工已送出，協調已結束"
+      : "全組過半同意，協調已結束",
   );
   add("emailed", e.emailedAt, "danger", "沒有在期限內選出方案，已寄信通知助教");
   return list

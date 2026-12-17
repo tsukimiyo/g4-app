@@ -31,18 +31,18 @@ export function EndVote({
           disabled={busy !== null}
           onClick={onStart}
         >
-          {red ? "我們自己解決了，發起結束投票" : "協調完了，發起結束投票"}
+          投票結束協調
         </Button>
       )}
       {detail.endVote && (
         <div className="rounded-card border border-line bg-surface p-3">
-          <p className="text-sm font-bold">{red ? "結束事件投票" : "協調結束投票"}</p>
+          <p className="text-sm font-bold">結束協調投票</p>
           <p className="mt-1 text-sm">
             同意 {detail.endVote.yes}・不同意 {detail.endVote.no}
             <span className="text-ink-muted">（要 {detail.endVote.needed} 人同意）</span>
           </p>
           {detail.endVote.passed && (
-            <p className="mt-1 text-sm text-ok">已過半，{red ? "事件結束" : "協調結束"}</p>
+            <p className="mt-1 text-sm text-ok">已過半，協調已結束</p>
           )}
           {can.voteEnd && (
             <div className="mt-2 flex gap-2">

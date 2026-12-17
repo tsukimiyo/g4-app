@@ -102,7 +102,7 @@ export function ProjectInfo({ pid, project }: { pid: string; project: Info }) {
   const info = [
     ["專題名稱", shown.title],
     ["最終截止", project.finalDeadline],
-    ["助教 Email", shown.taEmails.join("\n") || "還沒填，紅色事件和貢獻表都寄不出去"],
+    ["助教 Email", shown.taEmails.join("\n") || "尚未填寫，無法寄送協調通知及貢獻表"],
   ] as const;
   return (
     <>

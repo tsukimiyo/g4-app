@@ -67,8 +67,8 @@ export function reportStatusLabel(task: DashboardTask, now: Date = new Date()): 
   if (task.deadlineCheck) {
     const due = dateTimeLabel(task.nextReportAt, now);
     return task.reportOverdue
-      ? `截止前檢查已逾期 ${elapsedLabel(task.nextReportAt, now)}（${due}）`
-      : `截止前檢查 ${due}`;
+      ? `截止前回報已逾期 ${elapsedLabel(task.nextReportAt, now)}（${due}）`
+      : `截止前回報 ${due}`;
   }
   if (task.reportOverdue)
     return `回報已逾期 ${elapsedLabel(task.nextReportAt, now)}（應於 ${dateTimeLabel(task.nextReportAt, now)} 回報）`;
@@ -165,7 +165,7 @@ export function actionItems({
     items.push({
       key: `q:${q.reviewId}`,
       urgency: q.recheckDueAt ? "danger" : "warn",
-      label: q.recheckDueAt ? "被質疑・請重新回報" : "收到疑問",
+      label: q.recheckDueAt ? "受到疑問・請重新回報" : "收到疑問",
       title: q.taskTitle,
       detail: q.recheckDueAt
         ? `期限 ${dateTimeLabel(q.recheckDueAt, now)}`
@@ -190,7 +190,7 @@ export function actionItems({
       items.push({
         key: `overdue:${t.id}`,
         urgency: "danger",
-        label: t.deadlineCheck ? "截止前檢查已逾期" : "回報已逾期",
+        label: t.deadlineCheck ? "截止前回報已逾期" : "回報已逾期",
         title: t.title,
         detail: Number.isFinite(next)
           ? `已逾期 ${elapsedLabel(new Date(next).toISOString(), now)}（應於 ${dateTimeLabel(new Date(next).toISOString(), now)} 回報）`
@@ -202,7 +202,7 @@ export function actionItems({
       items.push({
         key: `due:${t.id}`,
         urgency: "warn",
-        label: t.deadlineCheck ? "截止前檢查" : "該回報了",
+        label: t.deadlineCheck ? "截止前回報" : "該回報了",
         title: t.title,
         detail: `${dateTimeLabel(new Date(next).toISOString(), now)} 回報`,
         href: links.report(t.id),

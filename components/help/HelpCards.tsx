@@ -27,7 +27,7 @@ export function HelpInboxCard({
           婉拒
         </Button>
         <Button block onClick={() => onAnswer("accepted")}>
-          接受
+          加入共同負責
         </Button>
       </div>
     </article>
@@ -62,7 +62,7 @@ export function HelpStatus({
             className="ml-auto text-xs font-bold text-ink underline"
             href={eventHref(pid, `help:${request.id}`)}
           >
-            查看事件
+            查看協調
           </Link>
         </>
       )}
@@ -93,7 +93,7 @@ export function LiveHelpInboxCard({
           婉拒
         </Button>
         <Button block disabled={busy} onClick={() => onAnswer("accept")}>
-          接受
+          加入共同負責
         </Button>
       </div>
     </article>
@@ -119,7 +119,7 @@ export function LiveHelpStatus({ request, help }: { request: LiveHelpItem; help:
               className="ml-auto text-xs underline"
               href={eventHref(request.projectId, request.eventId)}
             >
-              查看事件 ›
+              查看協調 ›
             </Link>
           )}
         </>

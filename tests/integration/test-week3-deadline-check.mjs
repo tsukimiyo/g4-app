@@ -57,7 +57,7 @@ try {
   assert.equal(Date.parse(first.data.checkin.period), week1, "提早回報第 7 天那一期，不用寫說明");
 
   m = await mine(B, flow);
-  assert.equal(Date.parse(m.nextReportAt), checkAt, "下一期是截止前檢查");
+  assert.equal(Date.parse(m.nextReportAt), checkAt, "下一期是截止前回報");
   assert.equal(m.deadlineCheck, true);
   assert.equal(m.noteRequired, false, "第 7 天那期還沒過，現在回報還算那一期");
   pass("Pre-deadline check is an extra period between routine ones; the card can show it ahead of time");
@@ -71,10 +71,10 @@ try {
   const toMorning = Math.ceil((specCheck - (14 * 60 + 59) * MIN + 5 * MIN - Date.now()) / MIN);
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: toMorning }), 200);
   const notes = async (kind) => check(await admin.from("notifications").select("member_id, title").eq("project_id", pid).eq("kind", kind).like("title", "%整理需求%"));
-  assert.deepEqual((await notes("report_due")).map((n) => n.title), ["「整理需求」今天要做截止前檢查"]);
+  assert.deepEqual((await notes("report_due")).map((n) => n.title), ["「整理需求」今天要做截止前回報"]);
   assert.deepEqual((await notes("report_overdue")).map((n) => n.title), []);
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 24 * 60 }), 200); // 隔天 09:05＝截止 + 9 小時 6 分
-  assert.deepEqual((await notes("report_overdue")).map((n) => n.title), ["「整理需求」昨天沒有做截止前檢查"]);
+  assert.deepEqual((await notes("report_overdue")).map((n) => n.title), ["「整理需求」昨天沒有做截止前回報"]);
   expect(await request(`/api/projects/${pid}/time-travel`, A, { minutes: 2 * 60 + 44 }), 200);
   assert.equal((await events()).length, 0, "截止 + 11 小時 50 分：還沒到");
   const t = await request(`/api/projects/${pid}/time-travel`, A, { minutes: 20 });
@@ -84,7 +84,7 @@ try {
   assert.ok(Date.now() - Date.parse(ev.startedAt) < 15 * MIN, "從截止 + 12 小時開始");
   const missed = await notes("report_missed");
   assert.deepEqual(missed.map((n) => n.member_id).sort(), [a, b].sort(), "通知全組");
-  assert.ok(missed.every((n) => n.title === "需要協調：「整理需求」沒有做截止前檢查"));
+  assert.ok(missed.every((n) => n.title === "需要協調：「整理需求」沒有做截止前回報"));
   // 補上（要寫說明）→ 事件結束
   expect(await request("/api/checkins", A, { taskId: spec, kind: "routine", progress: 50 }), 400, "CHECK_NOTE_REQUIRED");
   expect(await request("/api/checkins", A, { taskId: spec, kind: "routine", progress: 50, note: "週末補完" }), 201);
@@ -111,7 +111,7 @@ try {
   assert.equal(m.noteRequired, false, "同一期的補充回報不用再寫說明");
   const extra = await request("/api/checkins", B, { taskId: flow, kind: "routine", progress: 50 });
   expect(extra, 201);
-  assert.equal(Date.parse(extra.data.checkin.period), checkAt - shift, "還算截止前檢查那一期");
+  assert.equal(Date.parse(extra.data.checkin.period), checkAt - shift, "還算截止前回報那一期");
   pass("After the routine period passes, the next report is the check: a note is required; SQL and API agree");
 
   console.log("ALL WEEK 3 DEADLINE CHECK TESTS PASSED");

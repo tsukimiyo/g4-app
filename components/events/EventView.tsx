@@ -135,7 +135,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
           >
             ✓
           </span>
-          <h2 className="mt-4 text-xl font-bold">{red ? "事件已解決" : "協調結束"}</h2>
+          <h2 className="mt-4 text-xl font-bold">協調已結束</h2>
           <p className="mt-2 text-sm break-words text-ink-muted">
             「{task?.title ?? "任務"}」
             {event.adoptedProposalId
@@ -195,7 +195,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               !open ? "text-ink-muted" : red ? "text-danger" : "text-warn",
             )}
           >
-            {open ? (red ? "紅色事件" : "橘色事件") : "已結束"}・{statusText(event)}
+            {open ? (red ? "AI 輔助協調" : "團隊協調") : "已結束"}・{statusText(event)}
           </p>
           <h2 className="mt-1 text-lg font-bold break-words">{task?.title ?? "任務"}</h2>
           <p className="mt-1 text-sm break-words">{reasonText(event.reason)}</p>
@@ -221,7 +221,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
         {actError && <Banner tone="danger" title={actError} />}
 
         <section>
-          <SectionLabel>當事人</SectionLabel>
+          <SectionLabel>任務負責人</SectionLabel>
           <ul className="flex flex-wrap gap-3">
             {involved.map((m) => (
               <li key={m.id} className="flex items-center gap-1.5 text-sm">
@@ -327,7 +327,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="text-sm text-ink-muted">
                             {adopted ? "已採用" : `${votes} 票`}
-                            {mine && !adopted && "・我選這個"}
+                            {mine && !adopted && "・已支持此方案"}
                           </span>
                           {can.voteProposal && !mine && (
                             <Button
@@ -346,7 +346,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                                 )
                               }
                             >
-                              選這個
+                              支持此方案
                             </Button>
                           )}
                         </div>

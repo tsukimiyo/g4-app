@@ -36,7 +36,7 @@ export const POST = handle(async (req: Request) => {
       case "CHECKIN_REQUEST_CONFLICT": throw new ApiError(409, "CHECKIN_REQUEST_CONFLICT", "這次回報識別碼已被使用");
       case "CHECKIN_INVALID": throw new ApiError(400, "VALIDATION_FAILED", "回報內容不正確");
       // D (W3): 截止前檢查一定要寫近況說明（trigger week2_set_routine_period）
-      case "CHECK_NOTE_REQUIRED": throw new ApiError(400, "CHECK_NOTE_REQUIRED", "這次是截止前檢查，請寫一句還差哪些、來不來得及");
+      case "CHECK_NOTE_REQUIRED": throw new ApiError(400, "CHECK_NOTE_REQUIRED", "這次是截止前回報，請寫一句還差哪些、來不來得及");
       default: throw error;
     }
   }

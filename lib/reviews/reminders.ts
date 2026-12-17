@@ -199,12 +199,12 @@ function reminderText(
   if (deadlineCheck)
     return kind === "report_due"
       ? {
-          title: `「${title}」今天要做截止前檢查`,
+          title: `「${title}」今天要做截止前回報`,
           body: "截止日快到了。今天 23:59 前回報目前進度，並寫一句還差哪些、來不來得及。",
         }
       : {
-          title: `「${title}」昨天沒有做截止前檢查`,
-          body: "還沒有人做截止前檢查，記得補上。今天中午前沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
+          title: `「${title}」昨天沒有做截止前回報`,
+          body: "還沒有人做截止前回報，記得補上。今天中午前沒有補上，會通知全組協調。這則提醒只有負責人看得到。",
         };
   return kind === "report_due"
     ? {
@@ -338,10 +338,10 @@ async function remindMissedReports(db: Db, data: PassData): Promise<number> {
     sent += await notifyProject(db, m.projectId, {
       kind: "report_missed",
       title: m.deadlineCheck
-        ? `需要協調：「${m.title}」沒有做截止前檢查`
+        ? `需要協調：「${m.title}」沒有做截止前回報`
         : `需要協調：「${m.title}」一直沒有補回報`,
       body: m.deadlineCheck
-        ? "截止前檢查超過 12 小時還沒有人回報，需要有人出來協調。詳情在個人頁最上方。"
+        ? "截止前回報超過 12 小時還沒有人回報，需要有人出來協調。詳情在個人頁最上方。"
         : "超過回報時間又過了 24 小時，還是沒有人回報，需要有人出來協調。詳情在個人頁最上方。",
       link: `/p/${m.projectId}/personal`,
       // 不含時間：時光機快轉不會讓同一件事再通知一次；再回報一次之後才會有新的 key

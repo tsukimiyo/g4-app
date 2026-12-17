@@ -19,7 +19,7 @@ const reasonText: Record<DisplayCoordinationEvent["reason"], string> = {
   disputed: "重新回報後仍有疑問",
   missed: "未在期限內重新回報",
   report_missed: "回報逾期 24 小時，尚未補報",
-  check_missed: "截止前檢查逾期 12 小時，尚未回報",
+  check_missed: "截止前回報逾期 12 小時，尚未回報",
   deadline_passed: "任務逾期，尚未完工",
 };
 
@@ -134,11 +134,11 @@ function CoordinationCard({
           className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
         >
           {red
-            ? "查看 AI 方案"
+            ? "查看 AI 協調建議"
             : coordinating
               ? channelId
                 ? "前往協調聊天室"
-                : "查看事件"
+                : "查看協調"
               : "我來協調"}
         </Link>
       </div>
