@@ -2,6 +2,7 @@
 
 // 邀請組員：顯示邀請連結（沒有未過期的就產生一個）、複製／分享、已加入的人。owner：B（W1）
 import Link from "next/link";
+import { InviteQRCode } from "./InviteQRCode";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SectionLabel } from "@/components/nav/labels";
 import { AvatarList, Banner, Button, Card, Input, Note, buttonClass } from "@/components/ui";
@@ -144,6 +145,7 @@ export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: b
         ) : (
           notice && <Note>{notice}</Note>
         )}
+        {link && <InviteQRCode link={link} />}
       </Card>
 
       <SectionLabel>已加入{members.length > 0 ? `（${members.length} 人）` : ""}</SectionLabel>

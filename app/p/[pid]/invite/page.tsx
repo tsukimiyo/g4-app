@@ -1,6 +1,6 @@
 import { InvitePanel } from "./InvitePanel";
 
-// owner：B（W1）。QR code 在 12/2–12/6 加上（qrcode 套件，要先問過人類）。
+// owner：B（W1）。邀請 QR Code 由既有連結在瀏覽器端產生。
 export default async function Page({
   params,
   searchParams,

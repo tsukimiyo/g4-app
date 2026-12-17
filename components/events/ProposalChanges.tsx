@@ -19,9 +19,9 @@ export function ProposalChanges({ tasks, members }: Props) {
   return (
     <details className="mt-3 rounded-xl bg-surface-muted px-3">
       <summary className="cursor-pointer py-2.5 text-sm font-bold">
-        查看會改的任務（{tasks.length} 項）
+        查看更動（{tasks.length} 項）
       </summary>
-      <ul aria-label="會改的任務" className="divide-y divide-line border-t border-line">
+      <ul aria-label="任務更動" className="divide-y divide-line border-t border-line">
         {tasks.map((task) => {
           const label = KIND_LABEL[task.kind];
           const { before } = task;

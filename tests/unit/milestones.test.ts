@@ -7,6 +7,7 @@ import {
   milestoneProgressColor,
   dateLabel,
   selectActiveTasks,
+  groupMilestoneTasks,
 } from "@/components/milestone/milestone-summary";
 import mock from "@/mocks/milestones.json";
 import members from "@/mocks/members.json";
@@ -80,4 +81,28 @@ describe("milestone presentation", () => {
         endDate: "2026-12-04",
       }).success,
     ).toBe(false));
+});
+
+describe("groupMilestoneTasks", () => {
+  it("puts me first, preserves shared tasks, empty members and unassigned tasks", () => {
+    const people = [{ id: "a", displayName: "A" }, { id: "b", displayName: "B" }, { id: "c", displayName: "C" }];
+    const tasks = [
+      { id: "shared", assigneeIds: ["a", "b"] },
+      { id: "only-a", assigneeIds: ["a"] },
+      { id: "unassigned", assigneeIds: [] },
+      { id: "unknown", assigneeIds: ["missing"] },
+    ];
+    const groups = groupMilestoneTasks(tasks, people, "b");
+    expect(groups.map((g) => [g.label, g.tasks.map((t) => t.id)])).toEqual([
+      ["B", ["shared"]], ["A", ["shared", "only-a"]], ["C", []],
+      ["未知組員", ["unknown"]], ["未指派", ["unassigned"]],
+    ]);
+    expect(people.map((m) => m.id)).toEqual(["a", "b", "c"]);
+  });
+  it("keeps all members visible when no task exists", () => {
+    const people = [{ id: "a", displayName: "A" }];
+    expect(groupMilestoneTasks([], people)).toEqual([
+      { key: "member:a", label: "A", member: people[0], tasks: [] },
+    ]);
+  });
 });

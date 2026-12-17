@@ -48,3 +48,26 @@ export function milestoneProgressColor(percent: number) {
   const weight = ((p - low) / (high - low)) * 100;
   return `color-mix(in srgb, var(--color-progress-${low}), var(--color-progress-${high}) ${weight}%)`;
 }
+
+/** One group per member, including members with no tasks. Shared tasks appear in each group. */
+export function groupMilestoneTasks<
+  T extends { assigneeIds: readonly string[] },
+  M extends { id: string; displayName: string },
+>(tasks: readonly T[], members: readonly M[], meId?: string) {
+  const groups: { key: string; label: string; member: M | null; tasks: T[] }[] = [];
+  const ordered = [...members].sort((a, b) => Number(b.id === meId) - Number(a.id === meId));
+  for (const member of ordered) {
+    groups.push({
+      key: `member:${member.id}`,
+      label: member.displayName,
+      member,
+      tasks: tasks.filter((task) => task.assigneeIds.includes(member.id)),
+    });
+  }
+  const known = new Set(members.map((member) => member.id));
+  const unknown = tasks.filter((task) => task.assigneeIds.some((id) => !known.has(id)));
+  const unassigned = tasks.filter((task) => task.assigneeIds.length === 0);
+  if (unknown.length) groups.push({ key: "unknown", label: "未知組員", member: null, tasks: unknown });
+  if (unassigned.length) groups.push({ key: "unassigned", label: "未指派", member: null, tasks: unassigned });
+  return groups;
+}

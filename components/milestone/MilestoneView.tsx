@@ -2,11 +2,10 @@
 
 // owner: A | Week 2 Milestone list, creation and detail.
 import Link from "next/link";
-import { reviewHref } from "@/components/review/mock-review";
 import { useRouter } from "next/navigation";
 import { useProjectReadRefresh } from "./use-project-read-refresh";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Avatar, Banner, Button, Card, Field, Input, ProgressChip, Tag } from "@/components/ui";
+import { Banner, Button, Card, Field, Input, Tag } from "@/components/ui";
 import { CreateMilestoneInput, UpdateMilestoneInput, type Milestone } from "@/lib/schemas/week2";
 import { todayInTaipei } from "@/lib/time";
 import {
@@ -24,6 +23,7 @@ import {
   milestoneSummary,
   milestoneProgressColor,
 } from "./milestone-summary";
+import { MilestoneTaskList, type TaskView } from "./MilestoneTaskList";
 import { Week2DivisionActions } from "./Week2DivisionActions";
 
 function MilestoneCard({
@@ -302,65 +302,28 @@ function MilestoneDetail({
   milestone,
   tasks,
   members,
+  meId,
   today,
 }: {
   pid: string;
   milestone: Milestone;
   tasks: MilestoneTask[];
   members: MilestoneData["members"];
+  meId?: string;
   today: string;
 }) {
+  const [view, setView] = useState<TaskView>("task");
   return (
     <>
-      <div className="flex-1 px-5 py-2">
-        {tasks.length === 0 && <p className="py-5 text-sm text-ink-muted">尚未新增任務</p>}
-        {tasks.map((task) => (
-          <article key={task.id} className="relative space-y-2 border-b border-line py-3">
-            {
-              <Link
-                href={reviewHref(pid, "", "view", task.id)}
-                aria-label={`查看 ${task.title} 的回報`}
-                className="absolute inset-0 z-10 rounded-md focus-visible:outline-2 focus-visible:outline-brand"
-              />
-            }
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="min-w-0 break-words text-base font-bold">{task.title}</h2>
-              {task.progress === 100 ? (
-                <span className="text-sm text-ink-muted">完工</span>
-              ) : (
-                <ProgressChip value={task.progress} />
-              )}
-            </div>
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
-                {task.assigneeIds.length === 0 && (
-                  <span className="text-xs text-ink-muted">未指派</span>
-                )}
-                {task.assigneeIds.map((assignee) => {
-                  const member = members.find((item) => item.id === assignee);
-                  return member ? (
-                    <span key={assignee} className="flex items-center gap-1 text-xs text-ink-muted">
-                      <Avatar member={member} size="xs" />
-                      {member.displayName}
-                    </span>
-                  ) : (
-                    <span key={assignee} className="text-xs text-ink-muted">
-                      未知組員
-                    </span>
-                  );
-                })}
-              </div>
-              <span
-                className={`shrink-0 text-xs ${task.progress !== 100 && task.deadline <= today ? "font-bold text-danger" : "text-ink-muted"}`}
-              >
-                {task.progress !== 100 && task.deadline === today
-                  ? "今天截止"
-                  : dateLabel(task.deadline)}
-              </span>
-            </div>
-          </article>
-        ))}
-      </div>
+      <MilestoneTaskList
+        pid={pid}
+        tasks={tasks}
+        members={members}
+        meId={meId}
+        today={today}
+        view={view}
+        onViewChange={setView}
+      />
       {/* 12/9：固定在畫面下方（有專題導覽列時停在它上方），不用滑到底 */}
       <footer className="sticky bottom-[var(--project-nav-h,0px)] z-10 border-t border-line bg-surface px-5 py-3">
         <Week2DivisionActions pid={pid} mid={milestone.id} mockMilestone={milestone} />
@@ -527,6 +490,7 @@ export function MilestoneView({
           milestone={milestone}
           tasks={data.tasks.filter((task) => task.milestoneId === milestone.id)}
           members={data.members}
+          meId={data.meId ?? (demo ? data.members[3]?.id : undefined)}
           today={today}
         />
       )}
