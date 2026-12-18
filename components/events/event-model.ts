@@ -24,8 +24,8 @@ export function eventTitle(event: Event): string {
 export function statusText(event: Event): string {
   if (event.status === "emailed") return "已寄信通知助教";
   if (event.status === "resolved") return "已解決";
-  if (event.severity === "red") return "全組投票選一個方案";
-  return event.coordinatorId ? "協調中" : "等一位組員出面協調";
+  if (event.severity === "red") return "全組投票選一個提案";
+  return event.coordinatorId ? "主導協調中" : "等一位組員出面主導協調";
 }
 
 /** 倒數：「還剩 5 小時 12 分」；已經到期 = null */
@@ -52,7 +52,7 @@ export function reasonText(reason: string): string {
 
 /** 倒數結束後會發生什麼 */
 export function deadlineLabel(event: Pick<Event, "severity">): string {
-  return event.severity === "red" ? "沒選出方案就寄信通知助教" : "沒協調完就轉為 AI 輔助協調";
+  return event.severity === "red" ? "時間內沒解決就寄信通知助教" : "沒協調完就轉為 AI 輔助協調";
 }
 
 export type TaEmailState = NonNullable<CoordinationEvent["taEmailStatus"]>;
@@ -70,7 +70,7 @@ export function taEmailWarning(state: TaEmailState, overdue: boolean, adopted = 
     };
     return text[state];
   }
-  const text = adopted ? "分工沒送出，就會寄信給助教！" : "沒選出方案，就會寄信給助教！";
+  const text = adopted ? "分工沒送出，就會寄信給助教" : "時間內沒解決，就會寄信給助教";
   return state === "no_address" ? `${text}（還沒填 Email）` : text;
 }
 
@@ -115,7 +115,7 @@ export function proposalText(
   const dropped = text(proposal.dropped);
   return {
     label: text(proposal.templateLabel),
-    title: text(proposal.title) ?? `方案 ${index + 1}`,
+    title: text(proposal.title) ?? `提案 ${index + 1}`,
     body: text(proposal.summary),
     points: dropped ? [`這次不做：${dropped}`] : [],
   };

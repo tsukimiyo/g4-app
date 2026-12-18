@@ -752,8 +752,6 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
 
         {autosaveEnabled && (
           <p role="status" aria-live="polite" className={`text-xs ${saveStatusClass}`}>
-            {autosave.status === "saved" ? "✓ " : ""}
-
             {autosaveLabel(autosave.status)}
           </p>
         )}
@@ -824,7 +822,7 @@ function DivisionPage({ data, pid }: { data: LoadedDivision; pid: string }) {
       {submitted && (
         <section role="status" className="space-y-3 rounded-xl border border-ok bg-ok/10 p-4">
           <p className="text-sm font-semibold text-ok">
-            {isDemo ? "✓ Mock 測試：分工已送出確認" : "✓ 分工已成功送出全組確認"}
+            {isDemo ? "Mock 測試：分工已送出確認" : "分工已成功送出全組確認"}
           </p>
 
           {isDemo ? (

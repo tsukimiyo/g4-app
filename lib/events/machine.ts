@@ -4,14 +4,13 @@
 // 每次執行依序：
 // 1. 求助 24 小時沒人接受 → C 的 expire_week3_help（它自己開「求助沒人接」事件）
 // 2. 需要協調寫進 events：比對現在該有的事件（lib/rules/event-sync.ts）→ 新增／自動結束
-// 3. 橘色 24 小時沒結束 → 轉紅色（red_at = 開始 + 24 小時）、開事件聊天室（C 的 week3_event_channel）、通知全組
+// 3. 橘色 24 小時沒結束 → 轉紅色（red_at = 開始 + 24 小時）、開事件聊天室（C 的 week3_event_channel）；12/19 起不另外通知
 // 5. 紅色還沒有方案 → AI 提出 3 個方案（lib/events/agent.ts；有人協調過的先寫協調摘要，方案會參考）
 // 6. 方案過半採用、還沒有草稿（當時有人正在編輯分工）→ 再試一次建草稿
 // 4. 紅色 24 小時沒結束 → 寄信給助教（C 的 notifyWeek3Ta；12/13 起測試專題也真的寄）、通知全組
 // 每一步都用條件式更新或 C 的 RPC 內的鎖，重跑或同時跑都只會做一次。
 import "server-only";
 import { generateEventProposals, prepareAdoptedDraft, summarizeEvent } from "@/lib/events/agent";
-import { notifyProject } from "@/lib/notifications/notify";
 import { notifyWeek3Ta } from "@/lib/notifications/ta-email";
 import { deadlineEndsAt, loadPassData, type PassData } from "@/lib/reviews/reminders";
 import { EVENT_WINDOW_MS } from "@/lib/rules/event-rules";
@@ -332,14 +331,7 @@ async function turnRed(db: Db, now: number, projectId?: string): Promise<number>
     turned += 1;
     const channel = await db.rpc("week3_event_channel", { p_event_id: e.id });
     if (channel.error) throw channel.error;
-    const title = e.tasks?.title ?? "任務";
-    await notifyProject(db, e.project_id, {
-      kind: "event_red",
-      title: `需要協調：「${title}」轉紅色了`,
-      body: "24 小時內沒有協調完成，已經開了事件聊天室，接下來由 AI 提出方案、全組投票。再 24 小時沒解決會通知助教。",
-      link: `/p/${e.project_id}/events/${e.id}`,
-      dedupeKey: `event_red:${e.id}`,
-    });
+    // 12/19 組上決議：轉紅色不另外發通知，個人頁「需要處理」的卡片會變成紅色
   }
   return turned;
 }

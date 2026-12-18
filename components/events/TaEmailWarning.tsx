@@ -16,7 +16,6 @@ export function TaEmailWarning({
       role="alert"
       className="rounded-card bg-danger px-3 py-2 text-lg leading-snug font-bold text-surface"
     >
-      <span aria-hidden="true">⚠ </span>
       {taEmailWarning(state, overdue, adopted)}
     </p>
   );

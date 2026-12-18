@@ -140,7 +140,7 @@ export function InvitePanel({ pid, fromNew = false }: { pid: string; fromNew?: b
         </div>
         {notice === "已複製連結" ? (
           <p role="status" className="mt-2 text-sm font-semibold text-ok">
-            ✓ {notice}
+            {notice}
           </p>
         ) : (
           notice && <Note>{notice}</Note>

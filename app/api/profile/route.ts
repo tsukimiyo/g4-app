@@ -11,6 +11,12 @@ export const PUT = handle(async (req: Request) => {
     user_id: user.id, display_name: input.displayName, avatar_color: input.avatarColor,
   }, { onConflict: "user_id" }).select("*").single();
   if (error) throw error;
+  // 12/19：名字改成真實姓名，會顯示在貢獻表上 → 已加入的專題一起改
+  const members = await createAdminClient()
+    .from("members")
+    .update({ display_name: input.displayName })
+    .eq("user_id", user.id);
+  if (members.error) throw members.error;
   return json({ profile: Profile.parse({ userId: data.user_id, displayName: data.display_name,
     avatarColor: data.avatar_color, createdAt: data.created_at, updatedAt: data.updated_at }) });
 });

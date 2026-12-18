@@ -1,17 +1,18 @@
 "use client";
 
-// 加入專題：填顯示名稱 → POST /api/join/[code] → 導到 /p/[pid]。owner：B（W1）
+// 加入專題：填姓氏、名字 → POST /api/join/[code] → 導到 /p/[pid]。owner：B（W1）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Field } from "@/components/nav/labels";
-import { Banner, Button, Input, buttonClass } from "@/components/ui";
+import { NameFields } from "@/components/auth/NameFields";
+import { Banner, Button, buttonClass } from "@/components/ui";
 import { ApiClientError, postJson } from "@/lib/api-client";
+import { joinName, splitName } from "@/lib/person-name";
 import { JoinInput } from "@/lib/schemas/api";
 
 export function JoinForm({ code, initialName }: { code: string; initialName: string }) {
   const router = useRouter();
-  const [displayName, setDisplayName] = useState(initialName);
+  const [name, setName] = useState(() => splitName(initialName));
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,9 +20,9 @@ export function JoinForm({ code, initialName }: { code: string; initialName: str
   async function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
     setError(null);
-    const parsed = JoinInput.safeParse({ displayName: displayName.trim() });
-    if (!parsed.success) {
-      setFieldError("請填顯示名稱（20 字以內）");
+    const parsed = JoinInput.safeParse({ displayName: joinName(name.family, name.given) });
+    if (!parsed.success || !name.family.trim() || !name.given.trim()) {
+      setFieldError("請填姓氏和名字（合計 20 字以內）");
       return;
     }
     setFieldError(null);
@@ -70,15 +71,7 @@ export function JoinForm({ code, initialName }: { code: string; initialName: str
         </Link>
       ) : (
         <form onSubmit={onSubmit} noValidate>
-          <Field label="你的顯示名稱" htmlFor="displayName" error={fieldError}>
-            <Input
-              id="displayName"
-              autoComplete="nickname"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              aria-invalid={!!fieldError}
-            />
-          </Field>
+          <NameFields value={name} onChange={setName} error={fieldError} />
           <Button type="submit" block loading={busy} className="mt-2">
             加入
           </Button>

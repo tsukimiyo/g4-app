@@ -105,9 +105,9 @@ export function useEventRoom({
     ? null
     : red
       ? e.adoptedProposalId
-        ? "已選出方案，等分工草稿送出後事件就結束。"
+        ? "已選出提案，等分工草稿送出後事件就結束。"
         : allowAi
-          ? "@AI 可以重新提方案"
+          ? "@AI 可以重新提提案"
           : "這個聊天室關閉了 AI 讀取，AI 不會讀這裡的討論，也不能 @AI。"
       : !detail.endVote && !can.startEnd && coordinator
         ? `${coordinator} 協調完後，會發起投票，過半同意即結束協調。`
@@ -160,7 +160,7 @@ export function useEventRoom({
     panel,
     poll,
     markers: eventMarkers(detail, messages, nameOf),
-    placeholder: aiReady ? "輸入訊息（@AI 可以請 AI 重新提方案）" : "輸入訊息",
+    placeholder: aiReady ? "輸入訊息（@AI 可以請 AI 重新提提案）" : "輸入訊息",
   };
 }
 
@@ -177,7 +177,7 @@ export function EventMarkerRow({ marker }: { marker: EventMarker }) {
             : "bg-info-soft",
       )}
     >
-      📢 {marker.text}
+      {marker.text}
     </li>
   );
 }

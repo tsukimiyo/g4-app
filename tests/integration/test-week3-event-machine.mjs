@@ -85,13 +85,12 @@ try {
   const channel = check(await admin.from("channels").select("id, is_private").eq("event_id", reportRed.id).single());
   assert.equal(channel.is_private, false);
   const redNotes = check(await admin.from("notifications").select("member_id, title, link").eq("project_id", pid).eq("kind", "event_red").like("title", "%報告%"));
-  assert.deepEqual(redNotes.map((n) => n.member_id).sort(), [a, b].sort());
-  assert.equal(redNotes[0].link, `/p/${pid}/events/${reportRed.id}`);
+  assert.equal(redNotes.length, 0, "12/19 起轉紅色不另外通知");
   const redItem = (await coordination()).find((e) => e.taskTitle === "報告");
   assert.equal(redItem.severity, "red");
   assert.equal(Date.parse(redItem.deadlineAt), Date.parse(reportRed.red_at) + DAY, "紅色倒數到寄信");
   assert.equal((await travel(1)).turnedRed, 0, "重跑不會再轉一次");
-  pass("Orange for 24 hours turns red: red_at = start + 24h, event chat opened, everyone notified once");
+  pass("Orange for 24 hours turns red: red_at = start + 24h, event chat opened, no extra notification");
 
   // ---------- 紅色 24 小時 → 寄信給助教（12/13 起測試專題也真的寄，沒有模擬模式） ----------
   // 本機測試不設定寄信（不寄給真的收件人），所以要確認的是「沒有寄信設定就不會假裝寄出」；

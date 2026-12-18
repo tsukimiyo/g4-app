@@ -100,7 +100,7 @@ export function useContribReviewRoom({
   const panel = (
     <div className="space-y-2 border-b border-line bg-info-soft/40 px-4 py-3 text-sm">
       <p className="font-bold">
-        📋 期末貢獻表確認
+        期末貢獻表確認
         <span className="ml-1 font-normal text-ink-muted">
           {review.draft === null
             ? "・還沒有草稿"

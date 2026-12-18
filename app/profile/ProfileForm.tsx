@@ -1,14 +1,16 @@
 "use client";
 
-// 個人資料：名字、頭貼顏色 → PUT /api/profile。owner：B（spec-changes #33）
+// 個人資料：姓氏、名字、頭貼顏色 → PUT /api/profile。owner：B（spec-changes #33）
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { NameFields } from "@/components/auth/NameFields";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { Field } from "@/components/nav/labels";
 import { Avatar, Banner, Button, Input, cx } from "@/components/ui";
 import { ApiClientError, putJson } from "@/lib/api-client";
 import { AVATAR_COLORS } from "@/lib/avatar-colors";
+import { joinName, splitName } from "@/lib/person-name";
 import { SaveProfileInput } from "@/lib/schemas/week2";
 
 export function ProfileForm({
@@ -27,7 +29,8 @@ export function ProfileForm({
   color: string;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(displayName);
+  const [nameParts, setNameParts] = useState(() => splitName(displayName));
+  const name = joinName(nameParts.family, nameParts.given);
   const [color, setColor] = useState(initialColor);
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +40,8 @@ export function ProfileForm({
     ev.preventDefault();
     if (busy) return;
     const parsed = SaveProfileInput.safeParse({ displayName: name, avatarColor: color });
-    if (!parsed.success) {
-      setNameError("請填名字（20 字以內）");
+    if (!parsed.success || !nameParts.family.trim() || !nameParts.given.trim()) {
+      setNameError("請填姓氏和名字（合計 20 字以內）");
       return;
     }
     setNameError(null);
@@ -83,15 +86,7 @@ export function ProfileForm({
             ))}
           </div>
         </div>
-        <Field label="名字" htmlFor="name" error={nameError}>
-          <Input
-            id="name"
-            autoComplete="nickname"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={!!nameError}
-          />
-        </Field>
+        <NameFields value={nameParts} onChange={setNameParts} error={nameError} />
         <Field label="電子郵件" htmlFor="email">
           <Input id="email" type="email" value={email} disabled readOnly />
         </Field>

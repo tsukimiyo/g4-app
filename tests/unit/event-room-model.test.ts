@@ -63,7 +63,7 @@ describe("eventMarkers", () => {
     });
     expect(eventMarkers(d, messages, nameOf)).toEqual([
       { key: "red", index: 0, tone: "danger", text: "轉為 AI 輔助協調：AI 會提出建議，由全組投票" },
-      { key: "adopted", index: 1, tone: "ok", text: "全組過半選了方案「縮小範圍」" },
+      { key: "adopted", index: 1, tone: "ok", text: "全組過半選了提案「縮小範圍」" },
     ]);
   });
   it("結束投票與結束：誰發起、怎麼結束", () => {

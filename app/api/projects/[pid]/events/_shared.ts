@@ -53,7 +53,7 @@ export function eventRpcError(error: { message: string }): never {
   const messages: Record<string, string> = {
     EVENT_NOT_OPEN: "事件已結束或無法處理", EVENT_EXPIRED: "事件已超過處理期限", EVENT_WRONG_STAGE: "目前階段不能進行此操作",
     EVENT_ALREADY_CLAIMED: "已有組員出面協調", END_VOTE_ALREADY_STARTED: "已發起協調結束投票", END_VOTE_NOT_STARTED: "尚未發起協調結束投票",
-    VOTE_ALREADY_FINALIZED: "投票結果已確定", STALE_PROPOSAL_VERSION: "方案版本已更新，請重新整理",
+    VOTE_ALREADY_FINALIZED: "投票結果已確定", STALE_PROPOSAL_VERSION: "提案版本已更新，請重新整理",
   };
   if (error.message === "EVENT_NOT_FOUND") throw new ApiError(404, error.message, "找不到事件");
   if (error.message === "NOT_MEMBER") throw new ApiError(403, error.message, "你不是這個專題的組員");

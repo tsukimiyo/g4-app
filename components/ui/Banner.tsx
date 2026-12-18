@@ -6,11 +6,12 @@ import { cx } from "./cx";
 
 export type BannerTone = "warn" | "danger" | "ok" | "info";
 
-const tones: Record<BannerTone, { box: string; title: string; icon: string }> = {
-  warn: { box: "border-warn bg-warn-soft", title: "text-warn", icon: "⚠" },
-  danger: { box: "border-danger bg-danger-soft", title: "text-danger", icon: "!" },
-  ok: { box: "border-ok bg-ok-soft", title: "text-ok", icon: "✓" },
-  info: { box: "border-info bg-info-soft", title: "text-info", icon: "i" },
+// 12/19 組上決議：不放圖示（⚠、i 等），顏色就能分辨
+const tones: Record<BannerTone, { box: string; title: string }> = {
+  warn: { box: "border-warn bg-warn-soft", title: "text-warn" },
+  danger: { box: "border-danger bg-danger-soft", title: "text-danger" },
+  ok: { box: "border-ok bg-ok-soft", title: "text-ok" },
+  info: { box: "border-info bg-info-soft", title: "text-info" },
 };
 
 export type BannerProps = {
@@ -28,7 +29,6 @@ export function Banner({ tone, title, children, className }: BannerProps) {
       className={cx("rounded-card border px-3 py-2.5 text-sm leading-relaxed", t.box, className)}
     >
       <p className={cx("text-[13px] font-bold", t.title, children ? "mb-0.5" : undefined)}>
-        <span aria-hidden="true">{t.icon} </span>
         {title}
       </p>
       {children}

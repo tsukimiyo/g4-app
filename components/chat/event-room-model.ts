@@ -34,18 +34,18 @@ export function eventMarkers(
   }
   if (e.adoptedProposalId) {
     const i = e.aiProposals.findIndex((p) => p.id === e.adoptedProposalId);
-    const title = i >= 0 ? proposalText(e.aiProposals[i]!, i).title : "AI 方案";
-    add("adopted", e.adoptedAt, "ok", `全組過半選了方案「${title}」`);
+    const title = i >= 0 ? proposalText(e.aiProposals[i]!, i).title : "AI 提案";
+    add("adopted", e.adoptedAt, "ok", `全組過半選了提案「${title}」`);
   }
   add(
     "resolved",
     e.resolvedAt,
     "ok",
     e.adoptedProposalId
-      ? "採用方案的分工已送出，協調已結束"
+      ? "採用提案的分工已送出，協調已結束"
       : "全組過半同意，協調已結束",
   );
-  add("emailed", e.emailedAt, "danger", "沒有在期限內選出方案，已寄信通知助教");
+  add("emailed", e.emailedAt, "danger", "沒有在期限內選出提案，已寄信通知助教");
   return list
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .map(({ at, ...m }) => ({ ...m, index: markerIndex(messages, at) }));

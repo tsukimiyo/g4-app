@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiLabel } from "@/components/ui/AiLabel";
-import { Banner, Button, Card, Tag } from "@/components/ui";
+import { Banner, Button, buttonClass, Card, Tag } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import { todayInTaipei } from "@/lib/time";
 import { validateDivision } from "@/lib/rules/validate-division";
@@ -779,6 +779,23 @@ function DraftSession({
           >
             送出並生效
           </Button>
+          {!add && (
+            <Link
+              href={`${base}/division/edit?mode=add`}
+              className={buttonClass({ block: true, variant: "ghost" })}
+              onClick={(event) => {
+                if (
+                  busy ||
+                  importBusy ||
+                  autosave.saving ||
+                  (unsaved && !window.confirm("尚有未儲存的內容，確定離開？"))
+                )
+                  event.preventDefault();
+              }}
+            >
+              ＋ 新增任務
+            </Link>
+          )}
         </>
       )}
       {autosave.saving || autosave.dirty ? (

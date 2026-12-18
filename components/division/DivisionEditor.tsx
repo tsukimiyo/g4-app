@@ -297,7 +297,6 @@ export function DivisionEditor({
       {warnings.length > 0 ? (
         <div role="status" className="space-y-2 rounded-xl border border-warn bg-warn-soft p-3">
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span aria-hidden="true">⚠</span>
             {warnings.some((warning) => warning.code !== "MEMBER_NO_TASK")
               ? "分工不完整"
               : "分工提醒（仍可送出）"}

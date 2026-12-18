@@ -10,6 +10,7 @@ import { coordinationDisplayStage } from "./dashboard-model";
 import { DisputeHistory } from "@/components/events/DisputeHistory";
 import { TaEmailWarning } from "@/components/events/TaEmailWarning";
 import { eventHref } from "@/components/help/help-data";
+import { reviewHref } from "@/components/review/mock-review";
 import type { MockHelpCoordinationEvent } from "@/components/help/mock-help";
 
 type DisplayCoordinationEvent = CoordinationEvent | MockHelpCoordinationEvent;
@@ -84,7 +85,7 @@ function CoordinationCard({
         <div className="min-w-0 flex-1">
           <p className="break-words text-base font-bold">{event.taskTitle}</p>
           <p className="break-words text-xs text-ink-muted">
-            {event.milestoneName}・負責人 {owners}
+            {event.milestoneName}・任務負責人 {owners}
           </p>
         </div>
 
@@ -105,8 +106,8 @@ function CoordinationCard({
         {coordinating && (
           <span className="ml-1 text-xs font-medium text-ink-muted">
             {event.coordinatorId && memberNames?.get(event.coordinatorId)
-              ? `${memberNames.get(event.coordinatorId)} 協調中`
-              : "協調中"}
+              ? `${memberNames.get(event.coordinatorId)} 主導協調中`
+              : "主導協調中"}
           </span>
         )}
       </p>
@@ -114,8 +115,9 @@ function CoordinationCard({
       {"dispute" in event && event.dispute && <DisputeHistory entries={event.dispute} />}
 
       <div className="flex gap-2">
+        {/* 12/19：查看任務 → 這個任務的回報紀錄 */}
         <Link
-          href={`/p/${encodeURIComponent(pid)}/milestones/${encodeURIComponent(event.milestoneId)}`}
+          href={reviewHref(pid, "", "view", event.taskId)}
           className="flex min-h-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-bold"
         >
           查看任務
@@ -134,7 +136,7 @@ function CoordinationCard({
           className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
         >
           {red
-            ? "查看 AI 協調建議"
+            ? "查看 AI 提案"
             : coordinating
               ? channelId
                 ? "前往協調聊天室"

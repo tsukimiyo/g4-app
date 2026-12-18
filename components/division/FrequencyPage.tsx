@@ -16,6 +16,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Tag } from "@/components/ui/Tag";
+import { cx } from "@/components/ui/cx";
 
 import {
   canEditFrequency,
@@ -283,14 +284,22 @@ function FrequencyTaskCard({
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-xs">
         <p className="text-ink-muted">截止：{task.deadline}</p>
-        <span className="text-center text-ink-muted">
-          {editable ? `建議：${suggestedDays} 天` : ""}
+        {/* 12/19：目前設定跟系統建議一樣 → 灰色；不一樣 → 紅色 */}
+        <span
+          className={cx(
+            "text-center",
+            task.reportEveryDays !== null && task.reportEveryDays !== suggestedDays
+              ? "font-medium text-danger"
+              : "text-ink-muted",
+          )}
+        >
+          {editable ? `系統建議：${suggestedDays} 天` : ""}
         </span>
         <div className="text-right">
           {editable &&
             frequencyWindow &&
             (locked ? (
-              <span className="font-medium text-warn">🔒 已鎖定</span>
+              <span className="font-medium text-warn">已鎖定</span>
             ) : (
               <span className="font-medium tabular-nums text-warn">
                 設定剩餘 {formatFrequencyRemaining(frequencyWindow.expiresAt, now)}
@@ -449,7 +458,7 @@ function FrequencyTaskCard({
           {/* 預設選項立即儲存；自訂輸入確認後儲存。 */}
           {locked ? (
             <p role="status" className="text-xs font-medium text-ok">
-              <span aria-hidden="true">✓ </span>
+              
               {frequencyWindow?.autoApplied ? "已自動套用建議頻率" : "設定期限已過，無法再修改。"}
             </p>
           ) : saving ? (
@@ -458,7 +467,7 @@ function FrequencyTaskCard({
             </p>
           ) : saved && !dirty ? (
             <p role="status" className="text-xs font-medium text-ok">
-              <span aria-hidden="true">✓ </span>已儲存
+              已儲存
             </p>
           ) : null}
         </>

@@ -464,7 +464,7 @@ function ImportPage({ pid }: { pid: string }) {
               className="space-y-3 rounded-xl border border-ok bg-ok/5 p-4"
             >
               <div>
-                <h2 className="text-sm font-semibold text-ok">✓ 本機解析成功</h2>
+                <h2 className="text-sm font-semibold text-ok">本機解析成功</h2>
 
                 <p className="mt-1 text-xs text-ink-muted">尚未上傳至伺服器。</p>
               </div>

@@ -46,7 +46,7 @@ export function EventNotice({
       <div className="mt-1 flex items-end justify-between gap-3 text-sm">
         <span className="min-w-0 break-words">{hint}</span>
         <span className="flex-none font-bold underline">
-          {event.closed ? "看事件 ›" : red ? "看方案與投票 ›" : "看協調與投票 ›"}
+          {event.closed ? "看事件 ›" : red ? "看提案與投票 ›" : "看協調與投票 ›"}
         </span>
       </div>
     </Link>

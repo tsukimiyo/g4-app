@@ -69,7 +69,6 @@ export function useChatDraft({
   const [busy, setBusy] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
-  const [submitted, setSubmitted] = useState<{ draftId: string; mid: string } | null>(null);
 
   // 重新讀取分三種大小，只讀這次變動需要的；同時來好幾個通知時合併成一次，讀最大的那種
   const wanted = useRef(0);
@@ -170,7 +169,6 @@ export function useChatDraft({
 
   function startGenerate(mid: string) {
     setMessage(null);
-    setSubmitted(null);
     setSessionMid(mid);
     setOpen(true);
     setWantGenerate(true);
@@ -319,7 +317,7 @@ export function useChatDraft({
       {open && milestone && data && (
         <section
           aria-label="分工草稿"
-          className="relative z-10 max-h-[70dvh] space-y-3 overflow-y-auto border-b border-line bg-surface-muted px-4 pt-3 pb-4 shadow-lg"
+          className="relative z-10 max-h-[35dvh] space-y-3 overflow-y-auto border-b border-line bg-surface-muted px-4 pt-3 pb-4 shadow-lg"
         >
           <ChatDraftSession
             key={milestone.id}
@@ -335,10 +333,9 @@ export function useChatDraft({
             onGenerateEnd={onGenerateEnd}
             onBusyChange={setBusy}
             onUnsavedChange={setUnsaved}
-            onSubmitted={(draftId) => {
+            onSubmitted={() => {
               setOpen(false);
               setSessionMid(null);
-              setSubmitted({ draftId, mid: milestone.id });
               reload();
             }}
             onClosed={onClosed}
@@ -357,22 +354,6 @@ export function useChatDraft({
           >
             ×
           </button>
-        </div>
-      )}
-      {submitted && (
-        <div className="mx-4 mt-2 space-y-1 rounded-xl bg-ok-soft px-3 py-2 text-sm">
-          <p>已提交到「{nameOf(submitted.mid)}」</p>
-          <div className="flex gap-3 text-xs">
-            <Link
-              href={`${milestoneHref(pid, submitted.mid)}/division/frequency?draftId=${encodeURIComponent(submitted.draftId)}`}
-              className="font-medium underline"
-            >
-              看回報頻率（24 小時內可改） ›
-            </Link>
-            <button type="button" className="text-ink-muted" onClick={() => setSubmitted(null)}>
-              關閉
-            </button>
-          </div>
         </div>
       )}
     </>

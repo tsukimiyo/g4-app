@@ -34,6 +34,11 @@ export function ProjectInfo({ pid, project }: { pid: string; project: Info }) {
     e.preventDefault();
     if (saving) return;
     const input = UpdateProjectInput.safeParse({ title, taEmails: parseEmails(emails) });
+    // 12/19：助教信箱必填（寄期末貢獻表與互評）
+    if (input.success && input.data.taEmails.length === 0) {
+      setError("請至少填一個助教 Email");
+      return;
+    }
     if (!input.success) {
       setError(
         input.error.issues.some((i) => i.path[0] === "title")

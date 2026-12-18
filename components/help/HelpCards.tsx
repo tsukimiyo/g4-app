@@ -17,9 +17,9 @@ export function HelpInboxCard({
 }) {
   return (
     <article className="space-y-2 rounded-card border border-warn bg-warn-soft p-3">
-      <h3 className="break-words text-base font-bold">{name(request.requesterId)}需要協助</h3>
+      <h3 className="break-words text-base font-bold">「{request.taskTitle}」需要協助</h3>
       <p className="text-xs text-ink-muted">
-        {request.milestoneName}・{request.taskTitle}
+        {request.milestoneName}・負責人 {name(request.requesterId)}
       </p>
       <p className="whitespace-pre-wrap break-words text-sm">{request.content}</p>
       <div className="grid grid-cols-2 gap-2">
@@ -52,7 +52,7 @@ export function HelpStatus({
         <span className="text-ink-muted">◷ 求助詢問中</span>
       ) : outcome.kind === "accepted" ? (
         <span className="text-green-700">
-          ✓ {name(request.requesterId)}、{outcome.helperIds.map(name).join("、")}共同負責
+          {name(request.requesterId)}、{outcome.helperIds.map(name).join("、")}共同負責
         </span>
       ) : (
         <>
@@ -83,9 +83,9 @@ export function LiveHelpInboxCard({
 }) {
   return (
     <article className="space-y-2 rounded-card border border-warn bg-warn-soft p-3">
-      <h3 className="break-words text-base font-bold">{request.requesterName}需要協助</h3>
+      <h3 className="break-words text-base font-bold">「{request.taskTitle}」需要協助</h3>
       <p className="text-xs text-ink-muted">
-        {milestoneName}・{request.taskTitle}
+        {milestoneName}・負責人 {request.requesterName}
       </p>
       <p className="whitespace-pre-wrap break-words text-sm">{request.content}</p>
       <div className="grid grid-cols-2 gap-2">
@@ -110,7 +110,7 @@ export function LiveHelpStatus({ request, help }: { request: LiveHelpItem; help:
       {request.status === "pending" ? (
         <span className="text-ink-muted">◷ 求助詢問中</span>
       ) : request.status === "accepted" ? (
-        <span className="text-green-700">✓ {names ? `${names}共同負責` : "已有組員接受協助"}</span>
+        <span className="text-green-700">{names ? `${names}共同負責` : "已有組員接受協助"}</span>
       ) : (
         <>
           <span className="text-warn">已轉成協調事件</span>

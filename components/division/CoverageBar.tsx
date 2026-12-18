@@ -91,7 +91,7 @@ export function CoverageBar({ members }: CoverageBarProps) {
         {members.length === 0
           ? "目前沒有組員資料"
           : allAssigned
-            ? "✓ 所有組員皆已分配到工作"
+            ? "所有組員皆已分配到工作"
             : `尚有 ${unassignedCount} 位組員沒有分配到工作`}
       </p>
     </section>

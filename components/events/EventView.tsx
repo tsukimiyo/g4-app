@@ -139,7 +139,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
           <p className="mt-2 text-sm break-words text-ink-muted">
             「{task?.title ?? "任務"}」
             {event.adoptedProposalId
-              ? "已採用方案"
+              ? "已採用提案"
               : red
                 ? "全組過半同意結束事件"
                 : "全組過半同意結束協調"}
@@ -150,7 +150,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               href={`${base}/milestones/${encodeURIComponent(task.milestoneId)}/division/edit`}
               className={cx(buttonClass({ block: true }), "mt-8")}
             >
-              看採用方案的分工草稿
+              看採用提案的分工草稿
             </Link>
           )}
           <Link
@@ -234,11 +234,11 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
 
         {!red && (
           <section>
-            <SectionLabel>協調</SectionLabel>
+            <SectionLabel>主導協調</SectionLabel>
             {coordinator ? (
               <p className="flex items-center gap-1.5 text-sm">
                 <Avatar member={coordinator} size="sm" />
-                {coordinator.id === me.id ? "由我協調" : `${coordinator.displayName} 正在協調`}
+                {coordinator.id === me.id ? "由我主導協調" : `${coordinator.displayName} 主導協調中`}
               </p>
             ) : (
               <p className="text-sm text-ink-muted">還沒有人出面協調</p>
@@ -277,13 +277,13 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
 
         {red && (
           <section>
-            <SectionLabel>方案</SectionLabel>
+            <SectionLabel>AI 提案（共三個，需投票過半）</SectionLabel>
             {event.aiProposals.length === 0 ? (
-              <p className="text-sm text-ink-muted">AI 正在整理方案，好了會出現在這裡。</p>
+              <p className="text-sm text-ink-muted">AI 正在整理提案，好了會出現在這裡。</p>
             ) : (
               <>
                 <p className="mb-2 text-sm text-ink-muted">
-                  選一個方案，{detail.proposalVote.needed} 人選同一個就採用。
+                  選一個提案，{detail.proposalVote.needed} 人選同一個就採用。
                 </p>
                 <ul className="space-y-3">
                   {event.aiProposals.map((p, i) => {
@@ -305,9 +305,6 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            {text.label && (
-                              <p className="text-xs font-bold text-ink-muted">{text.label}</p>
-                            )}
                             <p className="font-bold break-words">{text.title}</p>
                           </div>
                           <AiLabel mock={MOCK_MODE} />
@@ -327,7 +324,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="text-sm text-ink-muted">
                             {adopted ? "已採用" : `${votes} 票`}
-                            {mine && !adopted && "・已支持此方案"}
+                            {mine && !adopted && "・已支持此提案"}
                           </span>
                           {can.voteProposal && !mine && (
                             <Button
@@ -346,7 +343,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                                 )
                               }
                             >
-                              支持此方案
+                              支持此提案
                             </Button>
                           )}
                         </div>
@@ -357,14 +354,14 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               </>
             )}
             {event.adoptedProposalId && !event.adoptedDraftId && open && (
-              <p className="mt-3 text-sm text-ink-muted">已選出方案，正在整理成新的分工草稿。</p>
+              <p className="mt-3 text-sm text-ink-muted">已選出提案，正在整理成新的分工草稿。</p>
             )}
             {detail.canSubmit && task?.milestoneId && (
               <Link
                 href={`${base}/milestones/${encodeURIComponent(task.milestoneId)}/division/edit`}
                 className={cx(buttonClass({ block: true }), "mt-3")}
               >
-                看採用方案的分工草稿
+                看採用提案的分工草稿
               </Link>
             )}
             {(can.startEnd || detail.endVote) && (

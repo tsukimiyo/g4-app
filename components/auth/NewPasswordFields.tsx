@@ -34,7 +34,7 @@ export function NewPasswordFields({
         htmlFor="confirm"
         hint={
           same ? (
-            <span className="text-ok">✓ 密碼相同</span>
+            <span className="text-ok">密碼相同</span>
           ) : confirm ? (
             "兩次輸入的密碼還不一樣"
           ) : undefined
