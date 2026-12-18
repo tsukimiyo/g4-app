@@ -229,7 +229,7 @@ export function MockReviewPage({
               disabled
               className="w-full rounded-lg bg-violet-700/70 p-3 text-sm font-bold text-white"
             >
-              我需要幫忙（即將開放）
+              我需要協助（即將開放）
             </button>
           </>
         ) : shown ? (

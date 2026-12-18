@@ -1,5 +1,8 @@
-// 寄給助教的附件：期末貢獻表＋互評（12/19 組上決議，一封信一個 HTML 附件）。owner：D
-// 純函式；測試：tests/unit/final-report.test.ts。內容都經過跳脫，組員填的文字不會變成 HTML。
+// 寄給助教的附件：期末貢獻表＋互評。owner：D
+// 12/19 組上決議：一封信、一個附件；第二次 12/19 回饋：不要用 HTML，貢獻表和互評一起畫成一張 PNG 圖片。
+// 這裡是純函式：把內容排成一行一行（finalReportLines），估計圖片高度（reportHeight），
+// 以及畫不出圖片時放進信件內文的純文字版（finalReportText）。真正畫圖在 final-report-image.tsx。
+// 測試：tests/unit/final-report.test.ts。
 import type {
   ContributionItem,
   ContributionMilestones,
@@ -23,13 +26,14 @@ export type FinalReportInput = {
 
 export const MISSED_PEER_TEXT = "這個人沒在時間內完成互評";
 
-const esc = (text: string) =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+/** 圖片上的一行（或一列） */
+export type ReportLine =
+  | {
+      kind: "meta" | "title" | "section" | "para" | "person" | "milestone" | "entry" | "muted";
+      text: string;
+    }
+  | { kind: "peerHead" }
+  | { kind: "peerRow"; who: string; score: string; comment: string; missed: boolean };
 
 /** 沒交互評的組員 */
 export function missedPeerReviewers(input: Pick<FinalReportInput, "members" | "peer">) {
@@ -37,74 +41,155 @@ export function missedPeerReviewers(input: Pick<FinalReportInput, "members" | "p
   return input.members.filter((m) => !submitted.has(m.id));
 }
 
-export function finalReportHtml(input: FinalReportInput): string {
+/** 貢獻表（人 → 里程碑 → 任務）＋互評（每個人收到的評分），由上到下 */
+export function finalReportLines(input: FinalReportInput): ReportLine[] {
   const names = new Map(input.members.map((m) => [m.id, m.displayName]));
   const missed = missedPeerReviewers(input);
   const count = (c: PeriodCount | undefined) => (c ? `${c.done}／${c.due}` : "—");
-
-  const contribution = input.members
-    .map((m) => {
-      const groups = personGroups(input.items, m.id, names, input.milestones);
-      const c = input.counts.get(m.id);
-      const body =
-        groups.length === 0
-          ? "<p class=muted>—</p>"
-          : groups
-              .map(
-                (g) =>
-                  `<h4>${esc(g.name)}</h4><ul>${g.entries
-                    .map(
-                      (e) =>
-                        `<li>${esc(entryText(e))}${e.done ? "" : "<span class=muted>（未完工）</span>"}${
-                          e.partners.length
-                            ? `<span class=muted>（與${esc(e.partners.join("、"))}一起）</span>`
-                            : ""
-                        }</li>`,
-                    )
-                    .join("")}</ul>`,
-              )
-              .join("");
-      return `<section><h3>${esc(m.displayName)}</h3>${body}<p class=muted>完成回報 ${count(
-        c?.reports,
-      )} 期・完成檢查 ${count(c?.reviews)} 次</p></section>`;
-    })
-    .join("");
-
-  const peer = input.members
-    .map((target) => {
-      const rows = input.members
-        .map((reviewer) => {
-          const r = input.peer.find(
-            (p) => p.reviewerId === reviewer.id && p.revieweeId === target.id,
-          );
-          const who = `${esc(reviewer.displayName)}${reviewer.id === target.id ? "（自評）" : ""}`;
-          return r
-            ? `<tr><td>${who}</td><td class=num>${r.score}</td><td>${esc(r.comment ?? "")}</td></tr>`
-            : `<tr><td>${who}</td><td class=num>—</td><td class=muted>${MISSED_PEER_TEXT}</td></tr>`;
-        })
-        .join("");
-      return `<section><h3>${esc(target.displayName)} 收到的互評</h3><table><thead><tr><th>評分的人</th><th>分數</th><th>評語</th></tr></thead><tbody>${rows}</tbody></table></section>`;
-    })
-    .join("");
-
-  const status =
-    input.finalKind === "confirmed"
-      ? "全組同意過半確認的貢獻表。"
-      : "3 天內沒有同意過半，以下是期限到時最新的貢獻表草稿（未經全組確認）。";
   const { course, teamName, title } = input.project;
-  return `<!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(teamName)} 期末貢獻表與互評</title>
-<style>body{font-family:sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.6}
-h1{font-size:20px}h2{font-size:17px;margin-top:32px;border-bottom:1px solid;padding-bottom:4px}h3{font-size:15px;margin:20px 0 4px}h4{font-size:14px;margin:8px 0 0}
-ul{margin:4px 0;padding-left:20px}.muted{color:gray}table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{border:1px solid silver;padding:4px 8px;text-align:left;vertical-align:top}.num{text-align:right;white-space:nowrap}</style></head>
-<body><p class=muted>${esc(course)}・${esc(teamName)}</p><h1>${esc(title)}</h1><p class=muted>${input.date} 產生</p>
-<h2>期末貢獻表</h2><p>${status}</p>${contribution}
-<h2>互評（0–10 分，只有助教看得到）</h2>${
-    missed.length
-      ? `<p>${esc(missed.map((m) => m.displayName).join("、"))}：${MISSED_PEER_TEXT}。</p>`
-      : "<p>全組都在期限內完成互評。</p>"
-  }${peer}
-</body></html>
-`;
+  const lines: ReportLine[] = [
+    { kind: "meta", text: `${course}・${teamName}` },
+    { kind: "title", text: title },
+    { kind: "meta", text: `${input.date} 產生` },
+    { kind: "section", text: "期末貢獻表" },
+    {
+      kind: "para",
+      text:
+        input.finalKind === "confirmed"
+          ? "全組同意過半確認的貢獻表。"
+          : "3 天內沒有同意過半，以下是期限到時最新的貢獻表草稿（未經全組確認）。",
+    },
+  ];
+  for (const m of input.members) {
+    lines.push({ kind: "person", text: m.displayName });
+    const groups = personGroups(input.items, m.id, names, input.milestones);
+    if (groups.length === 0) lines.push({ kind: "muted", text: "—" });
+    for (const g of groups) {
+      lines.push({ kind: "milestone", text: g.name });
+      for (const e of g.entries)
+        lines.push({
+          kind: "entry",
+          text:
+            entryText(e) +
+            (e.done ? "" : "（未完工）") +
+            (e.partners.length ? `（與${e.partners.join("、")}一起）` : ""),
+        });
+    }
+    const c = input.counts.get(m.id);
+    lines.push({
+      kind: "muted",
+      text: `完成回報 ${count(c?.reports)} 期・完成檢查 ${count(c?.reviews)} 次`,
+    });
+  }
+
+  lines.push(
+    { kind: "section", text: "互評（0–10 分，只有助教看得到）" },
+    {
+      kind: "para",
+      text: missed.length
+        ? `${missed.map((m) => m.displayName).join("、")}：${MISSED_PEER_TEXT}。`
+        : "全組都在期限內完成互評。",
+    },
+  );
+  for (const target of input.members) {
+    lines.push({ kind: "person", text: `${target.displayName} 收到的互評` }, { kind: "peerHead" });
+    for (const reviewer of input.members) {
+      const r = input.peer.find((p) => p.reviewerId === reviewer.id && p.revieweeId === target.id);
+      const who = `${reviewer.displayName}${reviewer.id === target.id ? "（自評）" : ""}`;
+      lines.push(
+        r
+          ? { kind: "peerRow", who, score: String(r.score), comment: r.comment ?? "", missed: false }
+          : { kind: "peerRow", who, score: "—", comment: MISSED_PEER_TEXT, missed: true },
+      );
+    }
+  }
+  return lines;
+}
+
+/** 畫不出圖片時放進信件內文的純文字版 */
+export function finalReportText(lines: readonly ReportLine[]): string {
+  return lines
+    .map((l) => {
+      switch (l.kind) {
+        case "section":
+          return `\n【${l.text}】`;
+        case "person":
+          return `\n${l.text}`;
+        case "milestone":
+          return `  ${l.text}`;
+        case "entry":
+          return `    ・${l.text}`;
+        case "muted":
+          return `  ${l.text}`;
+        case "peerHead":
+          return "  評分的人｜分數｜評語";
+        case "peerRow":
+          return `  ${l.who}｜${l.score}｜${l.comment}`;
+        default:
+          return l.text;
+      }
+    })
+    .join("\n");
+}
+
+// ---- 圖片的版面（畫圖與估高度共用，改一邊要一起改） ----
+
+export const REPORT_WIDTH = 900;
+export const REPORT_PADDING = 48;
+export const LINE_HEIGHT = 1.5;
+/** 互評表格的欄寬：評分的人、分數；評語用剩下的寬度 */
+export const PEER_COLUMNS = { who: 210, score: 70, cellPadding: 10 } as const;
+export const ENTRY_INDENT = 28;
+
+type TextKind = Exclude<ReportLine["kind"], "peerHead" | "peerRow">;
+/** 字級、上方間距、下方間距（px） */
+export const LINE_STYLE: Record<TextKind | "peer", { size: number; top: number; bottom: number }> =
+  {
+    meta: { size: 18, top: 0, bottom: 2 },
+    title: { size: 34, top: 4, bottom: 4 },
+    section: { size: 28, top: 36, bottom: 12 },
+    para: { size: 20, top: 0, bottom: 8 },
+    person: { size: 24, top: 22, bottom: 4 },
+    milestone: { size: 20, top: 8, bottom: 0 },
+    entry: { size: 20, top: 0, bottom: 0 },
+    muted: { size: 18, top: 4, bottom: 0 },
+    peer: { size: 18, top: 0, bottom: 0 },
+  };
+
+/** 字寬估計：中文、全形字一個字級寬，其他（英數）0.6 個字級寬，寧可估寬一點 */
+function textWidth(text: string, size: number): number {
+  let width = 0;
+  for (const ch of text) width += (ch.codePointAt(0) ?? 0) > 0x2e7f ? size : size * 0.6;
+  return width;
+}
+
+/** 這段文字在這個寬度內要幾行（換行常常不能剛好塞滿，留一點餘裕） */
+export function lineCount(text: string, size: number, width: number): number {
+  return Math.max(1, Math.ceil(textWidth(text, size) / (width * 0.92)));
+}
+
+/** 圖片高度：照版面估每一行的高度加起來，最後多留一點空白，免得最下面被切掉 */
+export function reportHeight(lines: readonly ReportLine[]): number {
+  const content = REPORT_WIDTH - REPORT_PADDING * 2;
+  const commentWidth =
+    content - PEER_COLUMNS.who - PEER_COLUMNS.score - PEER_COLUMNS.cellPadding * 6;
+  const peer = LINE_STYLE.peer;
+  const lineBox = (size: number) => Math.ceil(size * LINE_HEIGHT);
+  let height = REPORT_PADDING * 2 + 40;
+  for (const l of lines) {
+    if (l.kind === "peerHead") height += lineBox(peer.size) + PEER_COLUMNS.cellPadding;
+    else if (l.kind === "peerRow") {
+      const rows = Math.max(
+        lineCount(l.who, peer.size, PEER_COLUMNS.who - PEER_COLUMNS.cellPadding * 2),
+        lineCount(l.comment || " ", peer.size, commentWidth),
+      );
+      height += rows * lineBox(peer.size) + PEER_COLUMNS.cellPadding + 1;
+    } else {
+      const s = LINE_STYLE[l.kind];
+      const width = l.kind === "entry" ? content - ENTRY_INDENT : content;
+      height += s.top + s.bottom + lineCount(l.text, s.size, width) * lineBox(s.size);
+      if (l.kind === "section") height += 2; // 底線
+    }
+  }
+  return Math.ceil(height);
 }

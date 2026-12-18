@@ -18,7 +18,11 @@ const project = {
   is_test: true,
 };
 const send = smtp.send;
-const report = { html: "<p>貢獻表</p>", summary: "全組同意過半確認了貢獻表。" };
+const report = {
+  png: Buffer.from("png"),
+  text: "【期末貢獻表】\n王小明",
+  summary: "全組同意過半確認了貢獻表。",
+};
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_SECRET_KEY", "test-secret");
@@ -43,17 +47,28 @@ describe("助教連結", () => {
 });
 
 describe("emailTaFinalReport", () => {
-  it("寄給助教：一個 HTML 附件，內文有網頁版連結，同一個專題用同一個 Message-ID", async () => {
+  it("寄給助教：一個 PNG 附件，內文有網頁版連結，同一個專題用同一個 Message-ID", async () => {
     expect(await emailTaFinalReport(project, report)).toBe("sent");
     const body = send.mock.calls[0]![0];
     expect(body.messageId).toBe(`<g4-ta-final.${PID}@g4.example.com>`);
     expect(body.attachments).toEqual([
-      expect.objectContaining({ content: report.html, contentType: "text/html; charset=utf-8" }),
+      {
+        filename: "期末貢獻表與互評.png",
+        content: report.png,
+        contentType: "image/png",
+      },
     ]);
+    expect(body.text).not.toContain(report.text);
     expect(body.text).toContain(report.summary);
     expect(body.to).toEqual(["ta@example.com"]);
     expect(body.subject).toContain("（測試專題）");
     expect(body.text).toContain(`https://g4.example.com${taPath(PID)}`);
+  });
+  it("圖片畫不出來：沒有附件，純文字版放進內文", async () => {
+    expect(await emailTaFinalReport(project, { ...report, png: null })).toBe("sent");
+    const body = send.mock.calls[0]![0];
+    expect(body.attachments).toEqual([]);
+    expect(body.text).toContain(report.text);
   });
   it("沒有助教信箱、沒設定寄信就不呼叫", async () => {
     expect(await emailTaFinalReport({ ...project, ta_emails: [] }, report)).toBe("no_ta");

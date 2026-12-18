@@ -122,9 +122,22 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
   return (
     <main className="mx-auto min-h-dvh max-w-[480px] bg-surface text-ink">
       <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <Link href={back} aria-label="返回" className="text-2xl">
-          ‹
-        </Link>
+        {asking && !done ? (
+          // 12/19：按了「有疑問」也可以回去改選「沒問題」
+          <button
+            type="button"
+            aria-label="返回"
+            disabled={saving}
+            onClick={() => setAsking(false)}
+            className="text-2xl"
+          >
+            ‹
+          </button>
+        ) : (
+          <Link href={back} aria-label="返回" className="text-2xl">
+            ‹
+          </Link>
+        )}
         <div className="flex-1">
           <h1 className="text-2xl font-bold">
             {asking
@@ -222,7 +235,7 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                 className="block w-full rounded-lg bg-violet-700 p-3 text-center text-sm font-bold text-white"
                 href={`${reportHref(pid, notice.taskId)}&help=1`}
               >
-                我需要幫忙
+                我需要協助
               </Link>
             )}
           </>
@@ -279,14 +292,18 @@ export function LiveReviewPage({ pid, mode, item }: { pid: string; mode: string;
                   disabled={saving}
                   onChange={(e) => setQuestion(e.target.value)}
                 />
-                <Button
-                  block
-                  loading={saving}
-                  disabled={!question.trim()}
-                  onClick={() => void submit(question)}
-                >
-                  送出疑問
-                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="ghost" disabled={saving} onClick={() => setAsking(false)}>
+                    返回
+                  </Button>
+                  <Button
+                    loading={saving}
+                    disabled={!question.trim()}
+                    onClick={() => void submit(question)}
+                  >
+                    送出疑問
+                  </Button>
+                </div>
                 <AiQuestionLabel />
               </>
             )}

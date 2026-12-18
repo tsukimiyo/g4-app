@@ -317,7 +317,7 @@ export function useChatDraft({
       {open && milestone && data && (
         <section
           aria-label="分工草稿"
-          className="relative z-10 max-h-[35dvh] space-y-3 overflow-y-auto border-b border-line bg-surface-muted px-4 pt-3 pb-4 shadow-lg"
+          className="relative z-10 max-h-[55dvh] space-y-3 overflow-y-auto border-b border-line bg-surface-muted px-4 pt-3 pb-4 shadow-lg"
         >
           <ChatDraftSession
             key={milestone.id}

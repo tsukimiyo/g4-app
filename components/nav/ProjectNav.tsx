@@ -81,7 +81,14 @@ function ProjectNav({ pid, tab }: { pid: string; tab: ProjectTab }) {
   useEffect(() => void reloadNews(), [reloadNews]);
   useEffect(() => void reloadMessages(), [reloadMessages]);
   useLiveRefresh([{ table: "notifications", filter: `project_id=eq.${pid}` }], reloadNews);
-  useLiveRefresh([{ table: "messages", filter: `project_id=eq.${pid}` }], reloadMessages);
+  // 12/19：有新聊天室（自己被加進去）也要跳紅點
+  useLiveRefresh(
+    [
+      { table: "messages", filter: `project_id=eq.${pid}` },
+      { table: "channel_members", filter: `project_id=eq.${pid}` },
+    ],
+    reloadMessages,
+  );
 
   const base = `/p/${encodeURIComponent(pid)}`;
   return (

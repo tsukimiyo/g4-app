@@ -7,7 +7,12 @@
 // 只能在權限檢查之後呼叫（admin client）。
 import "server-only";
 import { loadMemberCounts } from "@/lib/contrib/counts";
-import { finalReportHtml, missedPeerReviewers } from "@/lib/contrib/final-report";
+import {
+  finalReportLines,
+  finalReportText,
+  missedPeerReviewers,
+} from "@/lib/contrib/final-report";
+import { finalReportPng } from "@/lib/contrib/final-report-image";
 import {
   finalReviewDeadline,
   initialList,
@@ -16,6 +21,7 @@ import {
   reviewRow,
 } from "@/lib/contrib/review";
 import { notifyProject } from "@/lib/notifications/notify";
+import { gmailSmtpConfig } from "@/lib/notifications/gmail-smtp";
 import { emailTaFinalReport } from "@/lib/notifications/ta-contribution-email";
 import type { TaContributionEmail } from "@/lib/schemas/week3-contribution-review";
 import type { PeerReviewEntry, PeerReviewState } from "@/lib/schemas/week4-peer-review";
@@ -193,8 +199,18 @@ async function closeOne(db: Db, projectId: string, now: number): Promise<boolean
       date: todayInTaipei(new Date(now)).replaceAll("-", "/"),
     } as const;
     missed = missedPeerReviewers(input).map((m) => m.displayName);
+    const lines = finalReportLines(input);
+    // 寄不出去（沒有助教信箱、沒有寄件設定）就不用畫圖（要下載字型）
+    const canSend = project.data.ta_emails.length > 0 && gmailSmtpConfig() !== null;
+    const png = canSend
+      ? await finalReportPng(lines).catch((err: unknown) => {
+          console.error("期末貢獻表圖片畫不出來，改寄純文字", err);
+          return null;
+        })
+      : null;
     taEmail = await emailTaFinalReport(project.data, {
-      html: finalReportHtml(input),
+      png,
+      text: finalReportText(lines),
       summary: [
         finalKind === "confirmed"
           ? "全組已同意過半確認期末貢獻表。"

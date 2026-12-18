@@ -30,8 +30,8 @@ type Message = {
   to: string[];
   subject: string;
   text: string;
-  /** 12/19：期末貢獻表與互評用一個 HTML 附件寄出 */
-  attachments?: { filename: string; content: string; contentType: string }[];
+  /** 12/19：期末貢獻表與互評用一個 PNG 附件寄出 */
+  attachments?: { filename: string; content: string | Buffer; contentType: string }[];
 };
 type SendResult =
   | { kind: "sent"; providerId: string }

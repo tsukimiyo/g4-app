@@ -154,8 +154,8 @@ describe("proposalText", () => {
 
 describe("taEmailWarning", () => {
   it("還沒到期：說會寄信給助教", () => {
-    expect(taEmailWarning("waiting", false)).toBe("時間內沒解決，就會寄信給助教");
-    expect(taEmailWarning("waiting", false, true)).toBe("分工沒送出，就會寄信給助教");
+    expect(taEmailWarning("waiting", false)).toBe("時間內沒解決就會寄信給助教");
+    expect(taEmailWarning("waiting", false, true)).toBe("分工沒送出就會寄信給助教");
   });
   it("寄不出去就照實說", () => {
     expect(taEmailWarning("no_address", false)).toContain("還沒填 Email");

@@ -18,7 +18,9 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid" | "cid">) => {
   const { member } = await requireMember(pid);
   const cid = id.parse(rawCid);
   const input = await parseBody(req, SendMessageInput);
-  const { data, error } = await createAdminClient().rpc("send_week2_message", {
+  const db = createAdminClient();
+  await assertNotArchived(db, pid, cid);
+  const { data, error } = await db.rpc("send_week2_message", {
     p_project_id: pid, p_channel_id: cid, p_member_id: member.id, p_content: input.content,
   });
   if (error) {
@@ -42,3 +44,19 @@ export const POST = handle(async (req: Request, ctx: Ctx<"pid" | "cid">) => {
   return json({ message: { id: m.id, projectId: m.project_id, channelId: m.channel_id,
     senderId: m.sender_id, content: m.content, createdAt: m.created_at } }, 201);
 });
+
+/**
+ * 12/19 組上決議：協調完（事件已解決或已寄信給助教）的事件聊天室封存成唯讀，組員不能再傳訊息。
+ * 只擋組員的訊息；系統通知照樣可以寫進去（所以不用 trigger）。
+ */
+async function assertNotArchived(db: ReturnType<typeof createAdminClient>, pid: string, cid: string) {
+  const { data: channel, error } = await db
+    .from("channels").select("event_id").eq("project_id", pid).eq("id", cid).maybeSingle();
+  if (error) throw error;
+  if (!channel?.event_id) return;
+  const { data: event, error: eventError } = await db
+    .from("events").select("resolved_at, emailed_at").eq("id", channel.event_id).maybeSingle();
+  if (eventError) throw eventError;
+  if (event && (event.resolved_at !== null || event.emailed_at !== null))
+    throw new ApiError(409, "CHANNEL_READ_ONLY", "協調已結束，這個聊天室已封存，只能查看");
+}

@@ -48,10 +48,14 @@ function TaskRow({
               ? "今天截止"
               : `截止 ${dateLabel(task.deadline)}`}
           </p>
-          {/* 12/19：下次回報 */}
-          <p className={`text-xs ${next?.reportOverdue ? "font-bold text-danger" : "text-ink-muted"}`}>
-            下次回報：{nextReportLabel(task, next)}
-          </p>
+          {/* 12/19：下次回報；完工的任務不用再回報，就不顯示 */}
+          {task.progress < 100 && (
+            <p
+              className={`text-xs ${next?.reportOverdue ? "font-bold text-danger" : "text-ink-muted"}`}
+            >
+              下次回報：{nextReportLabel(task, next)}
+            </p>
+          )}
           {showAssignees && (
             <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1">
               {task.assigneeIds.length === 0 && (
@@ -89,7 +93,6 @@ function TaskRow({
 }
 
 function nextReportLabel(task: MilestoneTask, next: ReportScheduleItem | undefined): string {
-  if (task.progress >= 100) return "已完工";
   if (task.reportEveryDays === null) return "還沒設定頻率";
   if (!next?.nextReportAt) return "—";
   const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" }).format(

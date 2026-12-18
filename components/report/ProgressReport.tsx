@@ -44,7 +44,7 @@ export function ProgressReport({
   memberId: string;
   kind: string;
   reviewId?: string;
-  /** ?help=1：直接打開「我需要幫忙」（被質疑頁的按鈕連過來） */
+  /** ?help=1：直接打開「我需要協助」（被質疑頁的按鈕連過來） */
   openHelp?: boolean;
 }) {
   const router = useRouter();
@@ -200,7 +200,7 @@ export function ProgressReport({
               // 12/8 決議：還沒設定回報頻率的任務不能回報（伺服器也會擋）
               <Banner tone="info" title="請先設定回報頻率">
                 <Link className="underline" href={frequencyHref(pid, data.task.milestoneId)}>
-                  前往我的回報排程
+                  前往我的回報頻率
                 </Link>
                 ，設定後就能回報。
               </Banner>

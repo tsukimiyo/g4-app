@@ -53,7 +53,12 @@ export async function loadPeople(pid: string): Promise<ChatPeople> {
 
 /** 聊天列表用的最新一則訊息；fromMe 時前端顯示「你」 */
 export type ChannelPreview = { sender: string; fromMe: boolean; text: string };
-export type ChannelRow = ChatChannel & { unread: number; latest: ChannelPreview | null };
+/** archived：協調完的事件聊天室（12/19：列表放在「封存」底下，唯讀） */
+export type ChannelRow = ChatChannel & {
+  unread: number;
+  latest: ChannelPreview | null;
+  archived: boolean;
+};
 
 function preview(
   m: Pick<ChatMessage, "senderId" | "content" | "file"> | undefined,
@@ -75,6 +80,7 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
       mockChannels.map((c) => ({ ...c, activityAt: (mockMessages[c.id] ?? []).at(-1)?.createdAt })),
     ).map(({ activityAt: _activityAt, ...c }) => ({
       ...c,
+      archived: !!c.event && mockClosedEvents.has(c.event.id),
       latest: preview((mockMessages[c.id] ?? []).at(-1), people),
       unread: isMuted(c.id)
         ? 0
@@ -111,6 +117,7 @@ export async function loadChannels(pid: string): Promise<ChannelRow[]> {
     isDefault: c.is_default,
     createdAt: c.created_at,
     last: c.messages[0],
+    archived: !!c.event_id && !!events.get(c.event_id)?.closed,
   }));
   const rows = await Promise.all(
     channels.map(async ({ createdAt, last, ...channel }) => {
@@ -160,7 +167,10 @@ async function myMemberId(pid: string): Promise<string | null> {
   return data?.id ?? null;
 }
 
-/** 導覽列用：所有聊天室的未讀總數；讀不到時當成 0。只要兩個查詢，不用載入整個聊天室列表 */
+/**
+ * 導覽列用：所有聊天室的未讀總數；讀不到時當成 0。只要兩、三個查詢，不用載入整個聊天室列表。
+ * 12/19：新建、還沒點開過的聊天室（還沒有別人的訊息）也算一則，聊天的圖示才會跳紅點。
+ */
 export async function countUnreadMessages(pid: string): Promise<number> {
   try {
     if (MOCK_MODE) return (await loadChannels(pid)).reduce((sum, c) => sum + c.unread, 0);
@@ -168,19 +178,53 @@ export async function countUnreadMessages(pid: string): Promise<number> {
     const db = createClient();
     const [me, channels] = await Promise.all([
       myMemberId(pid),
-      db.from("channels").select("id").eq("project_id", pid),
+      db.from("channels").select("id, created_at").eq("project_id", pid),
     ]);
     const open = (channels.data ?? []).filter((c) => !isMuted(c.id));
     if (!me || open.length === 0) return 0;
+    const fresh = open.filter((c) => isNewRoom(pid, c.id, c.created_at)).map((c) => c.id);
+    const [{ count }, withMessages] = await Promise.all([
+      db
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", pid)
+        .neq("sender_id", me)
+        .or(unreadFilter(open.map((c) => ({ id: c.id, since: lastRead(c.id) })))),
+      fresh.length
+        ? db.from("messages").select("channel_id").in("channel_id", fresh).neq("sender_id", me)
+        : Promise.resolve({ data: [] as { channel_id: string }[] }),
+    ]);
+    // 新聊天室裡已經有別人的訊息：上面的未讀數已經算到了，不重複算
+    const counted = new Set((withMessages.data ?? []).map((m) => m.channel_id));
+    return (count ?? 0) + fresh.filter((cid) => !counted.has(cid)).length;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 個人頁「前往協調聊天室」的紅點：這間聊天室有別人的新訊息，或是新建之後還沒點開過。讀不到時當成沒有。
+ */
+export async function hasChannelNews(pid: string, cid: string): Promise<boolean> {
+  try {
+    if (MOCK_MODE || isMuted(cid)) return false;
+    assertId(pid, cid);
+    const db = createClient();
+    const [me, channel] = await Promise.all([
+      myMemberId(pid),
+      db.from("channels").select("created_at").eq("project_id", pid).eq("id", cid).maybeSingle(),
+    ]);
+    if (!me || !channel.data) return false;
+    if (isNewRoom(pid, cid, channel.data.created_at)) return true;
     const { count } = await db
       .from("messages")
       .select("id", { count: "exact", head: true })
-      .eq("project_id", pid)
+      .eq("channel_id", cid)
       .neq("sender_id", me)
-      .or(unreadFilter(open.map((c) => ({ id: c.id, since: lastRead(c.id) }))));
-    return count ?? 0;
+      .gt("created_at", lastRead(cid));
+    return (count ?? 0) > 0;
   } catch {
-    return 0;
+    return false;
   }
 }
 
@@ -411,6 +455,33 @@ export function rememberRead(cid: string, createdAt: string) {
     localStorage.setItem(readKey(cid), createdAt);
   } catch {
     // 存不了就只是未讀數不準，不影響聊天
+  }
+}
+
+// 新聊天室：這台裝置從來沒點開過、也沒讀過訊息的聊天室。只算這台裝置第一次算紅點之後才建立的，
+// 免得剛更新時，以前就有、但從沒點開的聊天室全部變成「新的」
+const openedKey = (cid: string) => `g4-app:chat:opened:${cid}`;
+const newSinceKey = (pid: string) => `g4-app:chat:new-since:${pid}`;
+
+export function rememberOpened(cid: string) {
+  try {
+    localStorage.setItem(openedKey(cid), "1");
+  } catch {
+    // 存不了就只是紅點不準
+  }
+}
+
+function isNewRoom(pid: string, cid: string, createdAt: string): boolean {
+  try {
+    if (localStorage.getItem(openedKey(cid)) || localStorage.getItem(readKey(cid))) return false;
+    let since = localStorage.getItem(newSinceKey(pid));
+    if (!since) {
+      since = new Date().toISOString();
+      localStorage.setItem(newSinceKey(pid), since);
+    }
+    return Date.parse(createdAt) > Date.parse(since);
+  } catch {
+    return false;
   }
 }
 

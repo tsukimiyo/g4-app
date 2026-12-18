@@ -251,7 +251,7 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
                 disabled={busy !== null}
                 onClick={() => act("claim", run({ action: "claim" }))}
               >
-                我來協調
+                我來主導協調
               </Button>
             )}
             <div className="mt-3 space-y-3">
@@ -282,9 +282,6 @@ export function EventView({ pid, eid, mock }: { pid: string; eid: string; mock?:
               <p className="text-sm text-ink-muted">AI 正在整理提案，好了會出現在這裡。</p>
             ) : (
               <>
-                <p className="mb-2 text-sm text-ink-muted">
-                  選一個提案，{detail.proposalVote.needed} 人選同一個就採用。
-                </p>
                 <ul className="space-y-3">
                   {event.aiProposals.map((p, i) => {
                     const text = proposalText(p, i);

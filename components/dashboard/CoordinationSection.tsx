@@ -3,8 +3,10 @@
 // owner: D（12/8 組上決議）| 個人頁最上方的「需要協調」：橘色倒數 24 小時，過了轉紅色（Agent 介入）。
 // Week 3 正式事件依後端 severity 與 deadlineAt 呈現；舊 Mock 沒有事件 ID。
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CoordinationEvent } from "@/lib/schemas/week2-coordination";
+import { hasChannelNews } from "@/components/chat/chat-data";
+import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
 import { projectNow } from "@/components/time-machine/project-clock";
 import { coordinationDisplayStage } from "./dashboard-model";
 import { DisputeHistory } from "@/components/events/DisputeHistory";
@@ -36,6 +38,22 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
+/** 12/19：協調聊天室有新訊息或還沒點開過 → 按鈕前面加紅點 */
+function useChannelNews(pid: string, channelId: string | null) {
+  const [news, setNews] = useState(false);
+  const reload = useCallback(
+    () => (channelId ? hasChannelNews(pid, channelId) : Promise.resolve(false)).then(setNews),
+    [pid, channelId],
+  );
+  useEffect(() => void reload(), [reload]);
+  useLiveRefresh(
+    channelId ? [{ table: "messages", filter: `channel_id=eq.${channelId}` }] : [],
+    reload,
+    { enabled: channelId !== null },
+  );
+  return news;
+}
+
 export function CoordinationCard({
   pid,
   event,
@@ -54,6 +72,8 @@ export function CoordinationCard({
   const red = stage.escalated;
   const coordinating = Boolean(event.coordinatorId);
   const channelId = "channelId" in event ? (event.channelId ?? null) : null;
+  const toChat = !red && coordinating && channelId !== null;
+  const chatNews = useChannelNews(pid, toChat ? channelId : null);
   const tone = red
     ? {
         box: "border-danger bg-danger-soft",
@@ -135,13 +155,17 @@ export function CoordinationCard({
           }
           className="flex min-h-10 flex-1 items-center justify-center rounded-lg bg-ink px-2 text-sm font-bold text-surface"
         >
+          {toChat && chatNews && (
+            <span aria-hidden="true" className="mr-1.5 size-2 flex-none rounded-full bg-danger" />
+          )}
+          {toChat && chatNews && <span className="sr-only">有新訊息，</span>}
           {red
             ? "查看 AI 提案"
             : coordinating
               ? channelId
                 ? "前往協調聊天室"
                 : "查看協調"
-              : "我來協調"}
+              : "我來主導協調"}
         </Link>
       </div>
     </article>

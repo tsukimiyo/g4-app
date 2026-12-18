@@ -27,6 +27,7 @@ import {
   loadChannel,
   loadMessages,
   loadPeople,
+  rememberOpened,
   rememberRead,
   sendFile,
   sendMessage,
@@ -114,6 +115,10 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
   useEffect(() => {
     if (ready && lastAt) rememberRead(cid, lastAt);
   }, [cid, lastAt, ready]);
+  // 點開過就不再是「新聊天室」（導覽列與個人頁的紅點）
+  useEffect(() => {
+    if (ready) rememberOpened(cid);
+  }, [cid, ready]);
 
   // 原本就在最底下（或剛傳出去）才捲到底，往上看舊訊息時不打斷
   useLayoutEffect(() => {
@@ -220,6 +225,8 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
     people: room?.people ?? null,
     messageCount: messages.length,
   });
+  // 12/19：協調完的事件聊天室封存成唯讀（聊天列表放在「封存」底下）
+  const archived = room?.channel.event?.closed ?? false;
   // 比已載入的訊息更早發生的事件標記：還有更早的訊息沒載入時先不顯示（位置會錯）
   const markersAt = (index: number) =>
     eventRoom.markers.filter((m) => m.index === index && (index >= 0 || !hasMore));
@@ -238,7 +245,13 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
         right={
           room && (
             <>
-              {contrib.active === null ? null : contrib.active ? contrib.button : draft.button}
+              {contrib.active === null
+                ? null
+                : contrib.active
+                  ? contrib.button
+                  : archived
+                    ? null
+                    : draft.button}
               <Link
                 href={`/p/${encodeURIComponent(pid)}/chat/${encodeURIComponent(cid)}/settings`}
                 aria-label="聊天室設定"
@@ -308,52 +321,58 @@ export function ChatRoom({ pid, cid }: { pid: string; cid: string }) {
             </ol>
           </div>
           {sendError && <Banner tone="danger" title={sendError} className="mx-4 mb-2" />}
-          <form
-            onSubmit={submit}
-            className="flex items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-          >
-            {FILES_READY && (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = ""; // 同一個檔案可以再選一次
-                    if (file) void upload(file);
-                  }}
-                />
-                <button
-                  type="button"
-                  aria-label="傳送檔案"
-                  disabled={sending}
-                  onClick={() => fileRef.current?.click()}
-                  className="grid size-10 flex-none cursor-pointer place-items-center rounded-full border border-line disabled:cursor-default disabled:opacity-45"
-                >
-                  <PaperclipIcon />
-                </button>
-              </>
-            )}
-            <input
-              aria-label="訊息"
-              placeholder={eventRoom.placeholder}
-              autoComplete="off"
-              enterKeyHint="send"
-              maxLength={4000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className={`${inputClass} min-w-0 flex-1`}
-            />
-            <button
-              type="submit"
-              aria-label="傳送"
-              disabled={sending || !text.trim()}
-              className="grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-brand text-brand-ink disabled:cursor-default disabled:opacity-45"
+          {archived ? (
+            <p className="border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-sm text-ink-muted">
+              協調已結束，這個聊天室已封存，只能查看。
+            </p>
+          ) : (
+            <form
+              onSubmit={submit}
+              className="flex items-center gap-2 border-t border-line px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
             >
-              <SendIcon />
-            </button>
-          </form>
+              {FILES_READY && (
+                <>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = ""; // 同一個檔案可以再選一次
+                      if (file) void upload(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label="傳送檔案"
+                    disabled={sending}
+                    onClick={() => fileRef.current?.click()}
+                    className="grid size-10 flex-none cursor-pointer place-items-center rounded-full border border-line disabled:cursor-default disabled:opacity-45"
+                  >
+                    <PaperclipIcon />
+                  </button>
+                </>
+              )}
+              <input
+                aria-label="訊息"
+                placeholder={eventRoom.placeholder}
+                autoComplete="off"
+                enterKeyHint="send"
+                maxLength={4000}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                className={`${inputClass} min-w-0 flex-1`}
+              />
+              <button
+                type="submit"
+                aria-label="傳送"
+                disabled={sending || !text.trim()}
+                className="grid size-10 flex-none cursor-pointer place-items-center rounded-full bg-brand text-brand-ink disabled:cursor-default disabled:opacity-45"
+              >
+                <SendIcon />
+              </button>
+            </form>
+          )}
         </>
       )}
     </main>

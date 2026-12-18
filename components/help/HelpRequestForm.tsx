@@ -95,7 +95,7 @@ export function HelpRequestForm({
             maxLength={500}
             value={content}
             disabled={saving}
-            placeholder="簡述目前困難，或需要組員幫的部分"
+            placeholder="簡述目前困難，或需要組員協助的部分"
             onChange={(e) => setContent(e.target.value)}
           />
         </Field>

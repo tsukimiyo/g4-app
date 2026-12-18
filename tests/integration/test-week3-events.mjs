@@ -40,8 +40,8 @@ try {
   r = await action(orange, mate, { action: "vote_end", choice: "yes" }); expect(r, 200); assert.equal(r.data.event.resolvedAt, null);
   r = await action(orange, third, { action: "vote_end", choice: "yes" }); expect(r, 200); assert.equal(r.data.event.status, "resolved");
   expect(await action(orange, owner, { action: "vote_end", choice: "yes" }), 409, "EVENT_NOT_OPEN");
-  // 12/13：事件結束後聊天室照樣可以用
-  expect(await request(`/api/projects/${pid}/channels/${ch.id}/messages`, owner, { content: "still open" }), 201);
+  // 12/19：協調完的事件聊天室封存成唯讀（取代 12/13「照樣可以用」）
+  expect(await request(`/api/projects/${pid}/channels/${ch.id}/messages`, owner, { content: "still open" }), 409, "CHANNEL_READ_ONLY");
   // 12/13：聊天室成員可以隨時開關 AI 讀取，會用自己的名義留一句話
   const aiPath = `/api/projects/${pid}/channels/${ch.id}`;
   expect(await request(aiPath, outsider, { allowAi: false }, "PATCH"), 403, "NOT_MEMBER");
@@ -55,7 +55,7 @@ try {
   expect(await request(aiPath, owner, { allowAi: true }, "PATCH"), 200);
   const expired = await create({ started_at: new Date(Date.now()-25*3600000).toISOString() });
   expect(await action(expired, mate, { action: "claim" }), 409, "EVENT_EXPIRED");
-  pass("Initiator vote, changing votes, strict majority, chat usable after closing, expired orange");
+  pass("Initiator vote, changing votes, strict majority, chat read-only after closing, expired orange");
   const unclaimedRed = await create({ started_at: new Date(Date.now()-25*3600000).toISOString(), red_at: new Date(Date.now()-3600000).toISOString() });
   const noCoordChannel = check(await admin.rpc("week3_event_channel", {p_event_id:unclaimedRed.id}));
   assert.equal(check(await admin.rpc("week3_event_channel", {p_event_id:unclaimedRed.id})),noCoordChannel);

@@ -70,7 +70,7 @@ export function taEmailWarning(state: TaEmailState, overdue: boolean, adopted = 
     };
     return text[state];
   }
-  const text = adopted ? "分工沒送出，就會寄信給助教" : "時間內沒解決，就會寄信給助教";
+  const text = adopted ? "分工沒送出就會寄信給助教" : "時間內沒解決就會寄信給助教";
   return state === "no_address" ? `${text}（還沒填 Email）` : text;
 }
 
