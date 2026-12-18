@@ -13,7 +13,7 @@ import { eventHref } from "@/components/help/help-data";
 import { reviewHref } from "@/components/review/mock-review";
 import type { MockHelpCoordinationEvent } from "@/components/help/mock-help";
 
-type DisplayCoordinationEvent = CoordinationEvent | MockHelpCoordinationEvent;
+export type DisplayCoordinationEvent = CoordinationEvent | MockHelpCoordinationEvent;
 
 const reasonText: Record<DisplayCoordinationEvent["reason"], string> = {
   help_unanswered: "求助無人接手",
@@ -36,7 +36,7 @@ function useNow(intervalMs = 1000) {
   return now;
 }
 
-function CoordinationCard({
+export function CoordinationCard({
   pid,
   event,
   shiftMinutes,

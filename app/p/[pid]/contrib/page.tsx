@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import { ContribView } from "@/components/contrib/ContribView";
-import { buildContributions } from "@/components/contrib/contrib-model";
 import { LiveRefresh } from "@/components/nav/LiveRefresh";
 import { MOCK_MODE, mockMembers, mockTasks } from "@/lib/mock-mode";
 import { mockMe } from "@/lib/mock-week2";
@@ -8,7 +7,7 @@ import { loadActiveTasks } from "@/lib/project-work";
 import { id as idSchema } from "@/lib/schemas/common";
 import { createClient } from "@/lib/supabase/server";
 
-// owner：B（W2）
+// owner：B（W2）｜12/19（D）：貢獻表改成「人 → 里程碑 → 任務」，這裡多讀里程碑
 export default async function Page({
   params,
   searchParams,
@@ -26,7 +25,15 @@ export default async function Page({
         pid={pid}
         chatId={chatId}
         myId={mockMe.id}
-        rows={buildContributions(mockMembers, mockTasks, mockMe.id)}
+        members={mockMembers}
+        tasks={mockTasks.map((t) => ({
+          taskId: t.id,
+          title: t.title,
+          progress: t.progress,
+          milestoneId: null,
+          assignees: t.assignees,
+        }))}
+        milestones={{ milestones: [], taskMilestones: {} }}
       />
     );
   }
@@ -41,13 +48,21 @@ export default async function Page({
       `/login?next=${encodeURIComponent(`/p/${pid}/contrib${chatId ? `?chat=${chatId}` : ""}`)}`,
     );
 
-  const [members, tasks] = await Promise.all([
+  const [members, tasks, milestones, allTasks] = await Promise.all([
     db
       .from("members")
       .select("id, display_name, color, user_id")
       .eq("project_id", pid)
       .order("joined_at"),
     loadActiveTasks(db, pid),
+    db
+      .from("milestones")
+      .select("id, name")
+      .eq("project_id", pid)
+      .order("start_date")
+      .order("created_at"),
+    // 幫忙、接手的紀錄可能指向舊版分工的任務，也要知道在哪個里程碑
+    db.from("tasks").select("id, milestone_id").eq("project_id", pid).limit(5000),
   ]);
   // RLS：不是組員就讀不到任何人
   const me = members.data?.find((m) => m.user_id === user.id);
@@ -58,12 +73,20 @@ export default async function Page({
     displayName: m.display_name,
     color: m.color,
   }));
+  const ok = members.data && tasks && !milestones.error && !allTasks.error;
   return (
     <ContribView
       pid={pid}
       chatId={chatId}
       myId={me?.id ?? null}
-      rows={members.data && tasks ? buildContributions(people, tasks, me?.id ?? null) : null}
+      members={ok ? people : null}
+      tasks={tasks ?? []}
+      milestones={{
+        milestones: milestones.data ?? [],
+        taskMilestones: Object.fromEntries(
+          (allTasks.data ?? []).flatMap((t) => (t.milestone_id ? [[t.id, t.milestone_id]] : [])),
+        ),
+      }}
     >
       <LiveRefresh
         sources={[

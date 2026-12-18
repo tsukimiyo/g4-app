@@ -1,15 +1,7 @@
-import { PagePlaceholder } from "@/components/ui/PagePlaceholder";
+import { PeerReviewPage } from "@/components/peer/PeerReviewPage";
 
-// owner：A（W3）
+// owner：A（W3）｜12/19（D）：期末互評（0–10 分＋選填評語，含自評；只有助教看得到）
 export default async function Page({ params }: { params: Promise<{ pid: string }> }) {
-  const p = await params;
-  return (
-    <PagePlaceholder
-      title="自評與組員評語"
-      owner="A"
-      week="W3"
-      description="只有助教看得到，不進 PDF。"
-      params={p}
-    />
-  );
+  const { pid } = await params;
+  return <PeerReviewPage pid={pid} />;
 }

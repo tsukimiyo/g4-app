@@ -3,7 +3,8 @@
 import { EVENT_WINDOW_MS } from "@/lib/rules/event-rules";
 
 // owner: A（12/8 組上決議改版由 D 實作）| Week 2 personal dashboard. B owns project navigation.
-// 區塊：需要協調（有事件才出現）、需要你處理（顏色＝緊急程度，做完才消失）、最新動態（灰底，按「知道了」）、我的任務、匿名檢查。時間一律帶日期。
+// 區塊（12/19 組上決議）：需要處理（事件、求助、被質疑、匿名檢查、其他；做完才消失）、我的任務、其他通知（灰底，按「知道了」）。
+// 有東西的區塊浮上來，空的沉到下面但一樣顯示（sectionOrder）。時間一律帶日期。
 import { enableMockDeadlineCheck, clearMockDeadlineCheck } from "./mock-deadline-check";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -26,6 +27,8 @@ import type { LiveChanges } from "@/lib/hooks/refresh-queue";
 import {
   REPRESENTED_KINDS,
   actionItems,
+  coordinationDisplayStage,
+  sectionOrder,
   dateTimeLabel,
   deadlineLabel,
   frequencyHref,
@@ -44,7 +47,7 @@ import {
   type Review,
 } from "@/components/review/mock-review";
 import { reportHref } from "@/components/report/report-model";
-import { CoordinationSection } from "./CoordinationSection";
+import { CoordinationCard, type DisplayCoordinationEvent } from "./CoordinationSection";
 import { canRespondToHelp, respondHelp, type LiveHelpItem, type DashboardHelp } from "@/components/help/help-data";
 import {
   HelpInboxCard,
@@ -60,6 +63,7 @@ import {
   type MockHelpRequest,
 } from "@/components/help/mock-help";
 import { joinMockWeek2Task } from "@/components/division/week2-mock-division";
+import { FinalReviewCard, useFinalReviewCards } from "./FinalReviewCards";
 
 const helpName = (id: string) => demoMembers.find((m) => m.id === id)?.displayName ?? "組員";
 
@@ -245,6 +249,8 @@ export function PersonalDashboard({
   const data = useMemo(() => rawData && shiftDashboardData(rawData, shift), [rawData, shift]);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  // 期末貢獻表、互評的淺藍卡片（12/19）
+  const finalCards = useFinalReviewCards(pid, !isMilestoneDemo(pid), version);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState("");
   const [helpRequests, setHelpRequests] = useState<MockHelpRequest[]>([]);
@@ -401,6 +407,43 @@ export function PersonalDashboard({
       ? mockHelpCoordinationEvents(helpRequests, rawData?.mockHelpTasks ?? [], helpNow, shift)
       : []),
   ];
+  // 需要處理（12/19 合併「需要協調」「需要你處理」「匿名檢查」）
+  const memberNames = new Map(liveHelp?.project.members.map((m) => [m.id, m.displayName]) ?? []);
+  const isRed = (e: DisplayCoordinationEvent) => coordinationDisplayStage(e, now).escalated;
+  const redEvents = coordination.filter(isRed);
+  const orangeEvents = coordination.filter((e) => !isRed(e));
+  const questionActions = actions.filter((a) => a.group === "question" || a.key.startsWith("mock-question:") || a.key.startsWith("mock-manual:"));
+  const otherActions = actions.filter((a) => !questionActions.includes(a));
+  const reviewActions: ActionItem[] = [
+    ...mockPending.map(
+      (review): ActionItem => ({
+        key: review.id,
+        urgency: "info",
+        label: review.round === 2 ? "第二次檢查（重新回報）" : "匿名檢查",
+        title: data?.tasks.find((t) => t.id === review.taskId)?.title ?? "任務",
+        detail: "匿名檢查（Mock）",
+        href: reviewHref(pid, memberId, "check", review.id),
+      }),
+    ),
+    ...toReview.map(
+      (review): ActionItem => ({
+        key: review.reviewId,
+        urgency: "info",
+        label: review.round === 2 ? "第二次檢查（重新回報）" : "匿名檢查",
+        title: review.checkin.taskTitle,
+        detail: `分配於 ${dateTimeLabel(review.createdAt, now)}`,
+        href: reviewHref(pid, "", "check", review.reviewId),
+      }),
+    ),
+  ];
+  const actionCount =
+    finalCards.length +
+    coordination.length +
+    liveInbox.length +
+    helpInbox.length +
+    questionActions.length +
+    reviewActions.length +
+    otherActions.length;
   const showWelcome =
     data !== null &&
     data.tasks.length === 0 &&
@@ -411,6 +454,7 @@ export function PersonalDashboard({
     updates.length === 0 &&
     toReview.length === 0 &&
     mockPending.length === 0 &&
+    finalCards.length === 0 &&
     coordination.length === 0;
 
   function refresh() {
@@ -495,87 +539,75 @@ export function PersonalDashboard({
         ) : (
           data && (
             <>
-              <CoordinationSection
-                pid={pid}
-                events={coordination}
-                shiftMinutes={shift}
-                memberNames={
-                  new Map(liveHelp?.project.members.map((m) => [m.id, m.displayName]) ?? [])
-                }
-              />
-              <Section
-                title="需要你處理"
-                count={actions.length + helpInbox.length + liveInbox.length}
-              >
-                {readError && (
-                  <Banner tone="danger" title="通知操作失敗">
-                    {readError}
-                  </Banner>
-                )}
-                {data.helpError && (
-                  <Banner tone="danger" title="無法讀取求助">
-                    {data.helpError}
-                  </Banner>
-                )}
-                {liveInbox.map((request) => (
-                  <LiveHelpInboxCard
-                    key={request.id}
-                    request={request}
-                    busy={helpBusy}
-                    milestoneName={
-                      liveHelp?.project.milestones.find(
-                        (m) =>
-                          m.id ===
-                          liveHelp.project.tasks.find((t) => t.id === request.taskId)?.milestoneId,
-                      )?.name ?? ""
-                    }
-                    onAnswer={(action) => void answerLiveHelp(request, action)}
-                  />
-                ))}
-                {actions.length === 0 &&
-                  helpInbox.length === 0 &&
-                  liveInbox.length === 0 &&
-                  !data.helpError && <Empty>目前沒有要處理的事。</Empty>}
-                {helpInbox.map((request) => (
-                  <HelpInboxCard
-                    key={request.id}
-                    request={request}
-                    name={helpName}
-                    onAnswer={(answer) => answerHelp(request, answer)}
-                  />
-                ))}
-                {actions.map((item) => (
-                  <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
-                ))}
-              </Section>
-              <Section title="最新動態" count={updates.length}>
-                {updates.length === 0 && <Empty>目前沒有新的動態。</Empty>}
-                {updates.map((item) => (
-                  <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
-                ))}
-              </Section>
-              <Section title="我的任務" count={openTasks.length}>
-                {data.tasks.length === 0 && <Empty>目前沒有分配給你的任務。</Empty>}
-                {openTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    today={today}
-                    now={now}
-                    pid={pid}
-                    memberId={memberId}
-                    helpRequest={myHelp(task.id)}
-                    helpNow={helpNow}
-                    liveRequest={liveRequestFor(task.id)}
-                    liveHelp={liveHelp}
-                  />
-                ))}
-                {completed.length > 0 && (
-                  <details className="space-y-2">
-                    <summary className="cursor-pointer py-1 text-sm text-ink-muted">
-                      已完工（{completed.length} 項）
-                    </summary>
-                    {completed.map((task) => (
+              {sectionOrder({
+                action: actionCount,
+                tasks: data.tasks.length,
+                updates: updates.length,
+              }).map((section) =>
+                section === "action" ? (
+                  <Section key="action" title="需要處理" count={actionCount}>
+                    {readError && (
+                      <Banner tone="danger" title="通知操作失敗">
+                        {readError}
+                      </Banner>
+                    )}
+                    {data.helpError && (
+                      <Banner tone="danger" title="無法讀取求助">
+                        {data.helpError}
+                      </Banner>
+                    )}
+                    {actionCount === 0 && !data.helpError && <Empty>目前沒有需要處理的事。</Empty>}
+                    {/* 12/19 順序：紅色、橘色事件 → 求助 → 被質疑 → 匿名檢查、期末貢獻表與互評（藍）→ 其他 */}
+                    {[...redEvents, ...orangeEvents].map((event) => (
+                      <CoordinationCard
+                        key={event.key}
+                        pid={pid}
+                        event={event}
+                        shiftMinutes={shift}
+                        memberNames={memberNames}
+                      />
+                    ))}
+                    {liveInbox.map((request) => (
+                      <LiveHelpInboxCard
+                        key={request.id}
+                        request={request}
+                        busy={helpBusy}
+                        milestoneName={
+                          liveHelp?.project.milestones.find(
+                            (m) =>
+                              m.id ===
+                              liveHelp.project.tasks.find((t) => t.id === request.taskId)
+                                ?.milestoneId,
+                          )?.name ?? ""
+                        }
+                        onAnswer={(action) => void answerLiveHelp(request, action)}
+                      />
+                    ))}
+                    {helpInbox.map((request) => (
+                      <HelpInboxCard
+                        key={request.id}
+                        request={request}
+                        name={helpName}
+                        onAnswer={(answer) => answerHelp(request, answer)}
+                      />
+                    ))}
+                    {questionActions.map((item) => (
+                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                    ))}
+                    {reviewActions.map((item) => (
+                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                    ))}
+                    {finalCards.map((card) => (
+                      <FinalReviewCard key={card.key} card={card} />
+                    ))}
+                    {otherActions.map((item) => (
+                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                    ))}
+                  </Section>
+                ) : section === "tasks" ? (
+                  <Section key="tasks" title="我的任務" count={openTasks.length}>
+                    {data.tasks.length === 0 && <Empty>目前沒有分配給你的任務。</Empty>}
+                    {openTasks.map((task) => (
                       <TaskCard
                         key={task.id}
                         task={task}
@@ -583,46 +615,39 @@ export function PersonalDashboard({
                         now={now}
                         pid={pid}
                         memberId={memberId}
+                        helpRequest={myHelp(task.id)}
+                        helpNow={helpNow}
+                        liveRequest={liveRequestFor(task.id)}
+                        liveHelp={liveHelp}
                       />
                     ))}
-                  </details>
-                )}
-              </Section>
-              <Section title="匿名檢查" count={toReview.length + mockPending.length}>
-                {toReview.length + mockPending.length === 0 && (
-                  <Empty>目前沒有要檢查的回報。</Empty>
-                )}
-                {mockPending.map((review) => (
-                  <ActionRow
-                    key={review.id}
-                    busy={false}
-                    onDismiss={markRead}
-                    item={{
-                      key: review.id,
-                      urgency: "neutral",
-                      label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
-                      title: data.tasks.find((t) => t.id === review.taskId)?.title ?? "任務",
-                      detail: "匿名檢查（Mock）",
-                      href: reviewHref(pid, memberId, "check", review.id),
-                    }}
-                  />
-                ))}
-                {toReview.map((review) => (
-                  <ActionRow
-                    key={review.reviewId}
-                    busy={false}
-                    onDismiss={markRead}
-                    item={{
-                      key: review.reviewId,
-                      urgency: "neutral",
-                      label: review.round === 2 ? "第二次檢查（重新回報）" : "檢查一份回報",
-                      title: review.checkin.taskTitle,
-                      detail: `分配於 ${dateTimeLabel(review.createdAt, now)}`,
-                      href: reviewHref(pid, "", "check", review.reviewId),
-                    }}
-                  />
-                ))}
-              </Section>
+                    {completed.length > 0 && (
+                      <details className="space-y-2">
+                        <summary className="cursor-pointer py-1 text-sm text-ink-muted">
+                          已完工（{completed.length} 項）
+                        </summary>
+                        {completed.map((task) => (
+                          <TaskCard
+                            key={task.id}
+                            task={task}
+                            today={today}
+                            now={now}
+                            pid={pid}
+                            memberId={memberId}
+                          />
+                        ))}
+                      </details>
+                    )}
+                  </Section>
+                ) : (
+                  <Section key="updates" title="其他通知" count={updates.length}>
+                    {updates.length === 0 && <Empty>目前沒有其他通知。</Empty>}
+                    {updates.map((item) => (
+                      <ActionRow key={item.key} item={item} busy={false} onDismiss={markRead} />
+                    ))}
+                  </Section>
+                ),
+              )}
               <div className="flex justify-end">
                 <Button variant="ghost" size="sm" onClick={refresh}>
                   重新整理

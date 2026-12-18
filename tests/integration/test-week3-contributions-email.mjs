@@ -31,7 +31,11 @@ try {
   const owners = (await entries()).filter(x => x.task_id === h.id && x.kind === "owner");
   assert.deepEqual(owners.map(x => x.member_id).sort(), [oid, aid].sort());
   const overview = await read(owner); expect(overview, 200);
-  assert.equal(overview.data.members.find(m => m.memberId === oid).reportCount, 3);
+  // 12/19：只算排定的例行回報期次（自由回報不算）；期末討論開始前只看得到自己的
+  const mine = overview.data.members.find(m => m.memberId === oid);
+  assert.equal(mine.reportCount, 0); assert.deepEqual(mine.reports, { done: 0, due: 0 }); assert.deepEqual(mine.reviews, { done: 0, due: 0 });
+  assert.equal(overview.data.members.find(m => m.memberId === aid).reports, null);
+  assert.equal(overview.data.members.find(m => m.memberId === aid).reviews, null);
   assert.equal(overview.data.members.find(m => m.memberId === aid).contributions.length, 2);
   assert.ok(!JSON.stringify(overview.data).includes("reviewer_id"));
   assert.ok((await outsider.client.rpc("week3_contribution_counts", { p_project_id: pid })).error);

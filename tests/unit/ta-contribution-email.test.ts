@@ -1,11 +1,11 @@
-// owner：D。助教連結的簽章、寄出的內容與各種結果（不真的寄信）
+// owner：D。助教連結的簽章、寄出的內容與各種結果（不真的寄信）。12/19：改成期末貢獻表＋互評一封信
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const smtp = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail: smtp.send }) } }));
 
-import { emailTaContribution } from "@/lib/notifications/ta-contribution-email";
+import { emailTaFinalReport } from "@/lib/notifications/ta-contribution-email";
 import { projectIdFromTaToken, taPath } from "@/lib/ta/link";
 
 const PID = "6f1c2a0e-3b4d-4e5f-8a6b-7c8d9e0f1a2b";
@@ -18,6 +18,7 @@ const project = {
   is_test: true,
 };
 const send = smtp.send;
+const report = { html: "<p>貢獻表</p>", summary: "全組同意過半確認了貢獻表。" };
 
 beforeEach(() => {
   vi.stubEnv("SUPABASE_SECRET_KEY", "test-secret");
@@ -41,27 +42,31 @@ describe("助教連結", () => {
   });
 });
 
-describe("emailTaContribution", () => {
-  it("寄給助教，內文有可以打開的連結，同一版用同一個 Message-ID", async () => {
-    expect(await emailTaContribution(project, 2)).toBe("sent");
+describe("emailTaFinalReport", () => {
+  it("寄給助教：一個 HTML 附件，內文有網頁版連結，同一個專題用同一個 Message-ID", async () => {
+    expect(await emailTaFinalReport(project, report)).toBe("sent");
     const body = send.mock.calls[0]![0];
-    expect(body.messageId).toBe(`<g4-ta-contribution.${PID}.2@g4.example.com>`);
+    expect(body.messageId).toBe(`<g4-ta-final.${PID}@g4.example.com>`);
+    expect(body.attachments).toEqual([
+      expect.objectContaining({ content: report.html, contentType: "text/html; charset=utf-8" }),
+    ]);
+    expect(body.text).toContain(report.summary);
     expect(body.to).toEqual(["ta@example.com"]);
     expect(body.subject).toContain("（測試專題）");
     expect(body.text).toContain(`https://g4.example.com${taPath(PID)}`);
   });
   it("沒有助教信箱、沒設定寄信就不呼叫", async () => {
-    expect(await emailTaContribution({ ...project, ta_emails: [] }, 2)).toBe("no_ta");
+    expect(await emailTaFinalReport({ ...project, ta_emails: [] }, report)).toBe("no_ta");
     vi.stubEnv("GMAIL_APP_PASSWORD", "");
-    expect(await emailTaContribution(project, 2)).toBe("not_configured");
+    expect(await emailTaFinalReport(project, report)).toBe("not_configured");
     expect(send).not.toHaveBeenCalled();
   });
   it("服務回錯誤或連不上 = failed，不丟例外", async () => {
     send.mockRejectedValueOnce({ responseCode: 550, command: "RCPT TO" });
-    expect(await emailTaContribution(project, 2)).toBe("failed");
+    expect(await emailTaFinalReport(project, report)).toBe("failed");
     send.mockResolvedValueOnce({ accepted: [], rejected: project.ta_emails, messageId: "<test@example.com>" });
-    expect(await emailTaContribution(project, 2)).toBe("failed");
+    expect(await emailTaFinalReport(project, report)).toBe("failed");
     send.mockRejectedValueOnce(new Error("offline"));
-    expect(await emailTaContribution(project, 2)).toBe("failed");
+    expect(await emailTaFinalReport(project, report)).toBe("failed");
   });
 });

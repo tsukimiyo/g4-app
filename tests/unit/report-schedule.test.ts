@@ -4,6 +4,7 @@ import {
   CHECK_GRACE_MS,
   deadlineCheckAt,
   deadlineCheckDays,
+  duePeriods,
   milestoneDays,
   duesAround,
   firstDueAt,
@@ -236,5 +237,44 @@ describe("截止前檢查", () => {
     expect(
       missedReportPeriod(base, CHECK + CHECK_GRACE_MS, filled, at("2026-12-10T00:00:00Z")),
     ).toBe(CHECK);
+  });
+});
+
+describe("duePeriods（12/19：貢獻表的應完成期數）", () => {
+  // 12/1 10:00（台北）設定每 2 天，截止 12/11 → 12/3、12/5、12/7、12/9、12/11 共 5 期
+  const t: ScheduleTask = {
+    reportEveryDays: 2,
+    reportTime: "23:59",
+    anchorAt: "2026-12-01T02:00:00Z",
+    progress: 50,
+    deadline: "2026-12-11",
+  };
+  const p = (d: string) => at(`2026-12-${d}T15:59:00Z`);
+  it("10 天每 2 天 = 5 期", () => {
+    expect(duePeriods(t, at("2026-12-20T00:00:00Z"))).toEqual(
+      ["03", "05", "07", "09", "11"].map(p),
+    );
+  });
+  it("只算已經到期的", () => {
+    expect(duePeriods(t, p("07"))).toEqual([p("03"), p("05"), p("07")]);
+    expect(duePeriods(t, p("07") - 1)).toEqual([p("03"), p("05")]);
+  });
+  it("完工之後不再算", () => {
+    expect(duePeriods(t, at("2026-12-20T00:00:00Z"), p("06"))).toEqual([p("03"), p("05")]);
+  });
+  it("截止前檢查不在一般期次上 → 多一期", () => {
+    // 每 3 天：12/4、12/7、12/10；里程碑 8 天 → N = 2 → 12/9 23:59（離 12/7 超過 24 小時）多一期
+    const withCheck = {
+      ...t,
+      reportEveryDays: 3,
+      startAt: "2026-12-01T02:00:00Z",
+      milestoneDays: 8,
+    };
+    expect(duePeriods(withCheck, at("2026-12-20T00:00:00Z"))).toEqual(
+      ["04", "07", "09", "10"].map(p),
+    );
+  });
+  it("沒設定頻率 = 沒有期次", () => {
+    expect(duePeriods({ ...t, reportEveryDays: null }, at("2026-12-20T00:00:00Z"))).toEqual([]);
   });
 });

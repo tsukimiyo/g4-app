@@ -20,7 +20,7 @@ export type ContributionTask = {
 };
 
 /**
- * 生效中的任務 → 負責（還沒完工的 done = false）；系統紀錄 → 完工、幫忙、接手、協調。
+ * 生效中的任務 → 負責（還沒完工的 done = false；接受求助加入的人不算）；系統紀錄 → 完工、幫忙、接手、協調。
  * - 完工紀錄併進同一項任務的「負責」：後來被改派走的人也保留；任務已不在生效分工裡就自己一項
  * - 幫忙、接手、協調：同一種、同一個任務的合成一項，標題用任務名稱（找不到就用紀錄原文）
  */
@@ -30,7 +30,15 @@ export function buildContributionList(
   taskTitles: ReadonlyMap<string, string>,
   newKey: () => string,
 ): ContributionItem[] {
+  // 12/19 Q9：接受求助被加進共同負責的人只算「幫忙」，不重複列在負責
+  const helpers = new Set(
+    records.flatMap((r) => (r.kind === "help" && r.taskId ? [`${r.taskId}:${r.memberId}`] : [])),
+  );
   const items: ContributionItem[] = activeTasks
+    .map((t) => ({
+      ...t,
+      assignees: t.assignees.filter((a) => !helpers.has(`${t.taskId}:${a.memberId}`)),
+    }))
     .filter((t) => t.assignees.length > 0)
     .map((t) => ({
       key: newKey(),

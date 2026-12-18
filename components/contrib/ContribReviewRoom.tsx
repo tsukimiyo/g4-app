@@ -1,7 +1,8 @@
 "use client";
 
 // 「貢獻表確認」聊天室上方的面板（12/13 組上需求）。owner：D
-// 大家在聊天室討論 → 按標題列的「更新貢獻表」，AI 依討論產生新的一版 → 到貢獻表頁確認，過半才算數。
+// 大家在聊天室討論 → 按標題列的「更新貢獻表」，AI 依討論產生新的一版 → 到貢獻表頁同意或拒絕，同意過半就定案。
+// 12/19 組上決議：不顯示版本；定案後不能再改（沒有更新鍵）；不顯示綠字
 // 清單可能很長，這裡不顯示，連到貢獻表頁看。
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -71,8 +72,7 @@ export function useContribReviewRoom({
 
   if (!active || !review || !people) return { active, button: null, panel: null };
 
-  const confirmedThis =
-    review.confirmedVersion !== null && review.confirmedVersion === review.version;
+  const locked = review.confirmed !== null || review.closedAt !== null;
   const canUpdate = review.allowAi && (review.draft === null || review.newMessages > 0);
 
   async function update() {
@@ -92,7 +92,7 @@ export function useContribReviewRoom({
     }
   }
 
-  const button = review.allowAi && (
+  const button = review.allowAi && !locked && (
     <Button size="sm" loading={busy} disabled={busy || !canUpdate} onClick={() => void update()}>
       {busy ? "整理中…" : review.draft === null ? "整理成貢獻表" : "更新貢獻表"}
     </Button>
@@ -102,41 +102,44 @@ export function useContribReviewRoom({
       <p className="font-bold">
         期末貢獻表確認
         <span className="ml-1 font-normal text-ink-muted">
-          {review.draft === null
-            ? "・還沒有草稿"
-            : confirmedThis
-              ? `・第 ${review.version} 版已確認`
-              : `・第 ${review.version} 版，${review.votes.memberIds.length}／${review.votes.needed} 人確認`}
+          {review.closedAt
+            ? "・已寄給助教"
+            : review.confirmed
+              ? "・已確認"
+              : review.draft === null
+                ? "・還沒有草稿"
+                : `・${review.votes.accepts} 人同意（要 ${review.votes.needed} 人）${
+                    review.votes.rejects > 0 ? `・${review.votes.rejects} 人拒絕` : ""
+                  }`}
         </span>
       </p>
-      {review.draft === null && (
+      {review.draft === null && !locked && (
         <p className="text-ink-muted">
-          在這裡說說每個人做了什麼（例如「小華也有幫忙做簡報」），再按右上角「整理成貢獻表」。過半確認才算數。
+          在這裡說說每個人做了什麼（例如「小華也有幫忙做簡報」），再按右上角「整理成貢獻表」。同意過半就定案。
         </p>
       )}
+      {locked && <p className="text-ink-muted">貢獻表已經確認，不能再修改。</p>}
       <Link
         href={`/p/${encodeURIComponent(pid)}/contrib?chat=${encodeURIComponent(cid)}`}
         className="block text-xs font-bold underline"
       >
-        {review.draft === null
+        {review.draft === null && !locked
           ? "看目前的貢獻紀錄 ›"
-          : confirmedThis
-            ? "看已確認的貢獻表 ›"
-            : review.votes.mine
-              ? `看第 ${review.version} 版貢獻表 ›`
-              : `看第 ${review.version} 版貢獻表並確認 ›`}
+          : locked || review.votes.mine
+            ? "看貢獻表 ›"
+            : "看貢獻表並同意或拒絕 ›"}
       </Link>
-      {review.draft !== null && review.newMessages > 0 && (
+      {!locked && review.draft !== null && review.newMessages > 0 && (
         <p className="text-xs text-ink-muted">有 {review.newMessages} 則新訊息還沒整理進貢獻表。</p>
       )}
-      {!review.allowAi && (
+      {!review.allowAi && !locked && (
         <p className="text-xs text-ink-muted">
           這個聊天室關閉了 AI 讀取，要先在聊天室設定打開才能請 AI 整理。
         </p>
       )}
       {outcome && !outcome.changed && (
         <p role="status" className="text-xs text-ink-muted">
-          這次的討論沒有要改的地方，貢獻表維持第 {review.version} 版。
+          這次的討論沒有要改的地方，貢獻表沒有變。
         </p>
       )}
       {outcome && outcome.openQuestions.length > 0 && (
@@ -151,14 +154,6 @@ export function useContribReviewRoom({
       {busy && (
         <p role="status" className="text-xs text-ink-muted">
           AI 正在整理，大約要幾十秒…
-        </p>
-      )}
-      {review.version > 0 && !confirmedThis && review.votes.mine && (
-        <p className="text-xs text-ok">你已確認這一版，等其他組員確認。</p>
-      )}
-      {confirmedThis && (
-        <p className="text-xs text-ok">
-          全組過半確認了。還想修改的話繼續討論，再按「更新貢獻表」產生新的一版（要重新確認）。
         </p>
       )}
       {error && <Banner tone="danger" title={error} />}

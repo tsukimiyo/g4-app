@@ -52,6 +52,19 @@ describe("buildContributionList", () => {
       ["coordination", "出面協調事件", 1],
     ]);
   });
+
+  it("接受求助被加進共同負責的人只列在幫忙（12/19 Q9）", () => {
+    const items = buildContributionList(
+      [{ taskId: "t1", title: "簡報", progress: 50, assignees: [person(A), person(B)] }],
+      [{ memberId: B, kind: "help", content: "接受協助", taskId: "t1" }],
+      new Map([["t1", "簡報"]]),
+      keys(),
+    );
+    expect(items.map((i) => [i.kind, i.people])).toEqual([
+      ["owner", [person(A)]],
+      ["help", [person(B)]],
+    ]);
+  });
 });
 
 describe("applyContributionRevision", () => {

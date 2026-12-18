@@ -1,24 +1,36 @@
 "use client";
 
 // 貢獻表的畫面。owner：B（Week 2 負責；Week 3 加上完工、幫忙、接手、協調與回報、檢查次數）
-// 期末確認整理過之後（D，12/13），每個人的卡片改顯示最新一版的清單，不再用系統紀錄
-import { Fragment, useCallback, useEffect, useState } from "react";
+// 12/13（D）：期末確認整理過之後，每個人的卡片改顯示最新一版的清單，不再用系統紀錄
+// 12/19（D）組上決議：
+// - 一律「人 → 里程碑 → 任務」；幫忙的任務寫成幫忙「任務」，不重複寫成負責
+// - 完成回報、檢查改成「已完成／應完成」；期末討論開始前只看得到自己的（API 也只給自己的）
+// - 同意／拒絕在最下面（ContribVote），不顯示版本與誰同意
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/nav/PageHeader";
 import { SectionLabel } from "@/components/nav/labels";
 import { Avatar, Banner } from "@/components/ui";
-import type { ReactNode } from "react";
-import type { ContributionReview } from "@/lib/schemas/week3-contribution-review";
-import { reviewedSections, type Contribution, type ReviewedSection } from "./contrib-model";
-import { loadContribReview } from "./contrib-review-data";
-import { groupByKind, loadWeek3Contributions, type Week3Contrib } from "./contrib-week3";
+import { buildContributionList, type ContributionTask } from "@/lib/agent/contribution-list";
+import { personGroups } from "@/lib/contrib/contribution-groups";
 import { useLiveRefresh } from "@/lib/hooks/use-live-refresh";
-import { ContribConfirm } from "./ContribConfirm";
+import type {
+  ContributionItem,
+  ContributionMilestones,
+  ContributionReview,
+} from "@/lib/schemas/week3-contribution-review";
+import { loadContribReview } from "./contrib-review-data";
+import { loadWeek3Contributions, type Week3Contrib } from "./contrib-week3";
 import { ContribReviewSummary } from "./ContribReviewSummary";
-import { Partners, ReviewedList } from "./ReviewedList";
+import { ContribVote } from "./ContribVote";
+import { MilestoneList } from "./MilestoneList";
+
+type Person = { id: string; displayName: string; color: string };
 
 export function ContribView({
   pid,
-  rows,
+  members,
+  tasks,
+  milestones,
   myId,
   chatId,
   children,
@@ -26,8 +38,11 @@ export function ContribView({
   pid: string;
   /** 從哪個聊天室點進來（返回鍵回那裡）；null = 回「其他」 */
   chatId: string | null;
-  /** null = 讀取失敗 */
-  rows: Contribution[] | null;
+  /** 加入順序；null = 讀取失敗 */
+  members: Person[] | null;
+  /** 生效中的分工（期末還沒整理之前用這個加上系統紀錄） */
+  tasks: ContributionTask[];
+  milestones: ContributionMilestones;
   myId: string | null;
   children?: ReactNode;
 }) {
@@ -49,7 +64,7 @@ export function ContribView({
     );
   }, [pid]);
   useEffect(reloadReview, [reloadReview]);
-  // 看的時候有人更新或確認 → 換成最新的一版，不會確認到舊的清單
+  // 看的時候有人更新或投票 → 換成最新的一版，不會同意到舊的清單
   useLiveRefresh(
     [
       { table: "contribution_reviews", filter: `project_id=eq.${pid}` },
@@ -57,14 +72,38 @@ export function ContribView({
     ],
     reloadReview,
   );
-  const me = rows?.find((r) => r.member.id === myId);
-  const others = rows?.filter((r) => r !== me) ?? [];
-  const names = new Map((rows ?? []).map((r) => [r.member.id, r.member.displayName]));
-  // 草稿一定是最新的一版；確認後 draft 跟正式版本相同
-  const items = review?.draft ?? null;
-  const sectionsOf = (id: string) => (items ? reviewedSections(items, id, names) : null);
+
+  // 寄出的 > 最新的草稿（確認後跟正式版本相同）> 分工加上系統紀錄
+  const fromRecords = useMemo(() => {
+    if (!extra) return null;
+    let n = 0;
+    return buildContributionList(
+      tasks,
+      [...extra.values()].flatMap((m) => m.contributions),
+      new Map(tasks.map((t) => [t.taskId, t.title])),
+      () => `r${n++}`,
+    );
+  }, [extra, tasks]);
+  const items: ContributionItem[] | null = review?.final ?? review?.draft ?? fromRecords;
+  const groupsBy = review ?? milestones;
+  const names = new Map((members ?? []).map((m) => [m.id, m.displayName]));
+  const ordered = [...(members ?? [])].sort(
+    (a, b) => Number(b.id === myId) - Number(a.id === myId),
+  );
+  const me = ordered.find((m) => m.id === myId);
+  const others = ordered.filter((m) => m !== me);
   // 等知道有沒有整理過的版本再顯示，避免先閃出系統紀錄
-  const ready = review !== undefined;
+  const ready = review !== undefined && items !== null;
+  const row = (m: Person, name: string) => (
+    <Row
+      member={m}
+      name={name}
+      items={items ?? []}
+      groupsBy={groupsBy}
+      names={names}
+      counts={extra?.get(m.id)}
+    />
+  );
   return (
     <main>
       {children}
@@ -73,38 +112,27 @@ export function ContribView({
         back={`/p/${encodeURIComponent(pid)}/${chatId ? `chat/${chatId}` : "other"}`}
       />
       <div className="px-5 py-4">
-        {!rows && <Banner tone="danger" title="讀取貢獻表失敗，請重新整理" />}
-        {review && <ContribReviewSummary pid={pid} review={review} names={names} />}
-        {reviewFailed && <Banner tone="danger" title="讀取貢獻表失敗，請重新整理" />}
-        {!ready && !reviewFailed && <p className="text-sm text-ink-muted">讀取中…</p>}
-        {extraFailed && (
-          <Banner tone="warn" title="幫忙、接手、協調的紀錄讀取失敗，請重新整理" className="mb-3" />
+        {!members && <Banner tone="danger" title="讀取貢獻表失敗，請重新整理" />}
+        {review && <ContribReviewSummary pid={pid} review={review} />}
+        {(reviewFailed || extraFailed) && (
+          <Banner tone="danger" title="讀取貢獻表失敗，請重新整理" className="mb-3" />
+        )}
+        {!ready && !reviewFailed && !extraFailed && (
+          <p className="text-sm text-ink-muted">讀取中…</p>
         )}
         {ready && me && (
-          <div className="rounded-card border-2 border-ink p-3">
-            <Row
-              row={me}
-              name="我"
-              extra={extra?.get(me.member.id)}
-              sections={sectionsOf(me.member.id)}
-            />
-          </div>
+          <div className="rounded-card border-2 border-ink p-3">{row(me, "我")}</div>
         )}
         {ready && others.length > 0 && <SectionLabel>組員</SectionLabel>}
         <ul>
-          {(ready ? others : []).map((r) => (
-            <li key={r.member.id} className="border-b border-line py-3 last:border-b-0">
-              <Row
-                row={r}
-                name={r.member.displayName}
-                extra={extra?.get(r.member.id)}
-                sections={sectionsOf(r.member.id)}
-              />
+          {(ready ? others : []).map((m) => (
+            <li key={m.id} className="border-b border-line py-3 last:border-b-0">
+              {row(m, m.displayName)}
             </li>
           ))}
         </ul>
-        {review && rows && (
-          <ContribConfirm pid={pid} review={review} onChange={setReview} reload={reloadReview} />
+        {review && members && (
+          <ContribVote pid={pid} review={review} onChange={setReview} reload={reloadReview} />
         )}
       </div>
     </main>
@@ -112,56 +140,31 @@ export function ContribView({
 }
 
 function Row({
-  row,
+  member,
   name,
-  extra,
-  sections,
+  items,
+  groupsBy,
+  names,
+  counts,
 }: {
-  row: Contribution;
+  member: Person;
   name: string;
-  extra?: Week3Contrib;
-  /** 整理過的貢獻表；null = 還沒整理，用分工與系統紀錄 */
-  sections: ReviewedSection[] | null;
+  items: readonly ContributionItem[];
+  groupsBy: ContributionMilestones;
+  names: ReadonlyMap<string, string>;
+  counts?: Week3Contrib;
 }) {
   return (
     <>
       <h3 className="mb-2 flex items-center gap-2 text-sm font-bold">
-        <Avatar member={row.member} size="sm" />
+        <Avatar member={member} size="sm" />
         {name}
       </h3>
-      {sections ? (
-        <ReviewedList sections={sections} />
-      ) : (
-        <dl className="grid grid-cols-[3rem_1fr] gap-y-1 text-[13px]">
-          <dt className="text-ink-muted">負責</dt>
-          <dd className="min-w-0 break-words">
-            {row.tasks.length === 0 && <span className="text-ink-muted">—</span>}
-            {row.tasks.map((t, i) => (
-              <p key={i}>
-                {t.title}
-                {t.part && `・${t.part}`}
-                <Partners names={t.partners} />
-              </p>
-            ))}
-          </dd>
-          {extra &&
-            groupByKind(extra.contributions)
-              .filter((g) => g.items.length > 0)
-              .map((g) => (
-                <Fragment key={g.kind}>
-                  <dt className="text-ink-muted">{g.label}</dt>
-                  <dd className="min-w-0 break-words">
-                    {g.items.map((item, i) => (
-                      <p key={i}>{item}</p>
-                    ))}
-                  </dd>
-                </Fragment>
-              ))}
-        </dl>
-      )}
-      {extra && (
+      <MilestoneList groups={personGroups(items, member.id, names, groupsBy)} />
+      {counts?.reports && counts.reviews && (
         <p className="mt-1.5 text-xs text-ink-muted">
-          回報 {extra.reportCount} 次・檢查 {extra.reviewCount} 次
+          完成回報 {counts.reports.done}／{counts.reports.due} 期・完成檢查 {counts.reviews.done}／
+          {counts.reviews.due} 次
         </p>
       )}
     </>

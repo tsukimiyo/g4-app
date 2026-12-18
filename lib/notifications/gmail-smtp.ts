@@ -25,7 +25,14 @@ export function taEmailConfigured(): boolean {
 }
 
 type Config = NonNullable<ReturnType<typeof gmailSmtpConfig>>;
-type Message = { from: string; to: string[]; subject: string; text: string };
+type Message = {
+  from: string;
+  to: string[];
+  subject: string;
+  text: string;
+  /** 12/19：期末貢獻表與互評用一個 HTML 附件寄出 */
+  attachments?: { filename: string; content: string; contentType: string }[];
+};
 type SendResult =
   | { kind: "sent"; providerId: string }
   | { kind: "retry" | "manual_review"; error: string };

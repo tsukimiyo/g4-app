@@ -1,11 +1,11 @@
-// 助教查看頁：過半確認的期末貢獻表，只讀、不用登入。owner：B（W3）
-// 權限 = 連結上的簽章（lib/ta/link.ts）。只放已確認的貢獻表，不放討論內容、信箱或檢查紀錄。
+// 助教查看頁：寄給助教的期末貢獻表，只讀、不用登入。owner：B（W3）｜12/19（D）：人 → 里程碑 → 任務
+// 權限 = 連結上的簽章（lib/ta/link.ts）。只放寄出的貢獻表，不放討論內容、信箱、檢查紀錄或互評（互評只在信的附件）。
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { reviewedSections } from "@/components/contrib/contrib-model";
-import { ReviewedList } from "@/components/contrib/ReviewedList";
+import { MilestoneList } from "@/components/contrib/MilestoneList";
 import { Avatar } from "@/components/ui";
-import { loadConfirmedContributions } from "@/lib/contrib/review";
+import { personGroups } from "@/lib/contrib/contribution-groups";
+import { loadFinalContributions } from "@/lib/contrib/review";
 import { MOCK_MODE } from "@/lib/mock-mode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { projectIdFromTaToken } from "@/lib/ta/link";
@@ -21,7 +21,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const { token } = await params;
   const pid = MOCK_MODE ? null : projectIdFromTaToken(token);
   if (!pid) notFound();
-  const data = await loadConfirmedContributions(createAdminClient(), pid);
+  const data = await loadFinalContributions(createAdminClient(), pid);
   if (!data) notFound();
   const names = new Map(data.members.map((m) => [m.id, m.displayName]));
   return (
@@ -38,13 +38,15 @@ export default async function Page({ params }: { params: Promise<{ token: string
               <Avatar member={m} size="sm" />
               {m.displayName}
             </h3>
-            <ReviewedList sections={reviewedSections(data.items, m.id, names)} />
+            <MilestoneList groups={personGroups(data.items, m.id, names, data.milestones)} />
           </li>
         ))}
       </ul>
       <p className="mt-2 text-xs text-ink-muted">
-        全組過半確認（第 {data.version} 版，
-        {todayInTaipei(new Date(data.confirmedAt)).replaceAll("-", "/")}）
+        {data.finalKind === "confirmed"
+          ? "全組同意過半確認"
+          : "期限內沒有同意過半，這是期限到時的草稿"}
+        （{todayInTaipei(new Date(data.closedAt)).replaceAll("-", "/")}）
       </p>
     </main>
   );

@@ -3,7 +3,11 @@ import "server-only";
 import type { createClient } from "@/lib/supabase/server";
 
 export type ActiveTask = {
+  /** 12/19（D）：貢獻表依里程碑分組、標示未完工用 */
+  taskId: string;
   title: string;
+  progress: number;
+  milestoneId: string | null;
   assignees: { memberId: string; part: string | null }[];
 };
 
@@ -23,7 +27,7 @@ export async function loadActiveTasks(
 
   const tasks = await db
     .from("tasks")
-    .select("title, task_assignees(member_id, part)")
+    .select("id, title, progress, milestone_id, task_assignees(member_id, part)")
     .eq("project_id", pid)
     .in(
       "draft_id",
@@ -33,7 +37,10 @@ export async function loadActiveTasks(
     .order("id");
   if (tasks.error) return null;
   return tasks.data.map((t) => ({
+    taskId: t.id,
     title: t.title,
+    progress: t.progress,
+    milestoneId: t.milestone_id,
     assignees: t.task_assignees.map((a) => ({ memberId: a.member_id, part: a.part })),
   }));
 }

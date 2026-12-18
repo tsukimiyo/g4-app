@@ -1,25 +1,25 @@
-// 期末貢獻表確認（12/13 組上需求）。owner：D
-// 1. 專題截止日（台北日期）到了 → 開「貢獻表確認」聊天室、通知全組（排程與時光機會跑 openContributionReviews）
+// 期末貢獻表確認（12/13 組上需求；12/19 組上決議修改）。owner：D
+// 1. 專題截止日（台北日期）到了 → 開「貢獻表確認」聊天室（排程與時光機會跑 openContributionReviews）。
+//    12/19：不再發通知，改成個人頁「需要處理」的淺藍卡片；互評同時開始
 // 2. 大家在聊天室討論；按「AI 依討論更新貢獻表」→ 第一次先用分工與貢獻紀錄建清單（不用 AI），再依新的討論修改（E 的 reviseContributions）
-// 3. 每一版都要過半確認才成為正式的貢獻表；再更新就是新的一版，要重新確認
-// 4. 確認後把助教查看頁（/ta/[token]，不用登入）的連結寄給助教
-// 規則（過半、版本、不能用舊版確認）在資料庫的 RPC（migration week3_demo_fixes 第 9 段）。只能在權限檢查之後呼叫。
+// 3. 每一版大家按同意或拒絕；同意過半就定案，之後不能再改（畫面只顯示人數，不顯示誰投了什麼）
+// 4. 定案＋全員交互評，或 3 天到了 → 一起寄給助教（lib/contrib/final-review.ts，只寄一次）
+// 規則（過半、版本、不能用舊版投票、定案後不能改）在資料庫的 RPC（migration final_review_peer）。只能在權限檢查之後呼叫。
 import "server-only";
 import { nanoid } from "nanoid";
 import { buildContributionList } from "@/lib/agent/contribution-list";
 import { reviseContributions } from "@/lib/agent/revise-contributions";
+import { loadMemberCounts } from "@/lib/contrib/counts";
 import { notifyProject } from "@/lib/notifications/notify";
-import { emailTaContribution } from "@/lib/notifications/ta-contribution-email";
 import {
   ContributionItem,
+  FinalKind,
+  TaContributionEmail,
+  type ContributionMilestones,
   type ContributionReview,
-  type TaContributionEmail,
+  type ContributionVoteChoice,
 } from "@/lib/schemas/week3-contribution-review";
-import {
-  Contribution,
-  ContributionCounts,
-  type ContributionsResponse,
-} from "@/lib/schemas/week3-contributions";
+import { Contribution, type ContributionsResponse } from "@/lib/schemas/week3-contributions";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { taPath } from "@/lib/ta/link";
 import { todayInTaipei } from "@/lib/time";
@@ -31,6 +31,12 @@ type Db = ReturnType<typeof createAdminClient>;
 const OPEN_BATCH = 20;
 /** 給 AI 的討論最多幾則（取最新的） */
 const MAX_MESSAGES = 200;
+/** 貢獻表與互評要在開始後幾天內完成（12/19 組上決議） */
+export const FINAL_REVIEW_DAYS = 3;
+const FINAL_REVIEW_MS = FINAL_REVIEW_DAYS * 24 * 60 * 60 * 1000;
+
+/** 期限（真實時間，epoch ms）。opened_at 會被時光機往前推，所以快轉也會到期 */
+export const finalReviewDeadline = (openedAt: string) => Date.parse(openedAt) + FINAL_REVIEW_MS;
 
 export class ContributionReviewError extends Error {
   constructor(
@@ -40,6 +46,7 @@ export class ContributionReviewError extends Error {
       | "NO_NEW_MESSAGES"
       | "STALE"
       | "ALREADY_CONFIRMED"
+      | "CLOSED"
       | "EMPTY"
       | "LLM_FAILED",
   ) {
@@ -47,14 +54,33 @@ export class ContributionReviewError extends Error {
   }
 }
 
-/** GET /api/projects/[pid]/contributions 的資料（回報、檢查次數＋每筆貢獻紀錄） */
+/**
+ * GET /api/projects/[pid]/contributions 的資料（每筆貢獻紀錄＋完成回報、檢查的期數）。
+ * counts：要算期數的時候給；visibleTo = 只給這位組員自己的（12/19：期末討論開始前看不到別人的），null = 全部
+ */
 export async function loadContributionMembers(
   db: Db,
   projectId: string,
+  counts?: { now: number; visibleTo: string | null },
 ): Promise<ContributionsResponse["members"]> {
-  const counts = await db.rpc("week3_contribution_counts", { p_project_id: projectId });
-  if (counts.error) throw counts.error;
-  const members = ContributionCounts.array().parse(counts.data);
+  const [people, periodCounts] = await Promise.all([
+    db.from("members").select("id, display_name").eq("project_id", projectId).order("joined_at"),
+    counts ? loadMemberCounts(db, projectId, counts.now) : null,
+  ]);
+  if (people.error) throw people.error;
+  const members = people.data.map((m) => {
+    const visible = counts && (counts.visibleTo === null || counts.visibleTo === m.id);
+    const c = visible ? (periodCounts?.get(m.id) ?? null) : null;
+    const zero = { done: 0, due: 0 };
+    return {
+      memberId: m.id,
+      displayName: m.display_name,
+      reportCount: c?.reports.done ?? 0,
+      reviewCount: c?.reviews.done ?? 0,
+      reports: visible ? (c?.reports ?? zero) : null,
+      reviews: visible ? (c?.reviews ?? zero) : null,
+    };
+  });
   const entries: ReturnType<typeof Contribution.parse>[] = [];
   // 固定順序分頁，不要被 PostgREST 的筆數上限默默截斷
   for (let offset = 0; ; offset += 500) {
@@ -88,7 +114,7 @@ export async function loadContributionMembers(
 
 // ---------- 1. 開始確認 ----------
 
-/** 截止日已到、還沒開始確認的專題 → 開聊天室、通知全組。回傳開了幾個 */
+/** 截止日已到、還沒開始確認的專題 → 開聊天室（12/19：不發通知，個人頁有卡片）。回傳開了幾個 */
 export async function openContributionReviews(
   db: Db,
   now: number,
@@ -115,22 +141,10 @@ export async function openContributionReviews(
     for (const x of r.data) done.add(x.project_id);
   }
   let opened = 0;
-  for (const p of ids
-    .filter((id) => !done.has(id))
-    .slice(0, OPEN_BATCH)
-    .map((id) => ({ id }))) {
-    const r = await db.rpc("open_week3_contribution_review", { p_project_id: p.id });
+  for (const id of ids.filter((id) => !done.has(id)).slice(0, OPEN_BATCH)) {
+    const r = await db.rpc("open_week3_contribution_review", { p_project_id: id });
     if (r.error) throw r.error;
-    const result = r.data as { opened: boolean; channelId: string };
-    if (!result.opened) continue;
-    opened += 1;
-    await notifyProject(db, p.id, {
-      kind: "contrib_review",
-      title: "專題截止日到了：一起確認貢獻表",
-      body: "已開「貢獻表確認」聊天室。大家討論後請 AI 整理成貢獻表，過半確認就算數。",
-      link: `/p/${p.id}/chat/${result.channelId}`,
-      dedupeKey: `contrib_review:open:${p.id}`,
-    });
+    if ((r.data as { opened: boolean }).opened) opened += 1;
   }
   return opened;
 }
@@ -149,12 +163,16 @@ type ReviewRow = {
   confirmed_version: number | null;
   confirmed_at: string | null;
   opened_at: string;
+  closed_at: string | null;
+  final: unknown;
+  final_kind: string | null;
+  ta_email: string | null;
 };
 
 /** 舊格式（每人一段）讀不成清單 → null */
-const itemsOf = (value: unknown) => ContributionItem.array().nullable().catch(null).parse(value);
+export const itemsOf = (value: unknown) => ContributionItem.array().nullable().catch(null).parse(value);
 
-async function reviewRow(db: Db, projectId: string): Promise<ReviewRow | null> {
+export async function reviewRow(db: Db, projectId: string): Promise<ReviewRow | null> {
   const { data, error } = await db
     .from("contribution_reviews")
     .select("*")
@@ -193,24 +211,33 @@ export async function loadContributionReview(
 ): Promise<ContributionReview | null> {
   const row = await reviewRow(db, projectId);
   if (!row) return null;
-  const [votes, members, channel, fresh] = await Promise.all([
+  const [votes, members, channel, fresh, peer, project, milestones] = await Promise.all([
     db
       .from("contribution_review_votes")
-      .select("member_id")
+      .select("member_id, choice")
       .eq("project_id", projectId)
       .eq("version", row.version),
     db.from("members").select("id").eq("project_id", projectId),
     db.from("channels").select("allow_ai").eq("id", row.channel_id).single(),
     newMessages(db, row),
+    db.from("peer_reviews").select("reviewer_id").eq("project_id", projectId),
+    db.from("projects").select("time_shift_minutes").eq("id", projectId).single(),
+    loadContributionMilestones(db, projectId),
   ]);
   if (votes.error) throw votes.error;
   if (members.error) throw members.error;
   if (channel.error) throw channel.error;
+  if (peer.error) throw peer.error;
+  if (project.error) throw project.error;
   const ids = new Set(members.data.map((m) => m.id));
-  const voters = votes.data.map((v) => v.member_id).filter((id) => ids.has(id));
+  const valid = votes.data.filter((v) => ids.has(v.member_id));
+  const mine = valid.find((v) => v.member_id === memberId)?.choice ?? null;
+  const reviewers = new Set(peer.data.map((p) => p.reviewer_id).filter((id) => ids.has(id)));
+  const shiftMs = project.data.time_shift_minutes * 60_000;
   return {
     channelId: row.channel_id,
     openedAt: row.opened_at,
+    deadlineAt: new Date(finalReviewDeadline(row.opened_at) + shiftMs).toISOString(),
     version: row.version,
     draft: itemsOf(row.draft),
     draftedAt: row.drafted_at,
@@ -218,20 +245,55 @@ export async function loadContributionReview(
     confirmed: itemsOf(row.confirmed),
     confirmedVersion: row.confirmed_version,
     confirmedAt: row.confirmed_at,
-    taPath: row.confirmed === null ? null : taPath(projectId),
+    closedAt: row.closed_at,
+    final: itemsOf(row.final),
+    finalKind: FinalKind.nullable().catch(null).parse(row.final_kind),
+    taEmail: TaContributionEmail.nullable().catch(null).parse(row.ta_email),
+    taPath: row.closed_at === null ? null : taPath(projectId),
     votes: {
-      memberIds: voters,
+      accepts: valid.filter((v) => v.choice === "accept").length,
+      rejects: valid.filter((v) => v.choice === "reject").length,
       needed: Math.floor(ids.size / 2) + 1,
-      mine: voters.includes(memberId),
+      mine: mine === "accept" || mine === "reject" ? mine : null,
+    },
+    peer: {
+      submitted: reviewers.has(memberId),
+      submittedCount: reviewers.size,
+      memberCount: Math.max(1, ids.size),
     },
     newMessages: fresh.count,
     allowAi: channel.data.allow_ai,
+    ...milestones,
   };
 }
 
-/** 助教查看頁的資料：只有已確認的版本。呼叫前要先驗證連結（projectIdFromTaToken） */
-export async function loadConfirmedContributions(db: Db, projectId: string) {
-  const [row, project, members] = await Promise.all([
+/** 貢獻表依里程碑分組用：里程碑（照開始日）與每個任務在哪個里程碑 */
+export async function loadContributionMilestones(
+  db: Db,
+  projectId: string,
+): Promise<ContributionMilestones> {
+  const [milestones, tasks] = await Promise.all([
+    db
+      .from("milestones")
+      .select("id, name")
+      .eq("project_id", projectId)
+      .order("start_date")
+      .order("created_at"),
+    db.from("tasks").select("id, milestone_id").eq("project_id", projectId).limit(5000),
+  ]);
+  if (milestones.error) throw milestones.error;
+  if (tasks.error) throw tasks.error;
+  return {
+    milestones: milestones.data,
+    taskMilestones: Object.fromEntries(
+      tasks.data.flatMap((t) => (t.milestone_id ? [[t.id, t.milestone_id]] : [])),
+    ),
+  };
+}
+
+/** 助教查看頁的資料：只有已寄出（定案或 3 天到了）的貢獻表。呼叫前要先驗證連結（projectIdFromTaToken） */
+export async function loadFinalContributions(db: Db, projectId: string) {
+  const [row, project, members, milestones] = await Promise.all([
     reviewRow(db, projectId),
     db.from("projects").select("course, team_name, title").eq("id", projectId).maybeSingle(),
     db
@@ -239,18 +301,21 @@ export async function loadConfirmedContributions(db: Db, projectId: string) {
       .select("id, display_name, color")
       .eq("project_id", projectId)
       .order("joined_at"),
+    loadContributionMilestones(db, projectId),
   ]);
   if (project.error) throw project.error;
   if (members.error) throw members.error;
-  const items = itemsOf(row?.confirmed ?? null);
-  if (!project.data || !row?.confirmed_at || !items) return null;
+  const items = itemsOf(row?.final ?? null);
+  const finalKind = FinalKind.nullable().catch(null).parse(row?.final_kind ?? null);
+  if (!project.data || !row?.closed_at || !items || !finalKind) return null;
   return {
     course: project.data.course,
     teamName: project.data.team_name,
     title: project.data.title,
-    version: row.confirmed_version,
-    confirmedAt: row.confirmed_at,
+    finalKind,
+    closedAt: row.closed_at,
     items,
+    milestones,
     members: members.data.map((m) => ({ id: m.id, displayName: m.display_name, color: m.color })),
   };
 }
@@ -265,6 +330,8 @@ export async function updateContributionDraft(
 ): Promise<{ changed: boolean; openQuestions: string[] }> {
   const row = await reviewRow(db, projectId);
   if (!row) throw new ContributionReviewError("NOT_OPEN");
+  if (row.closed_at) throw new ContributionReviewError("CLOSED");
+  if (row.confirmed !== null) throw new ContributionReviewError("ALREADY_CONFIRMED");
   if (row.version !== expectedVersion) throw new ContributionReviewError("STALE");
   const channel = await db.from("channels").select("allow_ai").eq("id", row.channel_id).single();
   if (channel.error) throw channel.error;
@@ -314,15 +381,12 @@ export async function updateContributionDraft(
     p_draft: next,
     p_until: messages.at(-1)?.created_at ?? row.drafted_until ?? new Date().toISOString(),
   });
-  if (saved.error) {
-    if (saved.error.message === "STALE_CONTRIB_VERSION") throw new ContributionReviewError("STALE");
-    throw saved.error;
-  }
+  if (saved.error) rpcError(saved.error);
   return { changed: true, openQuestions };
 }
 
-/** 第一次的清單：生效中的分工＋系統的貢獻紀錄 */
-async function initialList(db: Db, projectId: string): Promise<ContributionItem[]> {
+/** 第一次的清單：生效中的分工＋系統的貢獻紀錄（3 天到了還沒有草稿也用這個寄出） */
+export async function initialList(db: Db, projectId: string): Promise<ContributionItem[]> {
   const [members, tasks] = await Promise.all([
     loadContributionMembers(db, projectId),
     db
@@ -350,43 +414,45 @@ async function initialList(db: Db, projectId: string): Promise<ContributionItem[
   );
 }
 
-// ---------- 3. 確認 ----------
+// ---------- 3. 同意／拒絕 ----------
 
-/** 回傳寄給助教的結果；還沒過半 = null */
-export async function confirmContributionReview(
+/** 資料庫的錯誤代碼 → ContributionReviewError */
+function rpcError(error: { message: string }): never {
+  const codes: Record<string, ContributionReviewError["code"]> = {
+    CONTRIB_REVIEW_NOT_OPEN: "NOT_OPEN",
+    STALE_CONTRIB_VERSION: "STALE",
+    CONTRIB_ALREADY_CONFIRMED: "ALREADY_CONFIRMED",
+    CONTRIB_REVIEW_CLOSED: "CLOSED",
+  };
+  const code = codes[error.message];
+  if (code) throw new ContributionReviewError(code);
+  throw error;
+}
+
+/** 回傳這一票是不是讓貢獻表定案了 */
+export async function voteContributionReview(
   db: Db,
   projectId: string,
   memberId: string,
   version: number,
-): Promise<TaContributionEmail | null> {
-  const r = await db.rpc("confirm_week3_contribution_review", {
+  choice: ContributionVoteChoice,
+): Promise<boolean> {
+  const r = await db.rpc("vote_week3_contribution_review", {
     p_project_id: projectId,
     p_member_id: memberId,
     p_version: version,
+    p_choice: choice,
   });
-  if (r.error) {
-    if (r.error.message === "CONTRIB_REVIEW_NOT_OPEN")
-      throw new ContributionReviewError("NOT_OPEN");
-    if (r.error.message === "STALE_CONTRIB_VERSION") throw new ContributionReviewError("STALE");
-    if (r.error.message === "CONTRIB_ALREADY_CONFIRMED")
-      throw new ContributionReviewError("ALREADY_CONFIRMED");
-    throw r.error;
-  }
-  const row = r.data as { confirmed_version: number | null; channel_id: string };
-  if (row.confirmed_version !== version) return null;
-  // 確認已經算數：下面寄信失敗也不能讓這次確認變成錯誤
-  const project = await db
-    .from("projects")
-    .select("id, title, team_name, ta_emails, is_test")
-    .eq("id", projectId)
-    .single();
-  const taEmail = project.error ? "failed" : await emailTaContribution(project.data, version);
+  if (r.error) rpcError(r.error);
+  const row = r.data as { confirmed_version: number | null };
+  if (row.confirmed_version !== version) return false;
+  // 12/19：不寫第幾版、不在這裡寄信（等互評也完成或 3 天到了，一起寄一次）
   await notifyProject(db, projectId, {
     kind: "contrib_review",
     title: "貢獻表已確認",
-    body: `全組過半確認了第 ${version} 版的貢獻表。${taEmail === "sent" ? "連結已寄給助教。" : ""}`,
+    body: "全組過半同意了貢獻表，之後不能再修改。還沒交互評的組員記得在期限內完成。",
     link: `/p/${projectId}/contrib`,
-    dedupeKey: `contrib_review:confirmed:${projectId}:${version}`,
+    dedupeKey: `contrib_review:confirmed:${projectId}`,
   });
-  return taEmail;
+  return true;
 }

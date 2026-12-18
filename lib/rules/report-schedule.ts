@@ -128,6 +128,31 @@ function dueAfter(task: ScheduleTask & { reportEveryDays: number }, t: number): 
   return duesAround(task, t).next;
 }
 
+/**
+ * 已經到期的所有期次（含截止前檢查），照時間排。12/19 組上決議：貢獻表的「完成回報 x／y」用這個算 y。
+ * 算到 now、任務截止日當天的回報時間、endAt（完工時間）三者最早的那個為止。
+ */
+export function duePeriods(task: ScheduleTask, now: number, endAt = Infinity): number[] {
+  if (task.reportEveryDays === null) return [];
+  const shiftMs = task.shiftMs ?? 0;
+  let limit = Math.min(now, endAt);
+  if (task.deadline) {
+    const deadline = taipeiDate(taipeiAt(task.deadline, Math.floor(shiftMs / DAY_MS), "00:00"));
+    limit = Math.min(limit, taipeiAt(deadline, 0, task.reportTime) - shiftMs);
+  }
+  const step = task.reportEveryDays * DAY_MS;
+  const out: number[] = [];
+  for (
+    let p = firstDueAt(task.anchorAt, task.reportEveryDays, task.reportTime, shiftMs);
+    p <= limit;
+    p += step
+  )
+    out.push(p);
+  const check = deadlineCheckAt(task);
+  if (check !== null && check <= limit && !out.includes(check)) out.push(check);
+  return out.sort((a, b) => a - b);
+}
+
 /** 現在回報的話一定要寫近況說明嗎（＝會是截止前檢查那一期的第一筆回報） */
 export function noteRequired(
   task: ScheduleTask,

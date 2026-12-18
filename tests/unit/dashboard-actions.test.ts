@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionItems,
   dateTimeLabel,
+  sectionOrder,
   updateItems,
   type DashboardTask,
 } from "@/components/dashboard/dashboard-model";
@@ -175,5 +176,20 @@ describe("updateItems（最新動態）", () => {
       true,
     );
     expect(items[0]!.body).toBe("你有 1 項新任務：「畫流程圖」。");
+  });
+});
+
+describe("sectionOrder（12/19：有東西的區塊浮上來）", () => {
+  it("全部都空：我的任務在最上面", () => {
+    expect(sectionOrder({ action: 0, tasks: 0, updates: 0 })).toEqual(["tasks", "action", "updates"]);
+  });
+  it("只有任務：我的任務在最上面，其他沉下去但還在", () => {
+    expect(sectionOrder({ action: 0, tasks: 2, updates: 0 })).toEqual(["tasks", "action", "updates"]);
+  });
+  it("都有東西：需要處理 → 我的任務 → 其他通知", () => {
+    expect(sectionOrder({ action: 1, tasks: 2, updates: 3 })).toEqual(["action", "tasks", "updates"]);
+  });
+  it("只有其他通知與需要處理：我的任務沉到最下面", () => {
+    expect(sectionOrder({ action: 1, tasks: 0, updates: 1 })).toEqual(["action", "updates", "tasks"]);
   });
 });

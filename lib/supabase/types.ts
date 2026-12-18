@@ -250,23 +250,59 @@ export type Database = {
           },
         ]
       }
+      peer_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          project_id: string
+          reviewee_id: string
+          reviewer_id: string
+          score: number
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          project_id: string
+          reviewee_id: string
+          reviewer_id: string
+          score: number
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          project_id?: string
+          reviewee_id?: string
+          reviewer_id?: string
+          score?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       contribution_review_votes: {
         Row: {
+          choice: string
           created_at: string
           member_id: string
           project_id: string
+          updated_at: string
           version: number
         }
         Insert: {
+          choice?: string
           created_at?: string
           member_id: string
           project_id: string
+          updated_at?: string
           version: number
         }
         Update: {
+          choice?: string
           created_at?: string
           member_id?: string
           project_id?: string
+          updated_at?: string
           version?: number
         }
         Relationships: []
@@ -274,6 +310,10 @@ export type Database = {
       contribution_reviews: {
         Row: {
           channel_id: string
+          closed_at: string | null
+          final: Json | null
+          final_kind: string | null
+          ta_email: string | null
           confirmed: Json | null
           confirmed_at: string | null
           confirmed_version: number | null
@@ -287,6 +327,10 @@ export type Database = {
         }
         Insert: {
           channel_id: string
+          closed_at?: string | null
+          final?: Json | null
+          final_kind?: string | null
+          ta_email?: string | null
           confirmed?: Json | null
           confirmed_at?: string | null
           confirmed_version?: number | null
@@ -300,6 +344,10 @@ export type Database = {
         }
         Update: {
           channel_id?: string
+          closed_at?: string | null
+          final?: Json | null
+          final_kind?: string | null
+          ta_email?: string | null
           confirmed?: Json | null
           confirmed_at?: string | null
           confirmed_version?: number | null
@@ -1567,6 +1615,19 @@ export type Database = {
       claim_week3_ta_email: {
         Args: { p_event_id: string; p_sender: string; p_site_url: string }
         Returns: Json
+      }
+      vote_week3_contribution_review: {
+        Args: {
+          p_choice: string
+          p_member_id: string
+          p_project_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      submit_peer_reviews: {
+        Args: { p_items: Json; p_project_id: string; p_reviewer_id: string }
+        Returns: number
       }
       confirm_week3_contribution_review: {
         Args: { p_member_id: string; p_project_id: string; p_version: number }

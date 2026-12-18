@@ -118,6 +118,8 @@ export type ActionItem = {
   href: string;
   /** 通知類的項目可以按掉（標記已讀） */
   notificationId?: string;
+  /** 被質疑（收到疑問）：個人頁「需要處理」排在求助之後、匿名檢查之前 */
+  group?: "question";
 };
 
 /** 這些通知已經由「需要協調」「需要你處理」「匿名檢查」的即時項目呈現，不再重複列在「最新動態」 */
@@ -131,6 +133,9 @@ export const REPRESENTED_KINDS: readonly Notification["kind"][] = [
   "recheck_missed",
   "report_missed",
   "deadline_missed",
+  // 12/19 組上決議：事件變化（轉紅色、已寄信給助教）不另外通知，看「需要處理」的卡片就好
+  "event_red",
+  "event_emailed",
 ];
 
 const RANK: Record<Urgency, number> = { danger: 0, warn: 1, info: 2, neutral: 3 };
@@ -171,6 +176,7 @@ export function actionItems({
         ? `期限 ${dateTimeLabel(q.recheckDueAt, now)}`
         : `提問於 ${dateTimeLabel(q.reviewedAt, now)}`,
       href: links.question(q.reviewId),
+      group: "question",
       at,
     });
   }
@@ -253,17 +259,31 @@ export function actionItems({
     title: item.title,
     detail: item.detail,
     href: item.href,
+    ...(item.group && { group: item.group }),
   }));
 }
 
+// ---------- 個人頁區塊順序（12/19 組上決議） ----------
+
+export type DashboardSection = "action" | "tasks" | "updates";
+
+/**
+ * 有東西的區塊浮上來、空的沉到下面（但一樣顯示）；順序固定是 需要處理 → 我的任務 → 其他通知。
+ * 全部都是空的時候，我的任務在最上面。
+ */
+export function sectionOrder(counts: Record<DashboardSection, number>): DashboardSection[] {
+  const base: DashboardSection[] = ["action", "tasks", "updates"];
+  if (base.every((k) => counts[k] === 0)) return ["tasks", "action", "updates"];
+  return [...base.filter((k) => counts[k] > 0), ...base.filter((k) => counts[k] === 0)];
+}
+
 const UPDATE_LABEL: Partial<Record<Notification["kind"], string>> = {
-  event_emailed: "已通知助教",
   division_activated: "新分工",
   milestone_updated: "Milestone 修改",
   milestone_deleted: "Milestone 刪除",
 };
 
-/** 「最新動態」：還沒讀、也沒有在上面以即時項目呈現的通知；新到舊，一律灰底、可以按「知道了」 */
+/** 「其他通知」（12/19 從「最新動態」改名）：還沒讀、也沒有在上面以即時項目呈現的通知；新到舊，一律灰底、可以按「知道了」 */
 export function updateItems(
   pid: string,
   notifications: readonly Notification[],

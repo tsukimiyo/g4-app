@@ -1,4 +1,5 @@
 import { LiveReviewPage } from "@/components/review/LiveReviewPage";
+import { TaskHistoryPage } from "@/components/review/TaskHistoryPage";
 import { isMilestoneDemo } from "@/components/milestone/milestone-data";
 import { MockReviewPage } from "@/components/review/MockReviewPage";
 export default async function Page({
@@ -10,6 +11,9 @@ export default async function Page({
 }) {
   const { pid } = await params;
   const q = await searchParams;
+  // 12/19：查看一個任務 → 回報紀錄頁（全部回報，越上面越新）
+  if (!isMilestoneDemo(pid) && q.mode === "view" && typeof q.item === "string" && q.item)
+    return <TaskHistoryPage key={`${pid}:${q.item}`} pid={pid} tid={q.item} />;
   if (!isMilestoneDemo(pid))
     return (
       <LiveReviewPage

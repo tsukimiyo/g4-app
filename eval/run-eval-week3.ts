@@ -407,6 +407,8 @@ export async function runWeek3Eval(
                   displayName: m.name,
                   reportCount: m.reportCount,
                   reviewCount: m.reviewCount,
+                  reports: null,
+                  reviews: null,
                   contributions: m.records.map((rec) => ({
                     id: randomUUID(),
                     memberId: m.id,
