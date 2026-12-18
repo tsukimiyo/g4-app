@@ -103,7 +103,7 @@ try {
   expect(await request(peerPath, A, { items: scores(5).map((x) => ({ ...x, score: 11 })) }), 400);
   r = await request(peerPath, A, { items: scores(5) }); expect(r, 200);
   assert.equal(r.data.peerReview.mine.length, 3);
-  r = await request(peerPath, A, { items: scores(6) }); expect(r, 200, "期限前可以重交");
+  r = await request(peerPath, A, { items: scores(6) }); expect(r, 200); // 期限前可以重交
   assert.deepEqual(r.data.peerReview.mine.map((x) => x.score).sort(), [6, 7, 8]);
   r = await get(peerPath, B); expect(r, 200); assert.equal(r.data.peerReview.mine, null, "看不到別人的互評");
   assert.ok(!JSON.stringify(r.data).includes("評語 6"));
